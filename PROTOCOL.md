@@ -67,7 +67,7 @@ user setting.
 | `manifest` | Version of the manifest the batch was collected under. |
 | `sentAt` | Epoch ms when the batch was sent. |
 | `dropped` | Events lost to the memory ceiling since the last batch. |
-| `events` | The events, mostly in the order they happened. XP drops held while the login snapshot is checked arrive later with their original `t` and `tk`, so a reader orders events by `tk`, then position. |
+| `events` | The events, mostly in the order they happened. XP drops held while the login snapshot is checked, and NPC arrivals held to the end of the next tick, arrive later with their original `t` and `tk`, so a reader orders events by `tk`, then position. |
 
 ## Events
 
@@ -126,7 +126,8 @@ The scrub, on each string:
 
 1. Game markup is removed: every complete tag (`<col=...>`, `<img=...>`, `</col>` and the like); `<br>` becomes a
    space; an unclosed `<` and what follows it up to the next space or the end is removed; `<lt>` and `<gt>` then
-   become `<` and `>`. The value arrives as plain text.
+   become `<` and `>`. The value arrives as plain text. A `<player>` the scrub itself wrote is kept when a string is
+   scrubbed again (a message pattern runs on scrubbed text, and its captures pass the scrub once more).
 2. Every occurrence of the name of a player the client knows of is replaced by `<player>`. Names compare ignoring
    case, with space, non-breaking space, underscore and hyphen alike and a run of them counting as one. An
    occurrence counts only as a whole word: the character on each side is not a letter or digit (a space,
