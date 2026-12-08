@@ -245,6 +245,17 @@ public class ClientGameReader implements GameReader
 	}
 
 	@Override
+	public boolean stillDead(Actor actor)
+	{
+		if (!(actor instanceof NPC))
+		{
+			return false;
+		}
+		NPC npc = (NPC) actor;
+		return npcUtil.isDying(npc) || npc.isDead() || npc.getHealthRatio() == 0;
+	}
+
+	@Override
 	public int otherPlayers()
 	{
 		Player me = client.getLocalPlayer();

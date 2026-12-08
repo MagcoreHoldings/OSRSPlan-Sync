@@ -170,6 +170,12 @@ public class FakeGame implements GameReader
 	}
 
 	@Override
+	public boolean stillDead(Actor actor)
+	{
+		return actors().stillDead(actor);
+	}
+
+	@Override
 	public int otherPlayers()
 	{
 		otherPlayerReads++;

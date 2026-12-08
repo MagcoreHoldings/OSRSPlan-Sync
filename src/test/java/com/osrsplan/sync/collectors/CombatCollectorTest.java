@@ -19,6 +19,8 @@ public class CombatCollectorTest
 	private static final Tile NPC_TILE = new Tile(3250, 3240, 0, false);
 	private static final BooleanSupplier DYING = () -> true;
 	private static final BooleanSupplier NOT_DYING = () -> false;
+	private static final BooleanSupplier STILL_DEAD = () -> true;
+	private static final BooleanSupplier NOT_DEAD = () -> false;
 
 	private final Harness h = new Harness().with(CombatCollector::new).login();
 	private final CombatCollector combat = h.get(CombatCollector.class);
@@ -152,7 +154,7 @@ public class CombatCollectorTest
 		assertEquals(0, combat.tracked());
 
 		combat.hit(goblin(41), HitsplatID.DAMAGE_ME, 4, true);
-		combat.despawned(goblin(41), DYING, () -> NPC_TILE);
+		combat.despawned(goblin(41), STILL_DEAD, () -> NPC_TILE);
 		combat.died(goblin(41), DYING, () -> NPC_TILE);
 		assertTrue("despawned with no death first, then the index was reused", h.events("kill").isEmpty());
 		assertEquals(0, combat.tracked());
@@ -163,7 +165,7 @@ public class CombatCollectorTest
 	{
 		combat.hit(goblin(41), HitsplatID.DAMAGE_ME, 4, true);
 		combat.died(goblin(41), DYING, () -> NPC_TILE);
-		combat.despawned(goblin(41), DYING, () -> NPC_TILE);
+		combat.despawned(goblin(41), STILL_DEAD, () -> NPC_TILE);
 		assertEquals(1, h.events("kill").size());
 	}
 
@@ -174,7 +176,7 @@ public class CombatCollectorTest
 		combat.hit(gargoyle, HitsplatID.DAMAGE_ME, 30, true);
 		combat.died(gargoyle, NOT_DYING, () -> NPC_TILE);
 		assertTrue("at 0 hitpoints, not yet smashed", h.events("kill").isEmpty());
-		combat.despawned(gargoyle, DYING, () -> NPC_TILE);
+		combat.despawned(gargoyle, STILL_DEAD, () -> NPC_TILE);
 		List<JsonObject> kills = h.events("kill");
 		assertEquals(1, kills.size());
 		assertEquals(412, kills.get(0).get("id").getAsInt());
@@ -190,7 +192,7 @@ public class CombatCollectorTest
 		combat.hit(ActorRef.npc(965, 41), HitsplatID.DAMAGE_ME, 40, true);
 		assertTrue(h.events("kill").isEmpty());
 		combat.died(ActorRef.npc(965, 41), DYING, () -> NPC_TILE);
-		combat.despawned(ActorRef.npc(965, 41), DYING, () -> NPC_TILE);
+		combat.despawned(ActorRef.npc(965, 41), STILL_DEAD, () -> NPC_TILE);
 		List<JsonObject> kills = h.events("kill");
 		assertEquals(1, kills.size());
 		assertEquals("the last form", 965, kills.get(0).get("id").getAsInt());
@@ -199,13 +201,36 @@ public class CombatCollectorTest
 	}
 
 	@Test
+	public void aKillAtTheDespawnCarriesTheFormThatDied()
+	{
+		ActorRef ent = ActorRef.npc(6594, 41, ActorRef.TOP_LEVEL, "Ent", 86, -1);
+		combat.hit(ent, HitsplatID.DAMAGE_ME, 60, true);
+		combat.died(ent, NOT_DYING, () -> NPC_TILE);
+		combat.despawned(ActorRef.npc(6595, 41), STILL_DEAD, () -> NPC_TILE);
+		List<JsonObject> kills = h.events("kill");
+		assertEquals(1, kills.size());
+		assertEquals("the ent, not the trunk it left as", 6594, kills.get(0).get("id").getAsInt());
+		assertEquals(60, kills.get(0).get("dmg").getAsInt());
+	}
+
+	@Test
+	public void aNewSpawnAtTheSameIndexDropsTheMarkFromADeath()
+	{
+		combat.hit(goblin(41), HitsplatID.DAMAGE_ME, 4, true);
+		combat.died(goblin(41), NOT_DYING, () -> NPC_TILE);
+		combat.forget(goblin(41));
+		combat.despawned(goblin(41), STILL_DEAD, () -> NPC_TILE);
+		assertTrue(h.events("kill").isEmpty());
+	}
+
+	@Test
 	public void noKillWhenAnNpcLeavesWithoutDying()
 	{
 		combat.hit(goblin(41), HitsplatID.DAMAGE_ME, 4, true);
-		combat.despawned(goblin(41), DYING, () -> NPC_TILE);
+		combat.despawned(goblin(41), STILL_DEAD, () -> NPC_TILE);
 		combat.hit(goblin(42), HitsplatID.DAMAGE_ME, 4, true);
 		combat.died(goblin(42), NOT_DYING, () -> NPC_TILE);
-		combat.despawned(goblin(42), NOT_DYING, () -> NPC_TILE);
+		combat.despawned(goblin(42), NOT_DEAD, () -> NPC_TILE);
 		assertTrue(h.events("kill").isEmpty());
 		assertEquals(0, combat.tracked());
 	}

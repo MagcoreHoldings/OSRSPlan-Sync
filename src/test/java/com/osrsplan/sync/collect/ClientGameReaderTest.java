@@ -230,6 +230,39 @@ public class ClientGameReaderTest
 	}
 
 	@Test
+	public void anNpcRuneLiteNeverCountsAsDyingIsStillDeadByItsOwnState()
+	{
+		ClientGameReader modelled = new ClientGameReader(client, NpcUtilModel.npcUtil());
+		when(npc.getId()).thenReturn(NpcUtilModel.ROCKSLUG);
+		when(npc.getHealthRatio()).thenReturn(-1);
+		when(npc.isDead()).thenReturn(true);
+		assertFalse("RuneLite never counts a rockslug as dying", modelled.isDying(npc));
+		assertTrue("dead", modelled.stillDead(npc));
+
+		when(npc.getId()).thenReturn(NpcUtilModel.CHOMPY_BIRD);
+		when(npc.isDead()).thenReturn(false);
+		when(npc.getHealthRatio()).thenReturn(0);
+		assertTrue("a health bar at 0", modelled.stillDead(npc));
+
+		when(npc.getHealthRatio()).thenReturn(5);
+		assertFalse("alive", modelled.stillDead(npc));
+		when(npc.getHealthRatio()).thenReturn(-1);
+		assertFalse("no health bar shown", modelled.stillDead(npc));
+	}
+
+	@Test
+	public void anNpcRuneLiteCountsAsDyingIsStillDead()
+	{
+		when(npcUtil.isDying(npc)).thenReturn(true);
+		when(npc.getHealthRatio()).thenReturn(-1);
+		assertTrue(reader.stillDead(npc));
+		assertFalse("only an NPC", reader.stillDead(other));
+		assertFalse(reader.stillDead(local));
+		assertFalse(reader.stillDead(null));
+		verifyNoInteractions(other);
+	}
+
+	@Test
 	public void otherPlayersInTheTopLevelViewAreCountedButNotTheLocalPlayer()
 	{
 		Player third = mock(Player.class);

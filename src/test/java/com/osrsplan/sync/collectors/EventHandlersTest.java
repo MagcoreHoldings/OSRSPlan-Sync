@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.google.gson.JsonObject;
 import com.osrsplan.sync.collect.ClientGameReader;
 import com.osrsplan.sync.collect.Harness;
+import com.osrsplan.sync.collect.NpcUtilModel;
 import com.osrsplan.sync.event.Tile;
 import net.runelite.api.Client;
 import net.runelite.api.Hitsplat;
@@ -19,6 +20,7 @@ import net.runelite.api.ItemContainer;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
+import net.runelite.api.NPCComposition;
 import net.runelite.api.Player;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
@@ -39,7 +41,7 @@ import org.junit.Test;
 public class EventHandlersTest
 {
 	private final Client client = mock(Client.class);
-	private final NpcUtil npcUtil = mock(NpcUtil.class);
+	private final NpcUtil npcUtil = NpcUtilModel.npcUtil();
 	private final Player local = mock(Player.class);
 	private final Player other = mock(Player.class);
 	private final NPC npc = mock(NPC.class);
@@ -61,6 +63,15 @@ public class EventHandlersTest
 		when(npc.getWorldView()).thenReturn(top);
 		when(npc.getLocalLocation()).thenReturn(new LocalPoint(6656, 6400, WorldView.TOPLEVEL));
 		when(npc.getWorldLocation()).thenReturn(new WorldPoint(3224, 3218, 0));
+		when(npc.getHealthRatio()).thenReturn(-1);
+		NPCComposition goblin = mock(NPCComposition.class);
+		when(goblin.getActions()).thenReturn(new String[]{null, "Attack", null, null, null});
+		when(npc.getTransformedComposition()).thenReturn(goblin);
+	}
+
+	private CombatCollector combat()
+	{
+		return h.get(CombatCollector.class);
 	}
 
 	private static Hitsplat hitsplat(int amount, boolean mine)
@@ -137,23 +148,73 @@ public class EventHandlersTest
 	public void aSpawnAtTheSameIndexClearsTheKillCount()
 	{
 		hit(npc, 7, true);
-		h.get(CombatCollector.class).onNpcSpawned(new NpcSpawned(npc));
-		when(npcUtil.isDying(npc)).thenReturn(true);
-		h.get(CombatCollector.class).onActorDeath(new ActorDeath(npc));
+		combat().onNpcSpawned(new NpcSpawned(npc));
+		when(npc.isDead()).thenReturn(true);
+		combat().onActorDeath(new ActorDeath(npc));
 		assertTrue(h.events("kill").isEmpty());
 	}
 
 	@Test
-	public void aKillWaitsForTheNpcToBeDying()
+	public void anNpcRuneLiteCountsAsDyingIsAKillAtItsDeathAndNotAgainAtItsDespawn()
 	{
 		hit(npc, 7, true);
-		when(npcUtil.isDying(npc)).thenReturn(false);
-		h.get(CombatCollector.class).onActorDeath(new ActorDeath(npc));
-		assertTrue(h.events("kill").isEmpty());
-		when(npcUtil.isDying(npc)).thenReturn(true);
-		h.get(CombatCollector.class).onNpcDespawned(new NpcDespawned(npc));
+		when(npc.isDead()).thenReturn(true);
+		combat().onActorDeath(new ActorDeath(npc));
 		assertEquals(1, h.events("kill").size());
+		combat().onNpcDespawned(new NpcDespawned(npc));
+		assertEquals(1, h.events("kill").size());
+	}
+
+	@Test
+	public void aRockslugRuneLiteNeverCountsAsDyingIsAKillAtItsDespawn()
+	{
+		when(npc.getId()).thenReturn(NpcUtilModel.ROCKSLUG);
+		hit(npc, 7, true);
+		when(npc.isDead()).thenReturn(true);
+		combat().onActorDeath(new ActorDeath(npc));
+		assertTrue("RuneLite does not count it as dying", h.events("kill").isEmpty());
+		combat().onNpcDespawned(new NpcDespawned(npc));
+		assertEquals(1, h.events("kill").size());
+		assertEquals(NpcUtilModel.ROCKSLUG, h.events("kill").get(0).get("id").getAsInt());
 		assertEquals("[3224,3218,0]", h.events("kill").get(0).get("tile").toString());
+	}
+
+	@Test
+	public void aChompyBirdWithItsHealthBarAtZeroIsAKillAtItsDespawn()
+	{
+		when(npc.getId()).thenReturn(NpcUtilModel.CHOMPY_BIRD);
+		hit(npc, 7, true);
+		combat().onActorDeath(new ActorDeath(npc));
+		when(npc.getHealthRatio()).thenReturn(0);
+		combat().onNpcDespawned(new NpcDespawned(npc));
+		assertEquals(1, h.events("kill").size());
+	}
+
+	@Test
+	public void noKillForAnNpcThatLeavesAlive()
+	{
+		when(npc.getId()).thenReturn(NpcUtilModel.ROCKSLUG);
+		hit(npc, 7, true);
+		combat().onActorDeath(new ActorDeath(npc));
+		combat().onNpcDespawned(new NpcDespawned(npc));
+		assertTrue("not dead at the despawn", h.events("kill").isEmpty());
+
+		hit(npc, 7, true);
+		when(npc.isDead()).thenReturn(true);
+		combat().onNpcDespawned(new NpcDespawned(npc));
+		assertTrue("no ActorDeath first", h.events("kill").isEmpty());
+	}
+
+	@Test
+	public void aNewSpawnAtTheSameIndexDropsTheMarkFromADeath()
+	{
+		when(npc.getId()).thenReturn(NpcUtilModel.ROCKSLUG);
+		hit(npc, 7, true);
+		when(npc.isDead()).thenReturn(true);
+		combat().onActorDeath(new ActorDeath(npc));
+		combat().onNpcSpawned(new NpcSpawned(npc));
+		combat().onNpcDespawned(new NpcDespawned(npc));
+		assertTrue(h.events("kill").isEmpty());
 	}
 
 	@Test

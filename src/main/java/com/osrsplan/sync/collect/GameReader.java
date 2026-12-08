@@ -78,6 +78,13 @@ public interface GameReader extends NameSource
 	boolean isDying(Actor actor);
 
 	/**
+	 * Whether an NPC is still dead as it despawns: {@link #isDying}, or {@code isDead()}, or a health
+	 * bar at 0. The second and third cover the NPCs RuneLite never counts as dying (rockslugs, chompy
+	 * birds, ents and others). False for anything that is not an NPC.
+	 */
+	boolean stillDead(Actor actor);
+
+	/**
 	 * How many players other than the local one are in the scene: the top-level world view and the
 	 * local player's own. A count only; nothing about them is read.
 	 */

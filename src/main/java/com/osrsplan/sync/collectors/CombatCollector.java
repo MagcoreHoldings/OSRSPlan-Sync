@@ -30,23 +30,32 @@ import net.runelite.client.eventbus.Subscribe;
  * ({@code isMine}) since it spawned, with the number of those hitsplats and their damage. Counts are
  * kept per NPC and dropped when it spawns or despawns, and at every login, hop and logout.
  *
- * <p>A kill is sent once, when the NPC is really dying ({@link GameReader#isDying}, RuneLite's own
- * rule): at its {@code ActorDeath} when it is dying then, or else at its despawn when it is dying by
- * then. Some NPCs reach 0 hitpoints and wait to be finished off (gargoyles, rockslugs, lizards,
- * zygomites): their kill is sent at the despawn. Some die and come back as another form (the
- * Kalphite Queen's first phase, Vet'ion): no kill for the first form, one for the last, with the hits
- * on every form.
+ * <p>A kill is sent once. At the NPC's {@code ActorDeath} it is sent when RuneLite counts the NPC as
+ * dying ({@link GameReader#isDying}). Otherwise the NPC is marked, and the kill is sent at its
+ * despawn if it is still dead then ({@link GameReader#stillDead}: dying, {@code isDead()}, or a
+ * health bar at 0). That covers the NPCs RuneLite never counts as dying: those that wait at 0
+ * hitpoints to be finished off (gargoyles, rockslugs, lizards, zygomites), chompy birds, ents, the
+ * rune golem and others. An NPC that leaves without an {@code ActorDeath} is no kill, and a new
+ * spawn at the same index drops the mark. An NPC that dies and comes back as another form (the
+ * Kalphite Queen's first phase, Vet'ion) is one kill, for the form of its last death, with the hits
+ * on every form. A kill sent at the despawn carries the id of the form that died, not the one that
+ * leaves (an ent leaves as a trunk).
  *
  * <p>{@code death}: the local player's death, with their tile.
  */
 public class CombatCollector implements Collector
 {
 	private final SyncContext ctx;
-	/**
-	 * Per NPC key: {@code [hits, damage, died]}, the local player's own hitsplats, and 1 once an
-	 * {@code ActorDeath} came while the NPC was not yet dying.
-	 */
-	private final Map<Long, int[]> mine = new HashMap<>();
+	/** Per NPC key: the local player's own hitsplats on it, and its death while not yet dying. */
+	private final Map<Long, Count> mine = new HashMap<>();
+
+	private static final class Count
+	{
+		int hits;
+		int dmg;
+		/** The NPC as it was at an {@code ActorDeath} that came while it was not yet dying, or null. */
+		ActorRef died;
+	}
 
 	public CombatCollector(SyncContext ctx)
 	{
@@ -80,7 +89,7 @@ public class CombatCollector implements Collector
 	public void onNpcDespawned(NpcDespawned e)
 	{
 		NPC npc = e.getNpc();
-		despawned(ctx.game().actor(npc), () -> ctx.game().isDying(npc), () -> ctx.game().tile(npc));
+		despawned(ctx.game().actor(npc), () -> ctx.game().stillDead(npc), () -> ctx.game().tile(npc));
 	}
 
 	void hit(ActorRef to, int type, int amount, boolean isMine)
@@ -101,9 +110,9 @@ public class CombatCollector implements Collector
 			return;
 		}
 		ctx.emit(Events.hitNpc(now, tick, to.getId(), to.getIdx(), to.getView(), amount, type, isMine));
-		int[] c = mine.computeIfAbsent(to.key(), k -> new int[3]);
-		c[0]++;
-		c[1] += amount;
+		Count c = mine.computeIfAbsent(to.key(), k -> new Count());
+		c.hits++;
+		c.dmg += amount;
 	}
 
 	/**
@@ -122,7 +131,7 @@ public class CombatCollector implements Collector
 		}
 		else if (who.isNpc())
 		{
-			int[] c = mine.get(who.key());
+			Count c = mine.get(who.key());
 			if (c == null)
 			{
 				return;
@@ -134,31 +143,33 @@ public class CombatCollector implements Collector
 			}
 			else
 			{
-				c[2] = 1;
+				c.died = who;
 			}
 		}
 	}
 
 	/**
 	 * An NPC left the scene. When an {@code ActorDeath} came while it was not yet dying and it is
-	 * dying now, its kill is sent. Its counts are dropped either way.
+	 * still dead now, its kill is sent, as the form that died. Its counts are dropped either way.
+	 *
+	 * @param stillDead read only for an NPC marked at its death
 	 */
-	void despawned(ActorRef npc, BooleanSupplier dying, Supplier<Tile> tile)
+	void despawned(ActorRef npc, BooleanSupplier stillDead, Supplier<Tile> tile)
 	{
 		if (npc == null || !npc.isNpc())
 		{
 			return;
 		}
-		int[] c = mine.remove(npc.key());
-		if (c != null && c[2] == 1 && dying.getAsBoolean())
+		Count c = mine.remove(npc.key());
+		if (c != null && c.died != null && stillDead.getAsBoolean())
 		{
-			kill(npc, tile, c);
+			kill(c.died, tile, c);
 		}
 	}
 
-	private void kill(ActorRef npc, Supplier<Tile> tile, int[] c)
+	private void kill(ActorRef npc, Supplier<Tile> tile, Count c)
 	{
-		ctx.emit(Events.kill(ctx.now(), ctx.tick(), npc.getId(), npc.getIdx(), npc.getView(), tile.get(), c[0], c[1]));
+		ctx.emit(Events.kill(ctx.now(), ctx.tick(), npc.getId(), npc.getIdx(), npc.getView(), tile.get(), c.hits, c.dmg));
 	}
 
 	void forget(ActorRef npc)
