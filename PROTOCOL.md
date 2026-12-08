@@ -67,7 +67,7 @@ user setting.
 | `manifest` | Version of the manifest the batch was collected under. |
 | `sentAt` | Epoch ms when the batch was sent. |
 | `dropped` | Events lost to the memory ceiling since the last batch. |
-| `events` | The events, in the order they happened. |
+| `events` | The events, mostly in the order they happened. XP drops held while the login snapshot is checked arrive later with their original `t` and `tk`, so a reader orders events by `tk`, then position. |
 
 ## Events
 
