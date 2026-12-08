@@ -1,0 +1,169 @@
+package com.osrsplan.sync.collectors;
+
+import com.osrsplan.sync.collect.ActorRef;
+import com.osrsplan.sync.collect.Collector;
+import com.osrsplan.sync.collect.SyncContext;
+import com.osrsplan.sync.event.Events;
+import com.osrsplan.sync.event.Tile;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import net.runelite.api.NPC;
+import net.runelite.api.events.NpcDespawned;
+import net.runelite.api.events.NpcSpawned;
+import net.runelite.api.gameval.NpcID;
+import net.runelite.client.eventbus.Subscribe;
+
+/**
+ * {@code npc}: every NPC that appears or leaves, in every world view, with its id, index, world view
+ * and tile.
+ *
+ * <p>An NPC that belongs to another player marks where that player is, so it is never sent:
+ * <ul>
+ * <li>whatever {@code GameReader.othersNpc} reports as theirs: an NPC on a boat another player owns,
+ * another player's follower or pet, and an NPC that appears interacting with another player (the
+ * monsters summoned for one player, such as a superior Slayer monster or a clue scroll's wizard,
+ * attack that player as they appear);</li>
+ * <li>every NPC of a class {@link #neverSent} names (thralls, random events, graves), whose owner the
+ * client does not tell apart.</li>
+ * </ul>
+ * An NPC leaving is sent only when its arrival was sent, so nothing left out on arrival is sent on
+ * the way out, even when the client has stopped marking it as anyone's by then.
+ */
+public class NpcCollector implements Collector
+{
+	/**
+	 * Thralls, own included: a thrall attacks whatever its owner attacks and carries no mark of its
+	 * owner, so another player's cannot be told from the local player's. The ids are those RuneLite's
+	 * entity hider treats as thralls, Leagues cosmetic overrides included, and the three Deadman
+	 * cosmetic thralls.
+	 */
+	static final Set<Integer> THRALLS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+		NpcID.ARCEUUS_THRALL_GHOST_LESSER, NpcID.ARCEUUS_THRALL_SKELETON_LESSER, NpcID.ARCEUUS_THRALL_ZOMBIE_LESSER,
+		NpcID.ARCEUUS_THRALL_GHOST_SUPERIOR, NpcID.ARCEUUS_THRALL_SKELETON_SUPERIOR,
+		NpcID.ARCEUUS_THRALL_ZOMBIE_SUPERIOR,
+		NpcID.ARCEUUS_THRALL_GHOST_GREATER, NpcID.ARCEUUS_THRALL_SKELETON_GREATER,
+		NpcID.ARCEUUS_THRALL_ZOMBIE_GREATER,
+		NpcID.THRALL_IMP_MAGIC_LESSER, NpcID.THRALL_IMP_RANGED_LESSER, NpcID.THRALL_IMP_MELEE_LESSER,
+		NpcID.THRALL_IMP_MAGIC_SUPERIOR, NpcID.THRALL_IMP_RANGED_SUPERIOR, NpcID.THRALL_IMP_MELEE_SUPERIOR,
+		NpcID.THRALL_IMP_MAGIC_GREATER, NpcID.THRALL_IMP_RANGED_GREATER, NpcID.THRALL_IMP_MELEE_GREATER,
+		NpcID.DEADMAN_THRALL_ZOMBIE_GREATER_ZUK, NpcID.DEADMAN_THRALL_SKELETAL_GREATER_PRINCESS,
+		NpcID.DEADMAN_THRALL_GHOSTLY_GREATER_WISP)));
+
+	/**
+	 * Random event NPCs, own included: each appears beside the player it was sent to and follows them,
+	 * and its target is not always set as it appears. The ids are those RuneLite's entity hider treats
+	 * as random events.
+	 */
+	static final Set<Integer> RANDOM_EVENTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+		NpcID.MACRO_BEEKEEPER_INVITATION,
+		NpcID.MACRO_COMBILOCK_PIRATE,
+		NpcID.MACRO_JEKYLL, NpcID.MACRO_JEKYLL_UNDERWATER,
+		NpcID.MACRO_DWARF,
+		NpcID.PATTERN_INVITATION,
+		NpcID.MACRO_EVIL_BOB_OUTSIDE, NpcID.MACRO_EVIL_BOB_PRISON,
+		NpcID.PINBALL_INVITATION,
+		NpcID.MACRO_FORESTER_INVITATION,
+		NpcID.MACRO_FROG_CRIER, NpcID.MACRO_FROG_GENERIC, NpcID.MACRO_FROG_SULKING, NpcID.MACRO_FROG_NONCOMBAT,
+		NpcID.MACRO_FROG_NOHAT, NpcID.MACRO_FROG_PRIN_HE, NpcID.MACRO_FROG_PRIN_SHE, NpcID.MACRO_FROG_PRIN_A,
+		NpcID.MACRO_FROG_PRIN_B,
+		NpcID.MACRO_GENI, NpcID.MACRO_GENI_UNDERWATER,
+		NpcID.MACRO_GILES, NpcID.MACRO_GILES_UNDERWATER,
+		NpcID.MACRO_GRAVEDIGGER_INVITATION,
+		NpcID.MACRO_MILES, NpcID.MACRO_MILES_UNDERWATER,
+		NpcID.MACRO_MYSTERIOUS_OLD_MAN, NpcID.MACRO_MYSTERIOUS_OLD_MAN_UNDERWATER,
+		NpcID.MACRO_MAZE_INVITATION, NpcID.MACRO_MIME_INVITATION,
+		NpcID.MACRO_NILES, NpcID.MACRO_NILES_UNDERWATER,
+		NpcID.MACRO_PILLORY_GUARD,
+		NpcID.GRAB_POSTMAN,
+		NpcID.MACRO_MAGNESON_INVITATION,
+		NpcID.MACRO_HIGHWAYMAN, NpcID.MACRO_HIGHWAYMAN_UNDERWATER,
+		NpcID.MACRO_SANDWICH_LADY_NPC,
+		NpcID.MACRO_DRILLDEMON_INVITATION,
+		NpcID.MACRO_COUNTCHECK_SURFACE, NpcID.MACRO_COUNTCHECK_UNDERWATER)));
+
+	/**
+	 * Gravestones, own included: a grave stands where a player died, and the client does not say
+	 * whose it is. Every style is one id in this range, from the first plain grave to the last angel.
+	 */
+	static boolean isGrave(int id)
+	{
+		return id >= NpcID.GRAVESTONE_DEFAULT && id <= NpcID.GRAVESTONE_ANGEL_255;
+	}
+
+	/** Classes never sent, for any owner. */
+	static boolean neverSent(int id)
+	{
+		return THRALLS.contains(id) || RANDOM_EVENTS.contains(id) || isGrave(id);
+	}
+
+	private final SyncContext ctx;
+	/** The id each NPC arrived with, for every NPC whose arrival was sent, by {@link ActorRef#key()}. */
+	private final Map<Long, Integer> sent = new HashMap<>();
+
+	public NpcCollector(SyncContext ctx)
+	{
+		this.ctx = ctx;
+	}
+
+	@Subscribe
+	public void onNpcSpawned(NpcSpawned e)
+	{
+		NPC npc = e.getNpc();
+		spawned(ctx.game().actor(npc), ctx.game().tile(npc), ctx.game().othersNpc(npc));
+	}
+
+	@Subscribe
+	public void onNpcDespawned(NpcDespawned e)
+	{
+		NPC npc = e.getNpc();
+		gone(ctx.game().actor(npc), ctx.game().tile(npc));
+	}
+
+	/**
+	 * @param others whether the NPC belongs to another player
+	 */
+	void spawned(ActorRef npc, Tile tile, boolean others)
+	{
+		if (npc == null || !npc.isNpc())
+		{
+			return;
+		}
+		sent.remove(npc.key());
+		if (others || neverSent(npc.getId()) || ctx.manifest().getExcludeNpcs().contains(npc.getId()))
+		{
+			return;
+		}
+		sent.put(npc.key(), npc.getId());
+		ctx.emit(Events.npc(ctx.now(), ctx.tick(), Events.EV_SPAWN, npc.getId(), npc.getIdx(), npc.getView(), tile));
+	}
+
+	void gone(ActorRef npc, Tile tile)
+	{
+		if (npc == null || !npc.isNpc())
+		{
+			return;
+		}
+		Integer arrived = sent.remove(npc.key());
+		if (arrived == null || ctx.manifest().getExcludeNpcs().contains(npc.getId()))
+		{
+			return;
+		}
+		ctx.emit(Events.npc(ctx.now(), ctx.tick(), Events.EV_GONE, npc.getId(), npc.getIdx(), npc.getView(), tile));
+	}
+
+	@Override
+	public void onLogin()
+	{
+		sent.clear();
+	}
+
+	@Override
+	public void onHop()
+	{
+		sent.clear();
+	}
+}
