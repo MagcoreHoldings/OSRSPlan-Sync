@@ -149,10 +149,11 @@ public class InvCollectorTest
 	@Test
 	public void theOtherSideOfATradeIsNeverRead()
 	{
-		inv.changed(InventoryID.TRADEOFFER | InvCollector.OTHER_PLAYER, items(995, 1_000_000));
-		inv.changed(InventoryID.TRADEOFFER, items(4151, 1));
+		inv.changed(32858, items(995, 1_000_000));
+		inv.changed(90, items(4151, 1));
 		h.tick();
-		assertEquals(Harness.list("90:full:[[0,4151,1]]"), sent());
+		assertEquals("32858 is the partner's offer, 90 the player's own", Harness.list("90:full:[[0,4151,1]]"),
+			sent());
 	}
 
 	@Test

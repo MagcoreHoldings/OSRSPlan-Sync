@@ -62,7 +62,7 @@ public class FightCollectorTest
 		int start = h.game.tick;
 		h.ticks(15);
 		List<Integer> expected = new ArrayList<>();
-		for (int t = start + 1; t <= start + FightCollector.WINDOW; t++)
+		for (int t = start + 1; t <= start + 10; t++)
 		{
 			expected.add(t);
 		}
@@ -78,8 +78,8 @@ public class FightCollectorTest
 		int again = h.game.tick;
 		h.ticks(20);
 		List<Integer> t = ticks();
-		assertEquals(again + FightCollector.WINDOW, (int) t.get(t.size() - 1));
-		assertEquals(5 + FightCollector.WINDOW, t.size());
+		assertEquals(again + 10, (int) t.get(t.size() - 1));
+		assertEquals(5 + 10, t.size());
 	}
 
 	@Test
@@ -197,7 +197,7 @@ public class FightCollectorTest
 		h.game.localTarget = npc(5);
 		h.game.dialogue = Dialogue.OPEN;
 		h.ticks(20);
-		assertEquals(FightCollector.WINDOW, h.events("fight").size());
+		assertEquals(10, h.events("fight").size());
 		assertEquals("listed as the player's target while the fight lasts", "[[5,2042,-1,[],[3225,3218,0],-1]]",
 			last().get("npc").toString());
 	}
@@ -215,8 +215,8 @@ public class FightCollectorTest
 		assertEquals("[[5,2042,-1,[],[3225,3218,0],-1],[6,3029,-1,[],[3225,3218,0],-1]]",
 			last().get("npc").toString());
 		h.game.npc(6, 3029, -1, -1, NPC_TILE, false);
-		h.ticks(FightCollector.WINDOW + 3);
-		assertEquals(FightCollector.WINDOW + 1, h.events("fight").size());
+		h.ticks(10 + 3);
+		assertEquals(10 + 1, h.events("fight").size());
 	}
 
 	@Test

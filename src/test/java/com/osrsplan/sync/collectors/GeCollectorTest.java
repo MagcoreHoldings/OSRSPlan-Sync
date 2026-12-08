@@ -116,6 +116,20 @@ public class GeCollectorTest
 	}
 
 	@Test
+	public void heldOffersGoOutBeforeANewOneThatArrivesFirst()
+	{
+		h.game.accountHash = -1;
+		h.game.loggedIn = false;
+		h.session.onGameState(GameState.LOGGING_IN);
+		fire(0, offer(4151, 1L, 1, 0, 0L, GrandExchangeOfferState.SELLING));
+		h.game.accountHash = 8402115936220170631L;
+		h.game.loggedIn = true;
+		h.login();
+		fire(1, offer(995, 1L, 1, 1, 1L, GrandExchangeOfferState.BOUGHT));
+		assertEquals("in the order they happened, before any tick", Harness.list("0:SELLING", "1:BOUGHT"), sent());
+	}
+
+	@Test
 	public void theClientsOwnEmptyingWhileNotLoggedInIsNotSent()
 	{
 		h.login();
