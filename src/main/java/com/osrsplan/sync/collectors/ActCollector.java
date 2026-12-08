@@ -21,13 +21,15 @@ import net.runelite.client.eventbus.Subscribe;
  *
  * <p>The target text is kept only where it cannot name a player: an entry on an NPC, a game object
  * or a ground item ({@link #SCENE_ACTIONS}), or a widget entry ({@link #WIDGET_ACTIONS}) on an
- * interface in {@link #ITEM_INTERFACES}. Every other entry is sent with an empty target, including
- * every entry another plugin adds ({@code RUNELITE_*}), which can carry a player's name from any
- * list. Both lists are fixed here; nothing outside the plugin changes them.
+ * interface in {@link #ITEM_INTERFACES}. Every other entry is sent with an empty target. A widget
+ * entry on any other interface also carries no item: such an interface can show another player's
+ * items (the trade partner's offer, a shared PvP Arena loadout). An entry another plugin adds
+ * ({@code RUNELITE_*}) carries neither its target nor its option, since either can hold a player's
+ * name from any list. Both lists are fixed here; nothing outside the plugin changes them.
  *
  * <p>When the target is a player ({@code PLAYER_*_OPTION}, a spell or item used on a player,
  * RuneLite's player entries, or an entry whose actor is another player) the identifier, which is
- * the player's index, is left out too. A click on the other side of a trade carries no item.
+ * the player's index, is left out too.
  */
 public class ActCollector implements Collector
 {
@@ -98,12 +100,6 @@ public class ActCollector implements Collector
 		InterfaceID.COMBAT_INTERFACE
 	)));
 
-	/** The trade partner's offer, as offered and as removed: another player's items. */
-	static final Set<Integer> TRADE_PARTNER = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-		InterfaceID.Trademain.OTHER_OFFER,
-		InterfaceID.Trademain.OTHER_REMOVED
-	)));
-
 	private final SyncContext ctx;
 
 	public ActCollector(SyncContext ctx)
@@ -125,9 +121,15 @@ public class ActCollector implements Collector
 	void click(String opt, String tgt, MenuAction type, int id, int p0, int p1, int item, ActorRef actor)
 	{
 		boolean player = targetsPlayer(type, actor);
-		boolean partner = isWidget(type) && TRADE_PARTNER.contains(p1);
-		ctx.emit(Events.act(ctx.now(), ctx.tick(), opt, keepsTarget(type, p1, actor) ? tgt : "",
-			type == null ? null : type.name(), player ? null : id, p0, p1, partner ? -1 : item));
+		boolean unlisted = isWidget(type) && !ITEM_INTERFACES.contains(p1 >>> 16);
+		ctx.emit(Events.act(ctx.now(), ctx.tick(), isPlugin(type) ? "" : opt, keepsTarget(type, p1, actor) ? tgt : "",
+			type == null ? null : type.name(), player ? null : id, p0, p1, unlisted ? -1 : item));
+	}
+
+	/** An entry another plugin added: its option and target are that plugin's own text. */
+	static boolean isPlugin(MenuAction type)
+	{
+		return type != null && type.name().startsWith("RUNELITE");
 	}
 
 	/** Whether the target text can be sent: it names an NPC, object, ground item, or an item-like widget. */

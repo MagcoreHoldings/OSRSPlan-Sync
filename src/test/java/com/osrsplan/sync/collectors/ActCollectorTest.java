@@ -124,13 +124,17 @@ public class ActCollectorTest
 	}
 
 	@Test
-	public void anEntryAnotherPluginAddsBlanksTheTarget()
+	public void anEntryAnotherPluginAddsCarriesNeitherItsOptionNorItsTarget()
 	{
 		act.click("Lookup", "<col=ffffff>Stranger Name", MenuAction.RUNELITE, 2, 0, 0, -1, null);
-		JsonObject e = only();
-		assertEquals("", e.get("tgt").getAsString());
-		assertEquals("Lookup", e.get("opt").getAsString());
-		assertEquals("RUNELITE", e.get("type").getAsString());
+		act.click("Note <col=ffffff>Stranger Name", "<col=ffffff>Stranger Name", MenuAction.RUNELITE_PLAYER, 517, 0, 0,
+			-1, null);
+		for (JsonObject e : h.events("act"))
+		{
+			assertEquals(e.toString(), "", e.get("tgt").getAsString());
+			assertEquals(e.toString(), "", e.get("opt").getAsString());
+		}
+		assertEquals("RUNELITE", h.events("act").get(0).get("type").getAsString());
 		for (MenuAction a : MenuAction.values())
 		{
 			if (a.name().startsWith("RUNELITE"))
@@ -171,6 +175,17 @@ public class ActCollectorTest
 		assertEquals("", e.get("tgt").getAsString());
 		assertFalse("the partner's item is not sent", e.has("item"));
 		assertEquals(Harness.sorted("k", "t", "tk", "opt", "tgt", "type", "id", "p0", "p1"), Harness.fields(e));
+	}
+
+	@Test
+	public void anInterfaceOutsideTheFixedListCarriesNoItem()
+	{
+		act.click("Wield", "<col=ff9040>Abyssal whip", MenuAction.CC_OP, 2, 14,
+			InterfaceID.PVP_ARENA_STAGINGAREA_SHARELOADOUT << 16 | 5, 4151, null);
+		JsonObject e = only();
+		assertFalse("a shared loadout's item is not sent", e.has("item"));
+		assertEquals("", e.get("tgt").getAsString());
+		assertEquals("Wield", e.get("opt").getAsString());
 	}
 
 	@Test
