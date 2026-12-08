@@ -50,13 +50,66 @@ public class StatsCollectorTest
 	}
 
 	@Test
-	public void noXpIsSentBeforeTheSnapshotIsVerified()
+	public void xpBeforeTheCheckIsHeldAndSentWhenItComesBackClean()
+	{
+		h.ticks(Harness.ticksToSnapshot());
+		h.game.tick = 1000;
+		stat(Skill.ATTACK, 500, 5, 5);
+		h.tick();
+		assertTrue("held until the check", h.events("xp").isEmpty());
+		assertEquals("[[\"ATTACK\",500,5,5]]", h.events("stats").get(1).get("s").toString());
+
+		h.ticks(SnapshotGate.VERIFY_DELAY_TICKS - 1);
+		List<JsonObject> xp = h.events("xp");
+		assertEquals(1, xp.size());
+		assertEquals(500, xp.get(0).get("d").getAsInt());
+		assertEquals("keeps the tick it happened on", 1000, xp.get(0).get("tk").getAsInt());
+	}
+
+	@Test
+	public void heldXpOnASkillTheCheckCorrectedIsDropped()
 	{
 		h.ticks(Harness.ticksToSnapshot());
 		stat(Skill.ATTACK, 500, 5, 5);
-		h.tick();
+		stat(Skill.MINING, 300, 4, 4);
+		h.game.skill(Skill.MINING, 1000, 9, 9);
+		h.ticks(SnapshotGate.VERIFY_DELAY_TICKS);
+		assertTrue("not released while a check corrects something", h.events("xp").isEmpty());
+
+		h.ticks(SnapshotGate.VERIFY_DELAY_TICKS);
+		List<JsonObject> xp = h.events("xp");
+		assertEquals(1, xp.size());
+		assertEquals("ATTACK", xp.get(0).get("s").getAsString());
+	}
+
+	@Test
+	public void aSnapshotThatKeepsChangingGoesLiveAfterThreeChecks()
+	{
+		h.ticks(Harness.ticksToSnapshot());
+		stat(Skill.ATTACK, 500, 5, 5);
+		for (int check = 1; check <= SnapshotGate.MAX_CORRECTING_CHECKS; check++)
+		{
+			h.game.skill(Skill.MINING, 1000 * check, 9, 9);
+			h.ticks(SnapshotGate.VERIFY_DELAY_TICKS);
+		}
+		assertEquals("held gains are released, minus the corrected skill", 1, h.events("xp").size());
+
+		stat(Skill.FISHING, 40, 1, 1);
+		assertEquals("live after the cap", 2, h.events("xp").size());
+		h.game.skill(Skill.COOKING, 999, 9, 9);
+		h.ticks(SnapshotGate.VERIFY_DELAY_TICKS * 3);
+		assertFalse("no more checks", h.events("stats").toString().contains("[\"COOKING\",999,"));
+	}
+
+	@Test
+	public void heldXpIsDroppedWhenTheSessionEndsFirst()
+	{
+		h.ticks(Harness.ticksToSnapshot());
+		stat(Skill.ATTACK, 500, 5, 5);
+		h.session.onGameState(net.runelite.api.GameState.LOGIN_SCREEN);
+		h.session.onGameState(net.runelite.api.GameState.LOGGED_IN);
+		h.ticks(Harness.ticksToSnapshot() + SnapshotGate.VERIFY_DELAY_TICKS);
 		assertTrue(h.events("xp").isEmpty());
-		assertEquals("[[\"ATTACK\",500,5,5]]", h.events("stats").get(1).get("s").toString());
 	}
 
 	@Test
@@ -110,6 +163,7 @@ public class StatsCollectorTest
 		assertTrue("not verified until a check finds nothing", h.events("xp").isEmpty());
 
 		h.ticks(SnapshotGate.VERIFY_DELAY_TICKS);
+		assertTrue("the held gain was on a corrected skill", h.events("xp").isEmpty());
 		stat(Skill.MINING, 1150, 9, 9);
 		assertEquals(50, h.events("xp").get(0).get("d").getAsInt());
 	}

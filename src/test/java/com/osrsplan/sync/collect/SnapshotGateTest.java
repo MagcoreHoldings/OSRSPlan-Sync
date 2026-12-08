@@ -35,7 +35,7 @@ public class SnapshotGateTest
 			assertEquals(Step.LIVE, gate.onTick(true));
 		}
 		assertEquals(Step.VERIFY, gate.onTick(true));
-		gate.checked(3);
+		assertFalse(gate.checked(3));
 		assertFalse(gate.isVerified());
 		for (int i = 1; i < SnapshotGate.VERIFY_DELAY_TICKS; i++)
 		{
@@ -48,6 +48,48 @@ public class SnapshotGateTest
 		{
 			assertEquals(Step.LIVE, gate.onTick(false));
 		}
+	}
+
+	@Test
+	public void afterThreeCorrectingChecksInARowTheGateGoesLiveAnyway()
+	{
+		while (gate.onTick(true) != Step.SNAPSHOT)
+		{
+		}
+		for (int check = 1; check <= 3; check++)
+		{
+			Step step;
+			do
+			{
+				step = gate.onTick(true);
+			}
+			while (step == Step.LIVE);
+			assertEquals(Step.VERIFY, step);
+			boolean live = gate.checked(1);
+			assertEquals("check " + check, check == 3, live);
+			assertEquals(check == 3, gate.isVerified());
+		}
+		for (int i = 0; i < 20; i++)
+		{
+			assertEquals(Step.LIVE, gate.onTick(true));
+		}
+	}
+
+	@Test
+	public void theCapCountsOnlyChecksInARowAfterAReset()
+	{
+		while (gate.onTick(true) != Step.SNAPSHOT)
+		{
+		}
+		gate.checked(1);
+		gate.checked(1);
+		gate.reset();
+		while (gate.onTick(true) != Step.SNAPSHOT)
+		{
+		}
+		assertFalse(gate.checked(1));
+		assertFalse(gate.checked(1));
+		assertTrue(gate.checked(1));
 	}
 
 	@Test

@@ -1,5 +1,6 @@
 package com.osrsplan.sync.collectors;
 
+import com.google.gson.JsonObject;
 import com.osrsplan.sync.collect.Collector;
 import com.osrsplan.sync.collect.GameReader;
 import com.osrsplan.sync.collect.SnapshotGate;
@@ -10,7 +11,9 @@ import com.osrsplan.sync.event.Events;
 import com.osrsplan.sync.event.StatRow;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Skill;
 import net.runelite.api.events.StatChanged;
@@ -22,8 +25,10 @@ import net.runelite.client.eventbus.Subscribe;
  * that tick's {@code stats} event and, when XP was gained, an {@code xp} event with the tile.
  *
  * <p>The snapshot is checked a few ticks later and corrected with ordinary {@code stats} rows
- * until a check finds nothing to correct ({@link SnapshotGate}). No {@code xp} event is sent until
- * then, so a late login burst of {@code StatChanged} can never look like XP gained.
+ * until a check finds nothing to correct ({@link SnapshotGate}). Until then {@code xp} events are
+ * held; when the gate goes live they are sent, except gains on skills a check had to correct,
+ * which may have come from a snapshot read too early rather than from XP gained. Held events are
+ * dropped if the session ends first.
  */
 @Slf4j
 public class StatsCollector implements Collector
@@ -34,6 +39,10 @@ public class StatsCollector implements Collector
 	private final SnapshotGate gate = new SnapshotGate();
 	private final StatTracker tracker = new StatTracker();
 	private final TickGroup<StatRow> changes = new TickGroup<>();
+	/** xp events gained before the snapshot was verified. */
+	private final List<JsonObject> held = new ArrayList<>();
+	/** Skills a check has corrected since the snapshot. */
+	private final Set<String> corrected = new HashSet<>();
 
 	public StatsCollector(SyncContext ctx)
 	{
@@ -77,6 +86,8 @@ public class StatsCollector implements Collector
 		gate.reset();
 		tracker.reset();
 		changes.clear();
+		held.clear();
+		corrected.clear();
 	}
 
 	@Subscribe
@@ -93,9 +104,17 @@ public class StatsCollector implements Collector
 		}
 		long now = ctx.now();
 		int tick = ctx.tick();
-		if (gate.isVerified() && change.getXpGain() > 0)
+		if (change.getXpGain() > 0)
 		{
-			ctx.emit(Events.xp(now, tick, e.getSkill().name(), e.getXp(), change.getXpGain(), ctx.localTile()));
+			JsonObject xp = Events.xp(now, tick, e.getSkill().name(), e.getXp(), change.getXpGain(), ctx.localTile());
+			if (gate.isVerified())
+			{
+				ctx.emit(xp);
+			}
+			else
+			{
+				held.add(xp);
+			}
 		}
 		send(changes.add(change.getRow(), tick, now));
 	}
@@ -131,6 +150,7 @@ public class StatsCollector implements Collector
 			if (tracker.apply(row) != null)
 			{
 				corrections.add(row);
+				corrected.add(row.getSkill());
 			}
 		}
 		if (!corrections.isEmpty())
@@ -138,7 +158,28 @@ public class StatsCollector implements Collector
 			log.debug("Stats snapshot check corrected {} skills", corrections.size());
 			ctx.emit(Events.stats(ctx.now(), ctx.tick(), false, corrections));
 		}
-		gate.checked(corrections.size());
+		if (gate.checked(corrections.size()))
+		{
+			if (!corrections.isEmpty())
+			{
+				log.debug("Stats snapshot still changing after {} checks; going live", SnapshotGate.MAX_CORRECTING_CHECKS);
+			}
+			release();
+		}
+	}
+
+	/** Sends the held xp events, except gains on skills a check had to correct. */
+	private void release()
+	{
+		for (JsonObject xp : held)
+		{
+			if (!corrected.contains(xp.get("s").getAsString()))
+			{
+				ctx.emit(xp);
+			}
+		}
+		held.clear();
+		corrected.clear();
 	}
 
 	@Override

@@ -108,7 +108,10 @@ public class VarsCollector implements Collector
 			log.debug("Varp snapshot check corrected {} varps", corrections.size());
 			ctx.emit(Events.vars(ctx.now(), ctx.tick(), false, corrections));
 		}
-		gate.checked(corrections.size());
+		if (gate.checked(corrections.size()) && !corrections.isEmpty())
+		{
+			log.debug("Varp snapshot still changing after {} checks; going live", SnapshotGate.MAX_CORRECTING_CHECKS);
+		}
 	}
 
 	@Override
