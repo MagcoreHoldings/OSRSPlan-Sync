@@ -200,14 +200,15 @@ public class FightCollector implements Collector
 	}
 
 	/**
-	 * A projectile is listed when neither end is another player, both tiles are known, and it is
+	 * A projectile is listed when it is not aimed at another player, both tiles are known, and it is
 	 * fired by the local player or a listed NPC, or has no source and is aimed at the local player.
+	 * Another player's projectile is never listed, since its source is neither.
 	 */
 	static boolean listable(ProjectileView p, Set<Long> listed)
 	{
 		ActorRef src = p.getSource();
 		ActorRef dst = p.getTarget();
-		if ((src != null && src.isPlayer()) || (dst != null && dst.isPlayer()))
+		if (dst != null && dst.isPlayer())
 		{
 			return false;
 		}
