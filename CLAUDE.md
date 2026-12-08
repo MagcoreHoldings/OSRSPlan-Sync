@@ -22,7 +22,8 @@
   `kill`, `death`), `FightCollector`, `GeCollector`. Each subscribes to the client event and hands plain values
   to a package-private method, which is what the tests drive.
 - `src/test/`: `FakeGame` and `Harness` drive collectors with plain values; `ClientGameReaderTest` and
-  `EventHandlersTest` run the real client reads and `@Subscribe` handlers on a mocked client (Mockito).
+  `EventHandlersTest` run the real client reads and `@Subscribe` handlers on a mocked client (Mockito), with
+  `NpcUtilModel` standing in for RuneLite's `NpcUtil.isDying` and its fixed lists.
 - `batch/`: `Batcher` (the open batch), `Identity`, `ClosedBatch`.
 - `upload/`: `Uploader` (queue, memory ceiling, splits, retries), `QueuedBatch` (serialized events, gzip body,
   and the per-event limits: an event over 4 MB or 100,000 arrays and objects is dropped there and counted),
@@ -42,10 +43,12 @@ changes only with the protocol. Client reads a collector needs go through `GameR
 tested.
 
 Other players: `GameReader.actor()` turns any player but the local one into `ActorRef.player()`, which carries
-nothing, and `tile()` returns null for them; every collector relies on those two. `act` keeps a menu target only
-for NPC, object and ground-item entries and for widgets on `ActCollector.ITEM_INTERFACES`, a fixed list of
-interfaces that never show a player's name; every other entry, including any another plugin adds, is sent with an
-empty target. An interface joins that list only with a reason written next to it.
+nothing, and `tile()` returns null for them; every collector relies on those two. `otherPlayers()` is a count
+only. `act` keeps a menu target only for NPC, object and ground-item entries and for widgets on
+`ActCollector.ITEM_INTERFACES`, a fixed list of interfaces that never show a player's name; every other entry is
+sent with an empty target, a widget entry off the list with no item, and an entry another plugin adds with no
+option either. An interface joins that list only with a reason written next to it. `fight.proj` follows
+`FightCollector.listable`, the protocol's rule: a listed NPC's tile attack is sent only while `otherPlayers()` is 0.
 
 Threading: collectors and the session layer run on the client thread only. The uploader runs on the plugin's
 single executor; the client thread only hands it closed batches through a lock-free queue. Serialization, gzip
