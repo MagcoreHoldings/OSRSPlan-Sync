@@ -102,8 +102,8 @@ more. Text read from the game passes the name scrub (below) before it is queued.
 | `fight` | `npc`: `[[idx, id, anim, gfx, tile, wv], ...]` for NPCs the player is fighting or that target the player, `gfx` a list of every spot animation the NPC shows, `wv` -1 for the top-level world; `proj`: `[[id, srcTile, dstTile], ...]`, listed when it is aimed at the local player (fired by the player, any NPC or nothing), or at a listed NPC by the player or a listed NPC, or at a tile by the player, or at a tile by a listed NPC while no other player is in the scene; never otherwise; `prayers`: active prayer ids; `spec`: spec energy | One per tick while in combat (the player hit something, was hit, or is the target of an NPC in the last 10 ticks). An NPC that targets the player only while talking to them (a dialogue is open with it) does not count |
 | `death` | `tile` | `ActorDeath` of the local player |
 | `ge` | `slot`, `item`, `price`, `qty`, `filled`, `spent`, `state` | Every `GrandExchangeOfferChanged` |
-| `msg` | `p` pattern id, `g` named groups, `text` | Game messages matching a manifest pattern (`messagePatterns`), of the message types the pattern lists. Only types on the plugin's fixed list of game-message types are ever read (game, engine, spam, level-up, examine, message box and the like); player chat of every kind, broadcasts, clan and friends notices, and trade, duel and challenge requests are never read, whatever the manifest lists |
-| `screen` | `group` interface id, `w`: `[[componentId, text, itemId, qty], ...]` | When an interface in the manifest's `screens` list loads, read two ticks later, and again when it changes. Interfaces that list players (the same groups `act` never keeps a target on) are never read, whatever the manifest lists |
+| `msg` | `p` pattern id, `g` named groups, `text` | Game messages matching a manifest pattern (`messagePatterns`), of the message types the pattern lists. The pattern runs on the text after the name scrub, so a group can never capture part of a known name. Only types on the plugin's fixed list of game-message types are ever read (game, engine, spam, level-up, examine, message box and the like); player chat of every kind, broadcasts, clan and friends notices, and trade, duel and challenge requests are never read, whatever the manifest lists |
+| `screen` | `group` interface id, `w`: `[[componentId, text, itemId, qty, child], ...]`, `child` the dynamic child's index, `null` for a static component | When an interface in the manifest's `screens` list loads, read two ticks later, and again when it changes. Interfaces that can show another player's name or data are on a fixed list in the plugin and are never read, whatever the manifest lists; nor is anything while another player's adventure log may be on show |
 | `clog` | `obtained`: `[[itemId, count], ...]`; `page` | The local player's own collection log, read while open; another player's log, where the game can show one, is never read |
 | `npc` | `ev`: `spawn` or `gone`; `id`, `idx`, `wv`, `tile` | Every `NpcSpawned` and `NpcDespawned` |
 | `obj` | `ev`, `id`, `tile`, `kind`: `game`, `wall`, `deco`, `ground`; `wv` | Object spawns and despawns after the scene has loaded (scene-load spawns are skipped), in every world view; none on another player's boat |
@@ -119,7 +119,8 @@ Before an event is queued, every string in it, at any depth, passes the scrub: v
 nested inside it. The event's own field names (the ones this document defines) are not scrubbed.
 The only strings left alone are these fields at the top level of these kinds, which hold ids, enum names and
 fixed tokens: `k` (every kind); `session.state`; `loot.src`; `hit.to` and `hit.type`; `act.type`; `ge.state`;
-`npc.ev`, `obj.ev`, `obj.kind` and `gitem.ev`; the skill names in `stats.s` and `xp.s`.
+`npc.ev`, `obj.ev`, `obj.kind` and `gitem.ev`; the skill names in `stats.s` and `xp.s`; `msg.p` and the keys of
+`msg.g` (a pattern id and its group names, both from the manifest).
 
 The scrub, on each string:
 
