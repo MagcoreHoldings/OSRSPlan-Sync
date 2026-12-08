@@ -109,9 +109,14 @@ Values the plugin cannot read are omitted, never guessed.
 
 ### The name scrub
 
-Before any text from the game is queued (`msg.text`, `screen.w` text, `loot.name`, `act.tgt`), every
-substring equal to the name of a player the client knows of is replaced by `<player>`. That covers players in
-the scene, friends, the friends chat, the clan and the group. The local player's own name is left as it is.
+Before an event is queued, every string value in it, at any depth, passes the scrub, except the values of a
+short list of fields that hold only ids, enum names and fixed tokens (`k`, `state`, `src`, `ev`, `kind`, `type`,
+skill names in `s`, `worldTypes`). Game markup tags (`<col=...>`, `<img=...>` and the like) are removed from
+scrubbed text first, so a value arrives as plain text. Then every substring equal to the name of a player the
+client knows of, ignoring case and treating spaces, non-breaking spaces, underscores and hyphens alike, is
+replaced by `<player>`. Players the client knows of: players in the scene and those seen in the last 5 minutes,
+friends and their previous names, the friends chat, the clan and the group. The local player's own name is left
+as it is.
 
 ## The manifest
 
