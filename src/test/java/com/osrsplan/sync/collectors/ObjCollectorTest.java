@@ -1,0 +1,260 @@
+package com.osrsplan.sync.collectors;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.google.gson.JsonObject;
+import com.osrsplan.sync.collect.ClientGameReader;
+import com.osrsplan.sync.collect.Harness;
+import com.osrsplan.sync.event.Tile;
+import java.util.ArrayList;
+import java.util.List;
+import net.runelite.api.Client;
+import net.runelite.api.DecorativeObject;
+import net.runelite.api.GameObject;
+import net.runelite.api.GroundObject;
+import net.runelite.api.TileObject;
+import net.runelite.api.WallObject;
+import net.runelite.api.WorldView;
+import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.DecorativeObjectSpawned;
+import net.runelite.api.events.GameObjectDespawned;
+import net.runelite.api.events.GameObjectSpawned;
+import net.runelite.api.events.GroundObjectSpawned;
+import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.events.WallObjectSpawned;
+import net.runelite.client.game.NpcUtil;
+import org.junit.Before;
+import org.junit.Test;
+
+public class ObjCollectorTest
+{
+	private static final Tile TREE = new Tile(3190, 3240, 0, false);
+	/** The south-west tile of the local player's cannon area. */
+	private static final Tile OWN = new Tile(3200, 3201, 0, false);
+
+	private final Client client = mock(Client.class);
+	private final WorldView top = mock(WorldView.class);
+	private final Harness h = new Harness().with(ObjCollector::new);
+	private ObjCollector objs;
+
+	@Before
+	public void setUp()
+	{
+		objs = h.get(ObjCollector.class);
+		h.game.actors = new ClientGameReader(client, mock(NpcUtil.class));
+		when(client.getWorldView(anyInt())).thenReturn(top);
+		when(top.isTopLevel()).thenReturn(true);
+		h.login();
+	}
+
+	private List<String> sent()
+	{
+		List<String> out = new ArrayList<>();
+		for (JsonObject e : h.events("obj"))
+		{
+			out.add(e.get("ev").getAsString() + " " + e.get("id") + " " + e.get("kind").getAsString() + " "
+				+ e.get("tile"));
+		}
+		return out;
+	}
+
+	private void varp(int varp, int value)
+	{
+		VarbitChanged e = new VarbitChanged();
+		e.setVarpId(varp);
+		e.setVarbitId(-1);
+		e.setValue(value);
+		objs.onVarbitChanged(e);
+	}
+
+	/** The local player sets up a cannon at {@link #OWN} after the account has loaded. */
+	private void setUpOwnCannon()
+	{
+		h.ticks(6);
+		h.game.ownCannon = OWN;
+		varp(4, (3200 << 14) | 3201);
+		varp(2, 4);
+	}
+
+	private <T extends TileObject> T at(T o, int id, int x, int y)
+	{
+		when(o.getId()).thenReturn(id);
+		when(o.getWorldView()).thenReturn(top);
+		when(o.getLocalLocation()).thenReturn(new LocalPoint(6400, 6400, -1));
+		when(o.getWorldLocation()).thenReturn(new WorldPoint(x, y, 0));
+		return o;
+	}
+
+	@Test
+	public void theEventIsTheProtocolRow()
+	{
+		objs.seen("spawn", "game", 1276, TREE);
+		JsonObject e = Harness.wire(h.events("obj").get(0));
+		assertEquals(Harness.sorted("k", "t", "tk", "ev", "id", "tile", "kind"), Harness.fields(e));
+		assertEquals(Harness.list("spawn 1276 game [3190,3240,0]"), sent());
+	}
+
+	@Test
+	public void eachKindOfObjectIsNamedFromItsEvent()
+	{
+		GameObjectSpawned g = new GameObjectSpawned();
+		g.setGameObject(at(mock(GameObject.class), 1276, 3190, 3240));
+		objs.onGameObjectSpawned(g);
+		WallObjectSpawned w = new WallObjectSpawned();
+		w.setWallObject(at(mock(WallObject.class), 1530, 3191, 3240));
+		objs.onWallObjectSpawned(w);
+		DecorativeObjectSpawned d = new DecorativeObjectSpawned();
+		d.setDecorativeObject(at(mock(DecorativeObject.class), 2000, 3192, 3240));
+		objs.onDecorativeObjectSpawned(d);
+		GroundObjectSpawned gr = new GroundObjectSpawned();
+		gr.setGroundObject(at(mock(GroundObject.class), 1700, 3193, 3240));
+		objs.onGroundObjectSpawned(gr);
+		GameObjectDespawned gone = new GameObjectDespawned();
+		gone.setGameObject(at(mock(GameObject.class), 1276, 3190, 3240));
+		objs.onGameObjectDespawned(gone);
+		assertEquals(Harness.list("spawn 1276 game [3190,3240,0]", "spawn 1530 wall [3191,3240,0]",
+			"spawn 2000 deco [3192,3240,0]", "spawn 1700 ground [3193,3240,0]", "gone 1276 game [3190,3240,0]"), sent());
+	}
+
+	@Test
+	public void spawnsDuringASceneLoadAreSkipped()
+	{
+		h.game.loggedIn = false;
+		GameObjectSpawned g = new GameObjectSpawned();
+		g.setGameObject(at(mock(GameObject.class), 1276, 3190, 3240));
+		objs.onGameObjectSpawned(g);
+		objs.seen("spawn", "game", 1276, TREE);
+		assertTrue(sent().isEmpty());
+		h.game.loggedIn = true;
+		objs.onGameObjectSpawned(g);
+		assertEquals(1, sent().size());
+	}
+
+	@Test
+	public void anObjectOnABoatIsSkipped()
+	{
+		WorldView boat = mock(WorldView.class);
+		GameObjectSpawned g = new GameObjectSpawned();
+		g.setGameObject(at(mock(GameObject.class), 1276, 3190, 3240));
+		when(g.getGameObject().getWorldView()).thenReturn(boat);
+		objs.onGameObjectSpawned(g);
+		assertTrue(sent().isEmpty());
+	}
+
+	@Test
+	public void excludedIdsAreSkipped()
+	{
+		h.manifest("{\"version\":1,\"exclude\":{\"objects\":[1276]}}");
+		objs.seen("spawn", "game", 1276, TREE);
+		objs.seen("spawn", "game", 1278, TREE);
+		assertEquals(Harness.list("spawn 1278 game [3190,3240,0]"), sent());
+	}
+
+	@Test
+	public void objectsPlayersPutDownAreNeverSent()
+	{
+		for (int id : new int[]{9380, 9385, 721, 9343, 9345, 19217, 19333, 28827, 26185, 26186, 20001, 2980, 2988,
+			1276})
+		{
+			objs.seen("spawn", "game", id, TREE);
+		}
+		h.tick();
+		assertEquals("only the control, which nobody puts down", Harness.list("spawn 1276 game [3190,3240,0]"), sent());
+	}
+
+	@Test
+	public void anotherPlayersCannonIsNotSentWhenWeHaveNone()
+	{
+		h.ticks(6);
+		objs.seen("spawn", "game", 6, new Tile(3201, 3202, 0, false));
+		h.tick();
+		assertTrue(sent().isEmpty());
+	}
+
+	@Test
+	public void ourOwnCannonIsSentAtTheEndOfTheTick()
+	{
+		setUpOwnCannon();
+		objs.seen("spawn", "game", 7, new Tile(3201, 3202, 0, false));
+		assertTrue("held until the tick ends", sent().isEmpty());
+		h.tick();
+		objs.seen("gone", "game", 7, new Tile(3201, 3202, 0, false));
+		assertEquals(Harness.list("spawn 7 game [3201,3202,0]", "gone 7 game [3201,3202,0]"), sent());
+	}
+
+	@Test
+	public void aCannonWhoseVarpsArriveJustAfterItIsStillOurs()
+	{
+		h.ticks(6);
+		objs.seen("spawn", "game", 6, new Tile(3200, 3201, 0, false));
+		h.game.ownCannon = OWN;
+		varp(2, 4);
+		h.tick();
+		assertEquals(1, sent().size());
+	}
+
+	@Test
+	public void anotherPlayersCannonBesideOursIsNotSent()
+	{
+		setUpOwnCannon();
+		objs.seen("spawn", "game", 6, new Tile(3203, 3201, 0, false));
+		objs.seen("spawn", "game", 6, new Tile(3200, 3204, 0, false));
+		objs.seen("spawn", "game", 6, new Tile(3199, 3201, 0, false));
+		objs.seen("spawn", "game", 6, new Tile(3201, 3202, 1, false));
+		h.tick();
+		assertTrue(sent().isEmpty());
+		objs.seen("spawn", "game", 6, new Tile(3202, 3203, 0, false));
+		h.tick();
+		assertEquals("the far corner of our own area", 1, sent().size());
+	}
+
+	@Test
+	public void aCannonOnAnotherWorldAtOurCannonsSpotIsNotOurs()
+	{
+		setUpOwnCannon();
+		h.hop(303);
+		h.ticks(6);
+		objs.seen("spawn", "game", 6, new Tile(3201, 3202, 0, false));
+		h.tick();
+		assertTrue(sent().isEmpty());
+	}
+
+	@Test
+	public void cannonVarpsThatComeWithTheLoginDoNotPlaceTheCannonOnThisWorld()
+	{
+		h.game.ownCannon = OWN;
+		varp(2, 4);
+		h.ticks(6);
+		objs.seen("spawn", "game", 6, new Tile(3201, 3202, 0, false));
+		h.tick();
+		assertTrue(sent().isEmpty());
+	}
+
+	@Test
+	public void aCannonLeavingIsSentOnlyWhenItsArrivalWas()
+	{
+		setUpOwnCannon();
+		objs.seen("gone", "game", 6, new Tile(3201, 3202, 0, false));
+		h.game.ownCannon = null;
+		objs.seen("spawn", "game", 6, new Tile(3203, 3203, 0, false));
+		h.tick();
+		objs.seen("gone", "game", 6, new Tile(3203, 3203, 0, false));
+		assertTrue(sent().isEmpty());
+	}
+
+	@Test
+	public void pickingUpTheCannonForgetsItsWorld()
+	{
+		setUpOwnCannon();
+		varp(2, 0);
+		h.game.ownCannon = OWN;
+		objs.seen("spawn", "game", 6, new Tile(3201, 3202, 0, false));
+		h.tick();
+		assertTrue(sent().isEmpty());
+	}
+}
