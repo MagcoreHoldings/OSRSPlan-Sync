@@ -114,6 +114,32 @@ final class Fakes
 		}
 	}
 
+	/** Holds tasks until {@link #runAll()}, like a real executor thread would run them later. */
+	static final class DeferredScheduler implements com.osrsplan.sync.upload.Scheduler
+	{
+		final List<Runnable> tasks = new ArrayList<>();
+
+		@Override
+		public void execute(Runnable task)
+		{
+			tasks.add(task);
+		}
+
+		@Override
+		public Cancellable schedule(Runnable task, long delayMs)
+		{
+			throw new AssertionError("not used");
+		}
+
+		void runAll()
+		{
+			while (!tasks.isEmpty())
+			{
+				tasks.remove(0).run();
+			}
+		}
+	}
+
 	static final class Task
 	{
 		final Runnable runnable;

@@ -32,6 +32,8 @@ public final class Protocol
 	public static final long BACKOFF_INITIAL_MS = 30_000L;
 	public static final long BACKOFF_MAX_MS = 30 * 60 * 1000L;
 	public static final long RETRY_AFTER_DEFAULT_MS = 60_000L;
+	/** A {@code Retry-After} shorter than this is raised to it. */
+	public static final long RETRY_AFTER_MIN_MS = 5_000L;
 
 	private Protocol()
 	{

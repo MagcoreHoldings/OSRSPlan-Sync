@@ -136,6 +136,20 @@ public class UploaderTest
 	}
 
 	@Test
+	public void retryAfterHasAFiveSecondFloor()
+	{
+		uploader.enqueue(Fakes.batch(1, 1, 0));
+		transport.last().respond(429, null, "0");
+		assertEquals(5_000L, scheduler.last().delayMs);
+		scheduler.last().run();
+		transport.last().respond(429, null, "2");
+		assertEquals(5_000L, scheduler.last().delayMs);
+		scheduler.last().run();
+		transport.last().respond(429, null, "7");
+		assertEquals(7_000L, scheduler.last().delayMs);
+	}
+
+	@Test
 	public void serverErrorsBackOffDoublingToThirtyMinutesAndResetOnSuccess()
 	{
 		ClosedBatch b = Fakes.batch(1, 2, 0);
@@ -280,16 +294,87 @@ public class UploaderTest
 		Fakes.Task retry = scheduler.last();
 
 		uploader.enqueue(Fakes.batch(2, 1, 0));
+		uploader.enqueue(Fakes.batch(3, 1, 0));
 		uploader.stop();
 		assertTrue("the pending retry is cancelled", retry.cancelled);
-		assertEquals("one last attempt", 2, transport.posts.size());
+		assertEquals("one last attempt, one request at a time", 2, transport.posts.size());
+		assertEquals(1, transport.last().json().get("seq").getAsInt());
 
 		transport.last().respond(200);
 		assertEquals(3, transport.posts.size());
+		assertEquals(2, transport.last().json().get("seq").getAsInt());
 		transport.last().respond(500);
+		assertEquals("the pass stops at the first failure", 3, transport.posts.size());
 		assertEquals("no retry after stop", 1, scheduler.scheduled.size());
 
-		uploader.enqueue(Fakes.batch(3, 1, 0));
+		uploader.enqueue(Fakes.batch(4, 1, 0));
 		assertEquals("nothing is taken after stop", 3, transport.posts.size());
+	}
+
+	@Test
+	public void handOffIsQueuedForTheSchedulerAndTakesNoLock()
+	{
+		Fakes.DeferredScheduler deferred = new Fakes.DeferredScheduler();
+		Uploader u = new Uploader(transport, deferred, Fakes.GSON, URL, "install", () -> 1000L, () -> 3, () ->
+		{
+		});
+		u.enqueue(Fakes.batch(1, 2, 0));
+		assertEquals("nothing is serialized or sent on the calling thread", 0, transport.posts.size());
+		deferred.runAll();
+		assertEquals(1, transport.posts.size());
+		transport.last().respond(200);
+		assertEquals("the response is handled on the scheduler too", 1, u.queuedBatches());
+		deferred.runAll();
+		assertEquals(0, u.queuedBatches());
+
+		u.enqueue(Fakes.batch(2, 2, 0));
+		u.stop();
+		assertEquals("the final pass also runs on the scheduler", 1, transport.posts.size());
+		deferred.runAll();
+		assertEquals(2, transport.posts.size());
+	}
+
+	@Test
+	public void droppedCountOfADroppedBatchIsCarriedForward()
+	{
+		Uploader small = new Uploader(transport, scheduler, Fakes.GSON, URL, "install", () -> 1000L, () -> 3,
+			() ->
+			{
+			}, 2_000, Protocol.MAX_COMPRESSED_BYTES, Protocol.MAX_UNCOMPRESSED_BYTES);
+		small.enqueue(Fakes.batch(1, 1, 0));
+		Fakes.Post first = transport.last();
+
+		small.enqueue(Fakes.batch(2, 10, 200));
+		assertEquals("batch 2 is over the ceiling and dropped", 10, small.pendingDropped());
+		small.enqueue(Fakes.batch(3, 1, 0));
+		assertEquals("batch 3 now carries dropped 10", 0, small.pendingDropped());
+		small.enqueue(Fakes.batch(4, 10, 200));
+		assertEquals("batches 3 (1 event, carrying 10) and 4 (10 events) are dropped", 21, small.pendingDropped());
+		small.enqueue(Fakes.batch(5, 1, 0));
+
+		first.respond(200);
+		JsonObject sent = transport.last().json();
+		assertEquals(5, sent.get("seq").getAsInt());
+		assertEquals(21, sent.get("dropped").getAsInt());
+	}
+
+	@Test
+	public void droppedCountGoesWithTheFirstHalfOfASplitOnly()
+	{
+		byte[] noise = new byte[3_000_000];
+		new Random(9).nextBytes(noise);
+		JsonObject huge = Events.session(1L, 0, Events.STATE_LOGIN, 302);
+		huge.addProperty("p", Base64.getEncoder().encodeToString(noise));
+		uploader.enqueue(Fakes.batch(1, Arrays.asList(huge)));
+		uploader.enqueue(Fakes.batch(2, 4, 0));
+		assertEquals(1, transport.last().json().get("dropped").getAsInt());
+
+		transport.last().respond(413);
+		JsonObject firstHalf = transport.last().json();
+		assertEquals(1, firstHalf.get("dropped").getAsInt());
+		transport.last().respond(200);
+		JsonObject secondHalf = transport.last().json();
+		assertEquals(0, secondHalf.get("dropped").getAsInt());
+		assertEquals(2, secondHalf.get("seq").getAsInt());
 	}
 }

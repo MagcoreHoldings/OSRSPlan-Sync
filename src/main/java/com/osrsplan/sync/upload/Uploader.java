@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +25,8 @@ import lombok.extern.slf4j.Slf4j;
  * <li>{@code 200}: done. If the response's {@code manifest} differs from ours, a refetch starts.</li>
  * <li>{@code 400}: dropped, not retried.</li>
  * <li>{@code 413}: split into two halves, each with a new batch id and the same {@code seq}.</li>
- * <li>{@code 429}: kept, retried after {@code Retry-After} seconds (60 when missing or bad).</li>
+ * <li>{@code 429}: kept, retried after {@code Retry-After} seconds (60 when missing or bad, at
+ * least 5).</li>
  * <li>Anything else, or a network error: kept, retried after a backoff of 30 s doubling to
  * 30 min, reset by a {@code 200}.</li>
  * </ul>
@@ -32,6 +34,11 @@ import lombok.extern.slf4j.Slf4j;
  * A batch over the size limits is split the same way before it is sent. A single event over the
  * limits is dropped. Past the memory ceiling the oldest unsent batch is dropped. Lost events are
  * reported in {@code dropped} on the next batch that enters the queue.
+ *
+ * <p>Threading: {@link #enqueue} and {@link #stop} only hand work over and never take a lock, so
+ * they are safe on the client thread. Everything else (serialization, gzip, the queue, response
+ * handling) runs as tasks on the {@link Scheduler}, which must run one task at a time; network
+ * callbacks are handed back to it.
  */
 @Slf4j
 public class Uploader
@@ -48,15 +55,15 @@ public class Uploader
 	private final long maxCompressed;
 	private final long maxUncompressed;
 
-	private final List<ClosedBatch> incoming = new ArrayList<>();
+	private final ConcurrentLinkedQueue<ClosedBatch> incoming = new ConcurrentLinkedQueue<>();
+	private volatile boolean stopped;
+
 	private final Deque<QueuedBatch> queue = new ArrayDeque<>();
 	private long queuedBytes;
 	private int pendingDropped;
 	private QueuedBatch inFlight;
 	private Scheduler.Cancellable retry;
 	private long backoffMs = Protocol.BACKOFF_INITIAL_MS;
-	private boolean stopped;
-	private boolean draining;
 
 	public Uploader(HttpTransport transport, Scheduler scheduler, Gson gson, String submitUrl, String installId,
 		LongSupplier clock, IntSupplier manifestVersion, Runnable refetchManifest)
@@ -82,53 +89,41 @@ public class Uploader
 		this.maxUncompressed = maxUncompressed;
 	}
 
-	/**
-	 * Takes a closed batch. Cheap enough for the client thread: serialization and sending happen
-	 * on the scheduler.
-	 */
+	/** Takes a closed batch. Lock-free; the work happens on the scheduler. */
 	public void enqueue(ClosedBatch batch)
-	{
-		synchronized (this)
-		{
-			if (stopped)
-			{
-				return;
-			}
-			incoming.add(batch);
-		}
-		scheduler.execute(this::process);
-	}
-
-	/**
-	 * Stops retries and makes one last best-effort pass: everything queued is sent in turn
-	 * without waiting, and the pass stops at the first response that is not a success.
-	 */
-	public synchronized void stop()
 	{
 		if (stopped)
 		{
 			return;
 		}
-		processIncoming();
+		incoming.add(batch);
+		scheduler.execute(this::process);
+	}
+
+	/**
+	 * Stops taking batches and hands the scheduler one last best-effort pass: every queued batch
+	 * is prepared there and then sent in turn without waiting, stopping at the first response that
+	 * is not a success. Nothing is retried after this. Lock-free.
+	 */
+	public void stop()
+	{
 		stopped = true;
-		draining = true;
-		if (retry != null)
+		scheduler.execute(this::finalPass);
+	}
+
+	void process()
+	{
+		takeIncoming();
+		if (!stopped)
 		{
-			retry.cancel();
-			retry = null;
+			pump();
 		}
-		pump();
 	}
 
-	synchronized void process()
+	private void takeIncoming()
 	{
-		processIncoming();
-		pump();
-	}
-
-	private void processIncoming()
-	{
-		for (ClosedBatch b : incoming)
+		ClosedBatch b;
+		while ((b = incoming.poll()) != null)
 		{
 			QueuedBatch q = QueuedBatch.of(gson, b, pendingDropped);
 			pendingDropped = 0;
@@ -136,7 +131,6 @@ public class Uploader
 			queuedBytes += q.getBytes();
 			enforceCap();
 		}
-		incoming.clear();
 	}
 
 	private void enforceCap()
@@ -165,39 +159,48 @@ public class Uploader
 
 	private void pump()
 	{
-		if ((stopped && !draining) || inFlight != null || retry != null)
+		if (stopped || inFlight != null || retry != null)
 		{
 			return;
 		}
+		byte[] body = prepareHead();
+		if (body == null)
+		{
+			return;
+		}
+		QueuedBatch sent = queue.peekFirst();
+		inFlight = sent;
+		transport.postGzipJson(submitUrl, body, r -> scheduler.execute(() -> onResult(sent, r)));
+	}
+
+	/**
+	 * The gzip body of the head of the queue, splitting or dropping heads that are too large.
+	 *
+	 * @return the body, or null when the queue is empty
+	 */
+	private byte[] prepareHead()
+	{
 		while (!queue.isEmpty())
 		{
 			QueuedBatch head = queue.peekFirst();
 			long sentAt = clock.getAsLong();
-			byte[] body = null;
 			if (head.rawLength(gson, installId, sentAt) <= maxUncompressed)
 			{
-				body = head.gzip(gson, installId, sentAt);
-				if (body.length > maxCompressed)
+				byte[] body = head.gzip(gson, installId, sentAt);
+				if (body.length <= maxCompressed)
 				{
-					body = null;
+					return body;
 				}
 			}
-			if (body == null)
-			{
-				splitHead(head);
-				continue;
-			}
-			inFlight = head;
-			final QueuedBatch sent = head;
-			transport.postGzipJson(submitUrl, body, r -> onResult(sent, r));
-			return;
+			splitHead();
 		}
+		return null;
 	}
 
 	/** Replaces the head with its two halves, or drops it when it is a single event. */
-	private void splitHead(QueuedBatch head)
+	private void splitHead()
 	{
-		queue.removeFirst();
+		QueuedBatch head = queue.removeFirst();
 		queuedBytes -= head.getBytes();
 		if (head.eventCount() <= 1)
 		{
@@ -211,9 +214,9 @@ public class Uploader
 		queuedBytes += halves[0].getBytes() + halves[1].getBytes();
 	}
 
-	synchronized void onResult(QueuedBatch batch, HttpResult result)
+	void onResult(QueuedBatch batch, HttpResult result)
 	{
-		if (inFlight != batch)
+		if (inFlight != batch || stopped)
 		{
 			return;
 		}
@@ -232,12 +235,10 @@ public class Uploader
 		}
 		else if (code == 413)
 		{
-			splitHead(batch);
-		}
-		else if (draining)
-		{
-			draining = false;
-			return;
+			if (queue.peekFirst() == batch)
+			{
+				splitHead();
+			}
 		}
 		else if (code == 429)
 		{
@@ -253,6 +254,42 @@ public class Uploader
 		pump();
 	}
 
+	private void finalPass()
+	{
+		if (retry != null)
+		{
+			retry.cancel();
+			retry = null;
+		}
+		takeIncoming();
+		List<byte[]> bodies = new ArrayList<>();
+		byte[] body;
+		while ((body = prepareHead()) != null)
+		{
+			bodies.add(body);
+			QueuedBatch done = queue.removeFirst();
+			queuedBytes -= done.getBytes();
+		}
+		sendInTurn(bodies, 0);
+	}
+
+	/** Sends prepared bodies one after another from the network callbacks; no work but the next send. */
+	private void sendInTurn(List<byte[]> bodies, int index)
+	{
+		if (index >= bodies.size())
+		{
+			return;
+		}
+		transport.postGzipJson(submitUrl, bodies.get(index), r ->
+		{
+			int code = r.getCode();
+			if (code == 200 || code == 400 || code == 413)
+			{
+				sendInTurn(bodies, index + 1);
+			}
+		});
+	}
+
 	private void remove(QueuedBatch batch)
 	{
 		if (queue.remove(batch))
@@ -266,7 +303,7 @@ public class Uploader
 		retry = scheduler.schedule(this::retryNow, delayMs);
 	}
 
-	private synchronized void retryNow()
+	private void retryNow()
 	{
 		retry = null;
 		pump();
@@ -310,7 +347,7 @@ public class Uploader
 			{
 				return Protocol.RETRY_AFTER_DEFAULT_MS;
 			}
-			return seconds * 1000;
+			return Math.max(Protocol.RETRY_AFTER_MIN_MS, seconds * 1000);
 		}
 		catch (NumberFormatException e)
 		{
@@ -318,17 +355,17 @@ public class Uploader
 		}
 	}
 
-	synchronized int queuedBatches()
+	int queuedBatches()
 	{
 		return queue.size();
 	}
 
-	synchronized long queuedBytes()
+	long queuedBytes()
 	{
 		return queuedBytes;
 	}
 
-	synchronized int pendingDropped()
+	int pendingDropped()
 	{
 		return pendingDropped;
 	}
