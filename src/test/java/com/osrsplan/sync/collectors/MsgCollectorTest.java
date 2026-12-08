@@ -225,14 +225,18 @@ public class MsgCollectorTest
 			.getMessagePatterns().get(0);
 	}
 
-	/** Patterns that backtrack without end on JDK 11, on the longest text a pattern ever sees. */
+	/**
+	 * Patterns JDK 11 cannot cut short: a back reference, a lazy loop and a loop inside a loop each
+	 * turn off its loop memo, and without the budget each takes about ten seconds on 28 characters or
+	 * fewer, doubling with each character after. Also on the longest text a pattern ever sees.
+	 */
 	@Test(timeout = 20_000)
 	public void theReadBudgetStopsPatternsTheEngineCannotShortCut()
 	{
 		for (int length : new int[]{40, MsgCollector.MAX_TEXT})
 		{
 			String text = String.join("", Collections.nCopies(length, "a"));
-			for (String re : new String[]{"^(a|a)*b", "^(a|aa)*b", "^(a+)\\\\1+b"})
+			for (String re : new String[]{"^(a|a)*\\\\1b", "^(?:a|a)+?b", "^((a|a)*)+b"})
 			{
 				long start = System.nanoTime();
 				assertNull(re, MsgCollector.match(pattern(re), text));
