@@ -6,6 +6,7 @@ import com.osrsplan.sync.collect.SyncContext;
 import com.osrsplan.sync.event.Events;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
 import net.runelite.api.MenuAction;
@@ -18,29 +19,89 @@ import net.runelite.client.eventbus.Subscribe;
  * {@code act}: every menu option the player clicks, with its option, target, action, identifier,
  * params and item.
  *
- * <p>When the target is another player the target text is blank and the identifier (the player's
- * index) is left out: any action naming a player ({@code PLAYER_*_OPTION}, a spell or item used on
- * a player, RuneLite's player entries), an entry whose actor is another player, and an entry on an
- * interface that lists players by name (chat, private chat, friends, ignore, chat channel, clan and
- * group lists), whose target text is a player's name.
+ * <p>The target text is kept only where it cannot name a player: an entry on an NPC, a game object
+ * or a ground item ({@link #SCENE_ACTIONS}), or a widget entry ({@link #WIDGET_ACTIONS}) on an
+ * interface in {@link #ITEM_INTERFACES}. Every other entry is sent with an empty target, including
+ * every entry another plugin adds ({@code RUNELITE_*}), which can carry a player's name from any
+ * list. Both lists are fixed here; nothing outside the plugin changes them.
+ *
+ * <p>When the target is a player ({@code PLAYER_*_OPTION}, a spell or item used on a player,
+ * RuneLite's player entries, or an entry whose actor is another player) the identifier, which is
+ * the player's index, is left out too. A click on the other side of a trade carries no item.
  */
 public class ActCollector implements Collector
 {
-	/** Interfaces whose menu targets are player names. */
-	static final Set<Integer> PLAYER_LISTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-		InterfaceID.CHATBOX,
-		InterfaceID.PM_CHAT,
-		InterfaceID.FRIENDS,
-		InterfaceID.IGNORE,
-		InterfaceID.CHATCHANNEL_CURRENT,
-		InterfaceID.CHATCHANNEL_SETUP,
-		InterfaceID.CLANS_SIDEPANEL,
-		InterfaceID.CLANS_GUEST_SIDEPANEL,
-		InterfaceID.CLANS_MEMBERS,
-		InterfaceID.CLANS_BANNED,
-		InterfaceID.CLANS_APPLICANTS,
-		InterfaceID.GIM_SIDEPANEL,
-		InterfaceID.REPORTABUSE
+	/** Entries on an NPC, a game object or a ground item: the target is that thing's name. */
+	static final Set<MenuAction> SCENE_ACTIONS = Collections.unmodifiableSet(EnumSet.of(
+		MenuAction.NPC_FIRST_OPTION, MenuAction.NPC_SECOND_OPTION, MenuAction.NPC_THIRD_OPTION,
+		MenuAction.NPC_FOURTH_OPTION, MenuAction.NPC_FIFTH_OPTION, MenuAction.EXAMINE_NPC,
+		MenuAction.ITEM_USE_ON_NPC, MenuAction.WIDGET_TARGET_ON_NPC,
+		MenuAction.GAME_OBJECT_FIRST_OPTION, MenuAction.GAME_OBJECT_SECOND_OPTION,
+		MenuAction.GAME_OBJECT_THIRD_OPTION, MenuAction.GAME_OBJECT_FOURTH_OPTION,
+		MenuAction.GAME_OBJECT_FIFTH_OPTION, MenuAction.EXAMINE_OBJECT,
+		MenuAction.ITEM_USE_ON_GAME_OBJECT, MenuAction.WIDGET_TARGET_ON_GAME_OBJECT,
+		MenuAction.GROUND_ITEM_FIRST_OPTION, MenuAction.GROUND_ITEM_SECOND_OPTION,
+		MenuAction.GROUND_ITEM_THIRD_OPTION, MenuAction.GROUND_ITEM_FOURTH_OPTION,
+		MenuAction.GROUND_ITEM_FIFTH_OPTION, MenuAction.EXAMINE_ITEM_GROUND,
+		MenuAction.ITEM_USE_ON_GROUND_ITEM, MenuAction.WIDGET_TARGET_ON_GROUND_ITEM));
+
+	/** The game's own widget entries; {@code p1} is the component, so the interface is known. */
+	static final Set<MenuAction> WIDGET_ACTIONS = Collections.unmodifiableSet(EnumSet.of(
+		MenuAction.CC_OP, MenuAction.CC_OP_LOW_PRIORITY, MenuAction.WIDGET_TARGET,
+		MenuAction.WIDGET_TARGET_ON_WIDGET, MenuAction.WIDGET_TYPE_1, MenuAction.WIDGET_TYPE_4,
+		MenuAction.WIDGET_TYPE_5, MenuAction.WIDGET_CLOSE, MenuAction.WIDGET_CONTINUE,
+		MenuAction.WIDGET_FIRST_OPTION, MenuAction.WIDGET_SECOND_OPTION, MenuAction.WIDGET_THIRD_OPTION,
+		MenuAction.WIDGET_FOURTH_OPTION, MenuAction.WIDGET_FIFTH_OPTION,
+		MenuAction.ITEM_FIRST_OPTION, MenuAction.ITEM_SECOND_OPTION, MenuAction.ITEM_THIRD_OPTION,
+		MenuAction.ITEM_FOURTH_OPTION, MenuAction.ITEM_FIFTH_OPTION, MenuAction.ITEM_USE,
+		MenuAction.ITEM_USE_ON_ITEM, MenuAction.WIDGET_USE_ON_ITEM, MenuAction.EXAMINE_ITEM));
+
+	/**
+	 * Interfaces whose menu targets are items, spells, prayers, skills or combat options, never a
+	 * player's name:
+	 * <ul>
+	 * <li>{@code INVENTORY}, {@code WORNITEMS}: the player's own items and worn equipment;</li>
+	 * <li>{@code EQUIPMENT}, {@code EQUIPMENT_SIDE}: the equipment stats screen and the inventory beside it;</li>
+	 * <li>{@code BANKMAIN}, {@code BANKSIDE}, {@code BANK_DEPOSITBOX}: bank items and tabs, the inventory
+	 * beside the bank, the deposit box;</li>
+	 * <li>{@code SEED_VAULT}, {@code SEED_VAULT_DEPOSIT}: seeds stored and the inventory beside them;</li>
+	 * <li>{@code SHOPMAIN}, {@code SHOPSIDE}: a shop's stock (shops are run by NPCs) and the inventory;</li>
+	 * <li>{@code GE_OFFERS}, {@code GE_OFFERS_SIDE}: the player's own offer slots, by item, and the
+	 * inventory;</li>
+	 * <li>{@code SKILLMULTI}, {@code SMITHING}: the "make" choices, which list products;</li>
+	 * <li>{@code MAGIC_SPELLBOOK}: spells, on every spellbook;</li>
+	 * <li>{@code PRAYERBOOK}, {@code QUICKPRAYER}: prayers;</li>
+	 * <li>{@code STATS}: skills;</li>
+	 * <li>{@code COMBAT_INTERFACE}: attack styles, auto-retaliate and the special attack.</li>
+	 * </ul>
+	 */
+	static final Set<Integer> ITEM_INTERFACES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+		InterfaceID.INVENTORY,
+		InterfaceID.WORNITEMS,
+		InterfaceID.EQUIPMENT,
+		InterfaceID.EQUIPMENT_SIDE,
+		InterfaceID.BANKMAIN,
+		InterfaceID.BANKSIDE,
+		InterfaceID.BANK_DEPOSITBOX,
+		InterfaceID.SEED_VAULT,
+		InterfaceID.SEED_VAULT_DEPOSIT,
+		InterfaceID.SHOPMAIN,
+		InterfaceID.SHOPSIDE,
+		InterfaceID.GE_OFFERS,
+		InterfaceID.GE_OFFERS_SIDE,
+		InterfaceID.SKILLMULTI,
+		InterfaceID.SMITHING,
+		InterfaceID.MAGIC_SPELLBOOK,
+		InterfaceID.PRAYERBOOK,
+		InterfaceID.QUICKPRAYER,
+		InterfaceID.STATS,
+		InterfaceID.COMBAT_INTERFACE
+	)));
+
+	/** The trade partner's offer, as offered and as removed: another player's items. */
+	static final Set<Integer> TRADE_PARTNER = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+		InterfaceID.Trademain.OTHER_OFFER,
+		InterfaceID.Trademain.OTHER_REMOVED
 	)));
 
 	private final SyncContext ctx;
@@ -63,21 +124,34 @@ public class ActCollector implements Collector
 	 */
 	void click(String opt, String tgt, MenuAction type, int id, int p0, int p1, int item, ActorRef actor)
 	{
-		boolean player = targetsPlayer(type, p1, actor);
-		ctx.emit(Events.act(ctx.now(), ctx.tick(), opt, player ? "" : tgt, type == null ? null : type.name(),
-			player ? null : id, p0, p1, item));
+		boolean player = targetsPlayer(type, actor);
+		boolean partner = isWidget(type) && TRADE_PARTNER.contains(p1);
+		ctx.emit(Events.act(ctx.now(), ctx.tick(), opt, keepsTarget(type, p1, actor) ? tgt : "",
+			type == null ? null : type.name(), player ? null : id, p0, p1, partner ? -1 : item));
 	}
 
-	static boolean targetsPlayer(MenuAction type, int p1, ActorRef actor)
+	/** Whether the target text can be sent: it names an NPC, object, ground item, or an item-like widget. */
+	static boolean keepsTarget(MenuAction type, int p1, ActorRef actor)
 	{
-		if (type != null && type.name().contains("PLAYER"))
+		if (type == null || (actor != null && actor.isPlayer()))
+		{
+			return false;
+		}
+		if (SCENE_ACTIONS.contains(type))
 		{
 			return true;
 		}
-		if (actor != null && actor.isPlayer())
-		{
-			return true;
-		}
-		return PLAYER_LISTS.contains(p1 >>> 16);
+		return isWidget(type) && !TRADE_PARTNER.contains(p1) && ITEM_INTERFACES.contains(p1 >>> 16);
+	}
+
+	private static boolean isWidget(MenuAction type)
+	{
+		return type != null && WIDGET_ACTIONS.contains(type);
+	}
+
+	/** Whether the entry's target is another player, so the identifier is their index. */
+	static boolean targetsPlayer(MenuAction type, ActorRef actor)
+	{
+		return (type != null && type.name().contains("PLAYER")) || (actor != null && actor.isPlayer());
 	}
 }
