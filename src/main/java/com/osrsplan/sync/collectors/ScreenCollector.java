@@ -1,0 +1,224 @@
+package com.osrsplan.sync.collectors;
+
+import com.osrsplan.sync.collect.AdventureLogGuard;
+import com.osrsplan.sync.collect.Collector;
+import com.osrsplan.sync.collect.SyncContext;
+import com.osrsplan.sync.event.Events;
+import com.osrsplan.sync.event.ScreenRow;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.runelite.api.events.WidgetClosed;
+import net.runelite.api.events.WidgetLoaded;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.client.eventbus.Subscribe;
+
+/**
+ * {@code screen}: the text and items of an interface the manifest's {@code screens} names, read two
+ * ticks after it loads and again whenever what it shows changes, until it closes.
+ *
+ * <p>A group is read only when the manifest names it and it is not in {@link #NEVER_READ}, the
+ * interfaces that list or name other players, and nothing is read while {@link AdventureLogGuard}
+ * says the screens on show may be another player's.
+ *
+ * <p>Changes: while the group is open it is read once a tick, and sent only when its rows differ from
+ * the rows last sent. A read walks the group's components in order and the children each one creates
+ * at run time, skipping hidden ones (see {@code GameReader.screen}); it is bounded, so a tick's read
+ * costs at most a few thousand widget lookups for the largest interface.
+ */
+public class ScreenCollector implements Collector
+{
+	/** Ticks between an interface loading and its first read, so its scripts have filled it in. */
+	static final int FIRST_READ_DELAY = 2;
+
+	/**
+	 * Interfaces never read, whatever the manifest names, since they list, name or show other players,
+	 * or hold text a player typed:
+	 * <ul>
+	 * <li>{@code FRIENDS}, {@code IGNORE}: the friends and ignore lists;</li>
+	 * <li>{@code CHATBOX}, {@code PM_CHAT}: chat and private messages;</li>
+	 * <li>{@code CHATCHANNEL_CURRENT}, {@code CHATCHANNEL_SETUP}, {@code SIDE_CHANNELS},
+	 * {@code SIDE_CHANNELS_LARGE}: the friends chat and chat-channel tabs, which list members;</li>
+	 * <li>every {@code CLANS_*} interface, {@code CLAN_CUP_HUD}: clan members, applicants, bans,
+	 * ranks, events and the clan board;</li>
+	 * <li>every {@code GIM_*} interface: the group's members and their actions;</li>
+	 * <li>{@code TRADEMAIN}, {@code TRADESIDE}, {@code TRADECONFIRM}: the other player's name and
+	 * offer;</li>
+	 * <li>every {@code PVP_ARENA_*} and {@code _1V1ARENA_*} interface: opponents, challengers and
+	 * shared loadouts;</li>
+	 * <li>the party lists, lobbies, HUDs and summaries of the Chambers of Xeric, the Theatre of Blood,
+	 * the Tombs of Amascut and the Fortis raid ({@code RAIDS_*}, {@code TOB_*}, {@code TOA_*},
+	 * {@code TFA_*}), which name the party;</li>
+	 * <li>scoreboards of content fought in a team ({@code TOB_SCOREBOARD}, {@code TOA_SCOREBOARD},
+	 * {@code NEX_SCOREBOARD}, {@code NIGHTMARE_SCOREBOARD}, {@code ROYAL_TITANS_SCOREBOARD},
+	 * {@code YAMA_SCOREBOARD}, {@code HUEY_SCOREBOARD}), which can name team-mates;</li>
+	 * <li>{@code HISCORES}, {@code LEAGUE_RANKINGS}, {@code LEAGUE_FIRSTS}: other players' scores and
+	 * names;</li>
+	 * <li>{@code POH_BOARD}, {@code POH_VIEWER}: houses open to visitors, listed by owner;</li>
+	 * <li>{@code MENU}, {@code MENU_NEW}: the adventure log's title names its owner;</li>
+	 * <li>{@code REPORTABUSE}, {@code BUGREPORT}, {@code DISPLAYNAME_MENU},
+	 * {@code TUTORIAL_DISPLAYNAME}: names and text the player types;</li>
+	 * <li>the PvP, Deadman, Bounty Hunter, Last Man Standing, Clan Wars, Soul Wars and Barbarian
+	 * Assault lobbies, targets, scoreboards and viewers ({@code TARGET}, {@code TARGET_STREAKS},
+	 * {@code DEADMAN_TOURNAMENT_VIEWER}, {@code DEADMAN_SPECTATOR}, {@code TOPLEVEL_SPECTATOR},
+	 * {@code BR_*}, {@code CLANWARS_*}, {@code SOUL_WARS_*}, {@code BARBASSAULT_OVER_RECRUIT*},
+	 * {@code BARBASSAULT_PLAYERSTAT}, {@code TOURNAMENT_SIDEPANEL}, {@code ALLSTAR_TOURNAMENT_SIDEPANEL},
+	 * {@code PVPTUT_SCOREBOARD_UI}), which name opponents and team-mates;</li>
+	 * <li>{@code GIM_RAFFLE}, {@code GROUPING}: group raffles and the grouping tab's group finder.</li>
+	 * </ul>
+	 */
+	static final Set<Integer> NEVER_READ = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+		InterfaceID.FRIENDS, InterfaceID.IGNORE,
+		InterfaceID.CHATBOX, InterfaceID.PM_CHAT,
+		InterfaceID.CHATCHANNEL_CURRENT, InterfaceID.CHATCHANNEL_SETUP, InterfaceID.SIDE_CHANNELS,
+		InterfaceID.SIDE_CHANNELS_LARGE,
+		InterfaceID.CLANS_BANNED, InterfaceID.CLANS_INFO, InterfaceID.CLANS_INTERESTS, InterfaceID.CLANS_HALL,
+		InterfaceID.CLANS_MEMBERS, InterfaceID.CLANS_OUTFIT, InterfaceID.CLANS_RANKTITLES,
+		InterfaceID.CLANS_STORAGE_MAIN, InterfaceID.CLANS_STORAGE_SIDE, InterfaceID.CLANS_APPLICANTS,
+		InterfaceID.CLANS_BOARD, InterfaceID.CLANS_SIDEPANEL, InterfaceID.CLANS_GUEST_SIDEPANEL,
+		InterfaceID.CLANS_EVENTS, InterfaceID.CLANS_EVENTS_CREATE, InterfaceID.CLANS_CREATION_SIDEPANEL,
+		InterfaceID.CLANS_PERMISSIONS, InterfaceID.CLAN_CUP_HUD,
+		InterfaceID.GIM_LIMITED_SIDEPANEL, InterfaceID.GIM_LEAVING, InterfaceID.GIM_CREATION_SIDEPANEL,
+		InterfaceID.GIM_SIDEPANEL, InterfaceID.GIM_SETTINGS, InterfaceID.GIM_SHARED_BANK_UNLOCKS,
+		InterfaceID.GIM_OPTIONS,
+		InterfaceID.TRADEMAIN, InterfaceID.TRADESIDE, InterfaceID.TRADECONFIRM,
+		InterfaceID.PVP_ARENA_STAGINGAREA_SHARELOADOUT, InterfaceID.PVP_ARENA_LEGACYDUEL_OPTIONS,
+		InterfaceID.PVP_ARENA_LEGACYDUEL_CONFIRM, InterfaceID.PVP_ARENA_UNRANKEDDUEL,
+		InterfaceID.PVP_ARENA_STAGINGAREA_SUPPLIES, InterfaceID.PVP_ARENA_SIDEOPTIONS,
+		InterfaceID.PVP_ARENA_APPLICANTS, InterfaceID.PVP_ARENA_HUD, InterfaceID.PVP_ARENA_SIDEPANEL,
+		InterfaceID.PVP_ARENA_SPECTATOR, InterfaceID.PVP_ARENA_BOARD_OPTIONS, InterfaceID.PVP_ARENA_CHOOSEBUILD,
+		InterfaceID.PVP_ARENA_STAGINGAREA_HUD, InterfaceID.PVP_ARENA_BOARD, InterfaceID.PVP_ARENA_SCOREBOARD,
+		InterfaceID.PVP_ARENA_REWARDS, InterfaceID.PVP_ARENA_1V1_INFO, InterfaceID.PVP_ARENA_RUNEPOUCH,
+		InterfaceID._1V1ARENA_HUD, InterfaceID._1V1ARENA_REVIEW, InterfaceID._1V1ARENA_RESULTS,
+		InterfaceID.RAIDS_CHALLENGE, InterfaceID.RAIDS_LOBBY_PARTYLIST, InterfaceID.RAIDS_LOBBY_PARTYDETAILS,
+		InterfaceID.RAIDS_SIDEPANEL, InterfaceID.RAIDS_OVERLAY,
+		InterfaceID.TOB_PARTYDETAILS, InterfaceID.TOB_PARTYLIST, InterfaceID.TOB_HUD, InterfaceID.TOB_INFOBOARD,
+		InterfaceID.TOA_HUD, InterfaceID.TOA_RAID_SUMMARY, InterfaceID.TOA_PARTYLIST, InterfaceID.TOA_LOBBY,
+		InterfaceID.TOA_PARTYDETAILS,
+		InterfaceID.TFA_HUD, InterfaceID.TFA_LOBBY, InterfaceID.TFA_PARTYDETAILS, InterfaceID.TFA_PARTYLIST,
+		InterfaceID.TFA_SPECTATE_HUD_INV, InterfaceID.TFA_STATS,
+		InterfaceID.TOB_SCOREBOARD, InterfaceID.TOA_SCOREBOARD, InterfaceID.NEX_SCOREBOARD,
+		InterfaceID.NIGHTMARE_SCOREBOARD, InterfaceID.ROYAL_TITANS_SCOREBOARD, InterfaceID.YAMA_SCOREBOARD,
+		InterfaceID.HUEY_SCOREBOARD,
+		InterfaceID.HISCORES, InterfaceID.LEAGUE_RANKINGS, InterfaceID.LEAGUE_FIRSTS,
+		InterfaceID.POH_BOARD, InterfaceID.POH_VIEWER,
+		InterfaceID.MENU, InterfaceID.MENU_NEW,
+		InterfaceID.REPORTABUSE, InterfaceID.BUGREPORT, InterfaceID.DISPLAYNAME_MENU,
+		InterfaceID.TUTORIAL_DISPLAYNAME,
+		InterfaceID.TARGET, InterfaceID.TARGET_STREAKS, InterfaceID.DEADMAN_TOURNAMENT_VIEWER,
+		InterfaceID.DEADMAN_SPECTATOR, InterfaceID.TOPLEVEL_SPECTATOR,
+		InterfaceID.BR_OVERLAY, InterfaceID.BR_LOBBYOVERLAY, InterfaceID.BR_TOURNAMENT_VIEWER,
+		InterfaceID.BR_SCOREBOARD,
+		InterfaceID.CLANWARS_HUD, InterfaceID.CLANWARS_GAMEOVER, InterfaceID.CLANWARS_SETUP,
+		InterfaceID.CLANWARS_CONFIRM, InterfaceID.CLANWARS_VIEW, InterfaceID.CLANWARS_FFA,
+		InterfaceID.SOUL_WARS_LOBBY, InterfaceID.SOUL_WARS_GAME, InterfaceID.SOUL_WARS_GAME_END,
+		InterfaceID.SOUL_WARS_STATS, InterfaceID.SOUL_WARS_CLAN_GAMES,
+		InterfaceID.BARBASSAULT_OVER_RECRUIT, InterfaceID.BARBASSAULT_OVER_RECRUIT_PLAYER_NAMES,
+		InterfaceID.BARBASSAULT_PLAYERSTAT,
+		InterfaceID.TOURNAMENT_SIDEPANEL, InterfaceID.ALLSTAR_TOURNAMENT_SIDEPANEL,
+		InterfaceID.PVPTUT_SCOREBOARD_UI,
+		InterfaceID.GIM_RAFFLE, InterfaceID.GROUPING)));
+
+	private final SyncContext ctx;
+	private final AdventureLogGuard guard;
+	/** Open groups being read, in the order they loaded. */
+	private final Map<Integer, Open> open = new LinkedHashMap<>();
+
+	public ScreenCollector(SyncContext ctx, AdventureLogGuard guard)
+	{
+		this.ctx = ctx;
+		this.guard = guard;
+	}
+
+	@Subscribe
+	public void onWidgetLoaded(WidgetLoaded e)
+	{
+		loaded(e.getGroupId());
+	}
+
+	@Subscribe
+	public void onWidgetClosed(WidgetClosed e)
+	{
+		open.remove(e.getGroupId());
+	}
+
+	void loaded(int group)
+	{
+		if (readable(group))
+		{
+			open.put(group, new Open(ctx.tick() + FIRST_READ_DELAY));
+		}
+	}
+
+	/** A group is read only when the manifest names it and it lists no players. */
+	boolean readable(int group)
+	{
+		return !NEVER_READ.contains(group) && ctx.manifest().getScreens().contains(group);
+	}
+
+	@Override
+	public void onTick()
+	{
+		int tick = ctx.tick();
+		for (Iterator<Map.Entry<Integer, Open>> it = open.entrySet().iterator(); it.hasNext(); )
+		{
+			Map.Entry<Integer, Open> e = it.next();
+			int group = e.getKey();
+			Open o = e.getValue();
+			if (!readable(group))
+			{
+				it.remove();
+				continue;
+			}
+			if (tick < o.due || guard.foreign())
+			{
+				continue;
+			}
+			List<ScreenRow> rows = ctx.game().screen(group);
+			if (rows == null)
+			{
+				it.remove();
+				continue;
+			}
+			if (!rows.equals(o.sent))
+			{
+				o.sent = rows;
+				ctx.emit(Events.screen(ctx.now(), tick, group, rows));
+			}
+		}
+	}
+
+	@Override
+	public void onLogin()
+	{
+		open.clear();
+	}
+
+	@Override
+	public void onHop()
+	{
+		open.clear();
+	}
+
+	@Override
+	public void onLogout()
+	{
+		open.clear();
+	}
+
+	private static final class Open
+	{
+		final int due;
+		List<ScreenRow> sent;
+
+		Open(int due)
+		{
+			this.due = due;
+		}
+	}
+}
