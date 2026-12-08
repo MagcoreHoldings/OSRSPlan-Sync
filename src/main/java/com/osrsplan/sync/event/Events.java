@@ -6,21 +6,21 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import net.runelite.api.Skill;
 
 /**
  * Builds events with the field names of the protocol. Every event has {@code k}, {@code t} and
  * {@code tk}; a value that cannot be read is left out rather than sent as null.
  *
  * <p>To add a kind: add its name here, a builder that writes its fields, and a collector that
- * calls the builder and {@code SyncContext.emit}. If the kind carries text read from the game,
- * its fields belong in {@link #TEXT_FIELDS}. The batcher and the uploader never look inside an
- * event.
+ * calls the builder and {@code SyncContext.emit}. Every string in an event passes the name scrub
+ * except the fields in {@link #UNSCRUBBED_FIELDS}. The batcher and the uploader never look inside
+ * an event.
  */
 public final class Events
 {
@@ -29,18 +29,17 @@ public final class Events
 	public static final String STATS = "stats";
 	public static final String XP = "xp";
 	public static final String POS = "pos";
-	public static final String ACT = "act";
-	public static final String LOOT = "loot";
-	public static final String MSG = "msg";
-	public static final String SCREEN = "screen";
 
 	/**
-	 * Fields that carry text read from the game, by kind. {@code SyncContext.emit} passes every
-	 * string inside these fields (at any depth) through the name scrub before the event is queued,
-	 * so a collector cannot send them unscrubbed. A new kind that carries game text adds its fields
-	 * here.
+	 * Top-level fields whose values hold only ids, enum names and fixed tokens and so skip the name
+	 * scrub. In {@code s}, only skill names are skipped. Every other string in an event, at any
+	 * depth, is scrubbed by {@code SyncContext.emit}.
 	 */
-	public static final Map<String, Set<String>> TEXT_FIELDS = textFields();
+	public static final Set<String> UNSCRUBBED_FIELDS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+		"k", "state", "src", "ev", "kind", "type", "worldTypes")));
+
+	private static final String SKILL_FIELD = "s";
+	private static final Set<String> SKILL_NAMES = skillNames();
 
 	public static final String STATE_LOGIN = "login";
 	public static final String STATE_LOGOUT = "logout";
@@ -53,54 +52,45 @@ public final class Events
 	{
 	}
 
-	private static Map<String, Set<String>> textFields()
+	private static Set<String> skillNames()
 	{
-		Map<String, Set<String>> m = new HashMap<>();
-		m.put(ACT, set("tgt"));
-		m.put(LOOT, set("name"));
-		m.put(MSG, set("text", "g"));
-		m.put(SCREEN, set("w"));
-		return Collections.unmodifiableMap(m);
-	}
-
-	private static Set<String> set(String... fields)
-	{
-		return Collections.unmodifiableSet(new HashSet<>(Arrays.asList(fields)));
+		Set<String> names = new HashSet<>();
+		for (Skill s : Skill.values())
+		{
+			names.add(s.name());
+		}
+		return Collections.unmodifiableSet(names);
 	}
 
 	/**
-	 * Applies {@code scrub} to every string inside the event's {@link #TEXT_FIELDS}, in place.
+	 * Applies {@code scrub}, in place, to every string in the event at any depth, except the values
+	 * of {@link #UNSCRUBBED_FIELDS} and skill names in {@code s}.
 	 */
-	public static void scrubText(JsonObject event, UnaryOperator<String> scrub)
+	public static void scrubStrings(JsonObject event, UnaryOperator<String> scrub)
 	{
-		JsonElement k = event.get("k");
-		Set<String> fields = k != null && k.isJsonPrimitive() ? TEXT_FIELDS.get(k.getAsString()) : null;
-		if (fields == null)
+		for (Map.Entry<String, JsonElement> entry : event.entrySet())
 		{
-			return;
-		}
-		for (String field : fields)
-		{
-			JsonElement value = event.get(field);
-			if (value != null)
+			String field = entry.getKey();
+			if (!UNSCRUBBED_FIELDS.contains(field))
 			{
-				event.add(field, scrubbed(value, scrub));
+				entry.setValue(scrubbed(entry.getValue(), scrub, SKILL_FIELD.equals(field)));
 			}
 		}
 	}
 
-	private static JsonElement scrubbed(JsonElement e, UnaryOperator<String> scrub)
+	private static JsonElement scrubbed(JsonElement e, UnaryOperator<String> scrub, boolean keepSkills)
 	{
 		if (e.isJsonPrimitive() && e.getAsJsonPrimitive().isString())
 		{
-			return new JsonPrimitive(scrub.apply(e.getAsString()));
+			String s = e.getAsString();
+			return keepSkills && SKILL_NAMES.contains(s) ? e : new JsonPrimitive(scrub.apply(s));
 		}
 		if (e.isJsonArray())
 		{
 			JsonArray out = new JsonArray();
 			for (JsonElement item : e.getAsJsonArray())
 			{
-				out.add(scrubbed(item, scrub));
+				out.add(scrubbed(item, scrub, keepSkills));
 			}
 			return out;
 		}
@@ -109,7 +99,7 @@ public final class Events
 			JsonObject out = new JsonObject();
 			for (Map.Entry<String, JsonElement> entry : e.getAsJsonObject().entrySet())
 			{
-				out.add(entry.getKey(), scrubbed(entry.getValue(), scrub));
+				out.add(entry.getKey(), scrubbed(entry.getValue(), scrub, keepSkills));
 			}
 			return out;
 		}

@@ -8,32 +8,41 @@ import org.junit.Test;
 
 public class EventsTest
 {
-	private static JsonObject scrubbed(String json)
+	private static String scrubbed(String json)
 	{
 		JsonObject e = new JsonParser().parse(json).getAsJsonObject();
-		Events.scrubText(e, s -> s.replace("Bob", "<player>"));
-		return e;
+		Events.scrubStrings(e, s -> s.replace("Bob", "<player>"));
+		return e.toString();
 	}
 
 	@Test
-	public void onlyTheTextFieldsOfTheKindAreScrubbed()
+	public void everyStringAtAnyDepthIsScrubbedAndOtherValuesKept()
 	{
-		assertEquals("{\"k\":\"act\",\"opt\":\"Bob\",\"tgt\":\"<player>\",\"id\":3}",
-			scrubbed("{\"k\":\"act\",\"opt\":\"Bob\",\"tgt\":\"Bob\",\"id\":3}").toString());
+		assertEquals("{\"k\":\"loot\",\"name\":\"<player>\",\"meta\":{\"a\":[\"<player> 2\",3,null,true]},\"x\":\"<player>\"}",
+			scrubbed("{\"k\":\"loot\",\"name\":\"Bob\",\"meta\":{\"a\":[\"Bob 2\",3,null,true]},\"x\":\"Bob\"}"));
 	}
 
 	@Test
-	public void stringsAtAnyDepthAreScrubbedAndOtherValuesKept()
+	public void idAndEnumFieldsAreLeftAlone()
 	{
-		assertEquals("{\"k\":\"screen\",\"group\":621,\"w\":[[1,\"<player> 2\",-1,0,null,true]]}",
-			scrubbed("{\"k\":\"screen\",\"group\":621,\"w\":[[1,\"Bob 2\",-1,0,null,true]]}").toString());
+		String json = "{\"k\":\"Bob\",\"state\":\"Bob\",\"src\":\"Bob\",\"ev\":\"Bob\",\"kind\":\"Bob\",\"type\":\"Bob\","
+			+ "\"worldTypes\":[\"Bob\"]}";
+		assertEquals(json, scrubbed(json));
 	}
 
 	@Test
-	public void kindsWithoutTextAreLeftAlone()
+	public void inSOnlySkillNamesAreLeftAlone()
 	{
-		String pos = "{\"k\":\"pos\",\"tile\":[1,2,0],\"tgt\":\"Bob\"}";
-		assertEquals(pos, scrubbed(pos).toString());
+		assertEquals("{\"k\":\"stats\",\"s\":[[\"ATTACK\",1,1,1],[\"<player>\",2,2,2]]}",
+			scrubbed("{\"k\":\"stats\",\"s\":[[\"ATTACK\",1,1,1],[\"Bob\",2,2,2]]}"));
+		assertEquals("{\"k\":\"xp\",\"s\":\"MINING\"}", scrubbed("{\"k\":\"xp\",\"s\":\"MINING\"}"));
+	}
+
+	@Test
+	public void theListAppliesToTopLevelFieldsOnly()
+	{
+		assertEquals("{\"k\":\"loot\",\"meta\":{\"type\":\"<player>\"}}",
+			scrubbed("{\"k\":\"loot\",\"meta\":{\"type\":\"Bob\"}}"));
 	}
 
 	@Test
