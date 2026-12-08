@@ -238,7 +238,9 @@ public class FightCollectorTest
 			fight.interacting(npc(idx), ActorRef.self(-1));
 		}
 		h.game.projectiles = Arrays.asList(p);
+		int before = h.events("fight").size();
 		h.tick();
+		assertEquals("a fight event on this tick", before + 1, h.events("fight").size());
 		return last().getAsJsonArray("proj").size() == 1;
 	}
 
