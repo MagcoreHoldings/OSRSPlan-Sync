@@ -69,7 +69,32 @@ public class ScreenCollector implements Collector
 	 * {@code BR_*}, {@code CLANWARS_*}, {@code SOUL_WARS_*}, {@code BARBASSAULT_OVER_RECRUIT*},
 	 * {@code BARBASSAULT_PLAYERSTAT}, {@code TOURNAMENT_SIDEPANEL}, {@code ALLSTAR_TOURNAMENT_SIDEPANEL},
 	 * {@code PVPTUT_SCOREBOARD_UI}), which name opponents and team-mates;</li>
-	 * <li>{@code GIM_RAFFLE}, {@code GROUPING}: group raffles and the grouping tab's group finder.</li>
+	 * <li>{@code GIM_RAFFLE}, {@code GROUPING}: group raffles and the grouping tab's group finder;</li>
+	 * <li>every {@code BOARDGAMES_*} interface: the challenge and the board name the opponent;</li>
+	 * <li>{@code SAILING_CREW}, {@code SAILING_BT_STATISTICS}, {@code SAILING_BT_HUD}: a boat's crew
+	 * and the trials, which can name other sailors;</li>
+	 * <li>{@code NZONE_LOBBY}, {@code NZONE_LISTS}, {@code DREAM_PLAYER_STATS}: group dreams list the
+	 * other dreamers;</li>
+	 * <li>{@code POH_PETLIST}, {@code POH_MENAGERIE}, {@code POH_COSTUMES}, {@code POH_COSTUMES_SIDE},
+	 * {@code POH_BOOKCASE}, {@code POH_JEWELLERY_BOX}, {@code POH_TROPHY_MENU}, {@code POH_TROPHY_SIDE},
+	 * {@code POH_SCRYING_POOL}, {@code POH_HANGMAN}: in another player's house these show what that
+	 * player owns, or the players in the combat ring;</li>
+	 * <li>{@code CHATMENU}, {@code CHAT_LEFT}, {@code CHAT_RIGHT}, {@code CHAT_BOTH}, {@code MESSAGEBOX},
+	 * {@code MESSAGEBOX_TITLED}, {@code MESSAGEBOX_URL}, {@code OBJECTBOX}, {@code OBJECTBOX_DOUBLE}:
+	 * dialogue and message boxes, whose text can name any player;</li>
+	 * <li>{@code TELEPORT_OTHER}: names the player offering the teleport;</li>
+	 * <li>{@code SLAYER_PARTNER}: names the Slayer partner;</li>
+	 * <li>{@code PVPTUT_UI}, {@code PVP_TUT_2026_SETUP_INTERFACE}: the PvP tutorial's opponents;</li>
+	 * <li>{@code TZHAAR_FIGHTPIT}, {@code TZHAAR_FIGHTPIT_ORB}: the Fight Pit names its champion and
+	 * shows the players in it;</li>
+	 * <li>{@code CASTLEWARS_SCORE}, {@code CASTLEWARS_WAITINGROOM}, {@code PEST_SCORES},
+	 * {@code GNOMEBALL}, {@code BARBASSAULT_SCROLL_PL1}, {@code BARBASSAULT_SCROLL_PL2},
+	 * {@code BARBASSAULT_WAVECOMPLETE}, {@code NTK_SCORES}, {@code MAGGOT_KING_SCOREBOARD},
+	 * {@code VILLAGE_COMMUNITY_SCORE}, {@code CBA_PLAQUE}: team games' rosters and scores;</li>
+	 * <li>{@code PARTYDROP_MAIN}, {@code PARTYDROP_SIDE}, {@code CLAN_HALL_PARTYDROP_MAIN},
+	 * {@code SHARED_BANK}, {@code SHARED_BANK_SIDE}, {@code RAIDS_STORAGE_SHARED}, {@code RAIDS_REWARDS}:
+	 * what a group put in or won together;</li>
+	 * <li>{@code DEADMANLOOT}: the items taken from another player.</li>
 	 * </ul>
 	 */
 	static final Set<Integer> NEVER_READ = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -122,7 +147,32 @@ public class ScreenCollector implements Collector
 		InterfaceID.BARBASSAULT_PLAYERSTAT,
 		InterfaceID.TOURNAMENT_SIDEPANEL, InterfaceID.ALLSTAR_TOURNAMENT_SIDEPANEL,
 		InterfaceID.PVPTUT_SCOREBOARD_UI,
-		InterfaceID.GIM_RAFFLE, InterfaceID.GROUPING)));
+		InterfaceID.GIM_RAFFLE, InterfaceID.GROUPING,
+		InterfaceID.BOARDGAMES_CHALLENGE, InterfaceID.BOARDGAMES_DRAUGHTS, InterfaceID.BOARDGAMES_DRAUGHTS_OPTIONS,
+		InterfaceID.BOARDGAMES_DRAUGHTS_OVERLAY, InterfaceID.BOARDGAMES_RUNELINK, InterfaceID.BOARDGAMES_RUNELINK_OPTIONS,
+		InterfaceID.BOARDGAMES_RUNELINK_OVERLAY, InterfaceID.BOARDGAMES_RUNESQUARES,
+		InterfaceID.BOARDGAMES_RUNESQUARES_OPTIONS, InterfaceID.BOARDGAMES_RUNESQUARES_OVERLAY,
+		InterfaceID.BOARDGAMES_RUNEVERSI, InterfaceID.BOARDGAMES_RUNEVERSI_OPTIONS,
+		InterfaceID.BOARDGAMES_RUNEVERSI_OVERLAY,
+		InterfaceID.SAILING_CREW, InterfaceID.SAILING_BT_STATISTICS, InterfaceID.SAILING_BT_HUD,
+		InterfaceID.NZONE_LOBBY, InterfaceID.NZONE_LISTS, InterfaceID.DREAM_PLAYER_STATS,
+		InterfaceID.POH_PETLIST, InterfaceID.POH_MENAGERIE, InterfaceID.POH_COSTUMES, InterfaceID.POH_COSTUMES_SIDE,
+		InterfaceID.POH_BOOKCASE, InterfaceID.POH_JEWELLERY_BOX, InterfaceID.POH_TROPHY_MENU,
+		InterfaceID.POH_TROPHY_SIDE, InterfaceID.POH_SCRYING_POOL, InterfaceID.POH_HANGMAN,
+		InterfaceID.CHATMENU, InterfaceID.CHAT_LEFT, InterfaceID.CHAT_RIGHT, InterfaceID.CHAT_BOTH,
+		InterfaceID.MESSAGEBOX, InterfaceID.MESSAGEBOX_TITLED, InterfaceID.MESSAGEBOX_URL, InterfaceID.OBJECTBOX,
+		InterfaceID.OBJECTBOX_DOUBLE,
+		InterfaceID.TELEPORT_OTHER, InterfaceID.SLAYER_PARTNER,
+		InterfaceID.PVPTUT_UI, InterfaceID.PVP_TUT_2026_SETUP_INTERFACE,
+		InterfaceID.TZHAAR_FIGHTPIT, InterfaceID.TZHAAR_FIGHTPIT_ORB,
+		InterfaceID.CASTLEWARS_SCORE, InterfaceID.CASTLEWARS_WAITINGROOM, InterfaceID.PEST_SCORES,
+		InterfaceID.GNOMEBALL, InterfaceID.BARBASSAULT_SCROLL_PL1, InterfaceID.BARBASSAULT_SCROLL_PL2,
+		InterfaceID.BARBASSAULT_WAVECOMPLETE, InterfaceID.NTK_SCORES, InterfaceID.MAGGOT_KING_SCOREBOARD,
+		InterfaceID.VILLAGE_COMMUNITY_SCORE, InterfaceID.CBA_PLAQUE,
+		InterfaceID.PARTYDROP_MAIN, InterfaceID.PARTYDROP_SIDE, InterfaceID.CLAN_HALL_PARTYDROP_MAIN,
+		InterfaceID.SHARED_BANK, InterfaceID.SHARED_BANK_SIDE, InterfaceID.RAIDS_STORAGE_SHARED,
+		InterfaceID.RAIDS_REWARDS,
+		InterfaceID.DEADMANLOOT)));
 
 	private final SyncContext ctx;
 	private final AdventureLogGuard guard;

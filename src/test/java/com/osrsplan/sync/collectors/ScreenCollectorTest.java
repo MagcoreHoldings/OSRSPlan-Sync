@@ -58,7 +58,7 @@ public class ScreenCollectorTest
 	private static List<ScreenRow> rows(String text)
 	{
 		return new ArrayList<>(Arrays.asList(new ScreenRow(25100288, text, null, null),
-			new ScreenRow(25100290, null, 4151, 1)));
+			new ScreenRow(25100290, null, 4151, 1, 0)));
 	}
 
 	@Test
@@ -75,7 +75,7 @@ public class ScreenCollectorTest
 		JsonObject e = Harness.wire(sent.get(0));
 		assertEquals(Harness.sorted("k", "t", "tk", "group", "w"), Harness.fields(e));
 		assertEquals(383, e.get("group").getAsInt());
-		assertEquals("[[25100288,\"Bought\",null,null],[25100290,null,4151,1]]", e.get("w").toString());
+		assertEquals("[[25100288,\"Bought\",null,null,null],[25100290,null,4151,1,0]]", e.get("w").toString());
 	}
 
 	@Test
@@ -126,11 +126,34 @@ public class ScreenCollectorTest
 		assertTrue(h.game.screenReads.isEmpty());
 	}
 
+	/** Every interface never read, as the 1.13.9 gamevals number them. */
+	private static final int[] NEVER = {
+		7, 11, 21, 28, 31, 32, 33, 34, 36, 37, 38, 40, 41, 42, 44, 45, 46, 50, 52, 55, 60, 68, 74, 76, 80, 88, 89,
+		91, 92, 93, 94, 120, 129, 130, 131, 139, 154, 156, 158, 159, 162, 163, 187, 193, 199, 207, 208, 210, 211,
+		215, 217, 219, 229, 231, 234, 256, 265, 266, 325, 326, 328, 333, 334, 335, 336, 363, 364, 373, 374, 375, 377,
+		380, 389, 393, 394, 395, 404, 421, 422, 429, 432, 434, 435, 436, 445, 459, 481, 482, 489, 490, 492, 497, 499,
+		500, 507, 513, 523, 530, 539, 550, 558, 590, 618, 619, 620, 628, 648, 674, 675, 676, 689, 690, 691, 692, 693,
+		694, 695, 696, 697, 699, 700, 701, 702, 703, 704, 705, 706, 707, 721, 722, 723, 724, 725, 726, 727, 730, 732,
+		743, 744, 755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766, 767, 768, 769, 770, 772, 773, 774, 775,
+		783, 875, 884, 894, 909, 910, 911, 912, 913, 917, 923, 931, 933, 938, 947, 956, 957, 970, 971, 972, 974, 975,
+		976, 977, 978, 979, 980};
+
+	@Test
+	public void theNeverReadListIsPinnedIdById()
+	{
+		java.util.Set<Integer> pinned = new java.util.TreeSet<>();
+		for (int g : NEVER)
+		{
+			pinned.add(g);
+		}
+		assertEquals(186, pinned.size());
+		assertEquals(pinned, new java.util.TreeSet<>(ScreenCollector.NEVER_READ));
+	}
+
 	@Test
 	public void groupsThatListPlayersAreNeverReadEvenWhenListed()
 	{
-		int[] lists = {429, 432, 162, 163, 7, 94, 707, 727, 693, 701, 726, 335, 336, 334, 499, 364, 772, 977, 894,
-			52, 422, 875, 980, 325};
+		int[] lists = Arrays.stream(NEVER).filter(g -> g != 187 && g != 947).toArray();
 		StringBuilder ids = new StringBuilder();
 		for (int g : lists)
 		{

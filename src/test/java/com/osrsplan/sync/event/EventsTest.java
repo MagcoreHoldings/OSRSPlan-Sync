@@ -102,10 +102,10 @@ public class EventsTest
 			msg.toString());
 
 		JsonObject screen = Events.screen(1, 2, 383, Arrays.asList(new ScreenRow(25100288, "Bob", null, null),
-			new ScreenRow(25100289, null, 4151, 2)));
+			new ScreenRow(25100289, null, 4151, 2, 3)));
 		Events.scrubStrings(screen, s -> s.replace("Bob", "<player>"));
-		assertEquals("{\"k\":\"screen\",\"t\":1,\"tk\":2,\"group\":383,\"w\":[[25100288,\"<player>\",null,null],"
-			+ "[25100289,null,4151,2]]}", screen.toString());
+		assertEquals("{\"k\":\"screen\",\"t\":1,\"tk\":2,\"group\":383,\"w\":[[25100288,\"<player>\",null,null,null],"
+			+ "[25100289,null,4151,2,3]]}", screen.toString());
 
 		JsonObject clog = Events.clog(1, 2, "Bob", Collections.singletonList(new int[]{11286, 1}));
 		Events.scrubStrings(clog, s -> s.replace("Bob", "<player>"));
