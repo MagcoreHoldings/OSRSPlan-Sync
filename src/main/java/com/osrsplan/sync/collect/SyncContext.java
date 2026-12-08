@@ -3,47 +3,56 @@ package com.osrsplan.sync.collect;
 import com.google.gson.JsonObject;
 import com.osrsplan.sync.batch.Batcher;
 import com.osrsplan.sync.batch.Identity;
+import com.osrsplan.sync.event.Events;
 import com.osrsplan.sync.event.Tile;
 import com.osrsplan.sync.manifest.Manifest;
 import com.osrsplan.sync.manifest.ManifestClient;
-import com.osrsplan.sync.scrub.KnownNames;
 import com.osrsplan.sync.scrub.NameScrubber;
+import com.osrsplan.sync.scrub.RecentNames;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.function.LongSupplier;
 import net.runelite.api.Client;
-import net.runelite.api.Player;
 import net.runelite.api.Skill;
-import net.runelite.api.WorldView;
-import net.runelite.api.coords.LocalPoint;
-import net.runelite.api.coords.WorldPoint;
 
 /**
- * What a collector works with: the client, the clock, the manifest, the name scrub and
- * {@link #emit}. Collectors run on the client thread.
+ * What a collector works with: the game, the clock, the manifest and {@link #emit}. Collectors
+ * and the session layer use it on the client thread only.
  */
 public class SyncContext
 {
 	private final Client client;
+	private final GameReader game;
 	private final Batcher batcher;
 	private final ManifestClient manifests;
 	private final IdentityTracker identity;
+	private final RecentNames recentNames;
 	private final LongSupplier clock;
 
-	private volatile int lastTick;
-	private volatile boolean closing;
+	private Identity pinned;
 	private NameScrubber scrubber;
 
-	public SyncContext(Client client, Batcher batcher, ManifestClient manifests, IdentityTracker identity, LongSupplier clock)
+	public SyncContext(Client client, GameReader game, Batcher batcher, ManifestClient manifests,
+		IdentityTracker identity, RecentNames recentNames, LongSupplier clock)
 	{
 		this.client = client;
+		this.game = game;
 		this.batcher = batcher;
 		this.manifests = manifests;
 		this.identity = identity;
+		this.recentNames = recentNames;
 		this.clock = clock;
 	}
 
+	/** The RuneLite client, for reads {@link GameReader} does not cover. */
 	public Client client()
 	{
 		return client;
+	}
+
+	public GameReader game()
+	{
+		return game;
 	}
 
 	/** Epoch milliseconds, for {@code t}. */
@@ -52,13 +61,10 @@ public class SyncContext
 		return clock.getAsLong();
 	}
 
-	/**
-	 * The game tick, for {@code tk}. On the client thread this is the client's tick count; at
-	 * shutdown it is the last tick seen.
-	 */
+	/** The game tick, for {@code tk}. */
 	public int tick()
 	{
-		return closing ? lastTick : client.getTickCount();
+		return game.tickCount();
 	}
 
 	/** The manifest in use. */
@@ -67,23 +73,34 @@ public class SyncContext
 		return manifests.current();
 	}
 
-	/** The account the next event belongs to, or null while the account hash is -1. */
+	/**
+	 * The account the next event belongs to, or null while the account hash is -1. While a batch
+	 * is being closed for a logout, a hop or a shutdown, this is the identity the batch's events
+	 * happened under, even if the client has already moved on.
+	 */
 	public Identity identity()
 	{
-		return closing ? identity.last() : identity.current();
-	}
-
-	/** Queues an event on the open batch. Dropped while there is no valid account. */
-	public void emit(JsonObject event)
-	{
-		batcher.add(identity(), event);
+		Identity p = pinned;
+		return p != null ? p : identity.current();
 	}
 
 	/**
-	 * Applies the name scrub to text read from the game. Every collector that sends game text
-	 * passes it through here first.
+	 * Queues an event on the open batch. Every string in the kind's text fields
+	 * ({@link Events#TEXT_FIELDS}) passes the name scrub first. Dropped while there is no valid
+	 * account.
 	 */
-	public String scrub(String text)
+	public void emit(JsonObject event)
+	{
+		Identity who = identity();
+		if (who == null || event == null)
+		{
+			return;
+		}
+		Events.scrubText(event, this::scrub);
+		batcher.add(who, event);
+	}
+
+	private String scrub(String text)
 	{
 		if (text == null || text.isEmpty())
 		{
@@ -91,8 +108,9 @@ public class SyncContext
 		}
 		if (scrubber == null)
 		{
-			Player local = client.getLocalPlayer();
-			scrubber = NameScrubber.of(KnownNames.read(client), local == null ? null : local.getName());
+			Set<String> names = new HashSet<>(game.knownNames());
+			recentNames.addTo(names);
+			scrubber = NameScrubber.of(names, game.localName());
 		}
 		return scrubber.scrub(text);
 	}
@@ -100,47 +118,32 @@ public class SyncContext
 	/** The local player's tile, the template tile inside an instance, or null when unknown. */
 	public Tile localTile()
 	{
-		Player local = client.getLocalPlayer();
-		if (local == null)
-		{
-			return null;
-		}
-		LocalPoint lp = local.getLocalLocation();
-		if (lp == null)
-		{
-			return null;
-		}
-		WorldView view = client.getWorldView(lp.getWorldView());
-		if (view != null && view.isInstance())
-		{
-			WorldPoint wp = WorldPoint.fromLocalInstance(client, lp);
-			return wp == null ? null : new Tile(wp.getX(), wp.getY(), wp.getPlane(), true);
-		}
-		WorldPoint wp = local.getWorldLocation();
-		return wp == null ? null : new Tile(wp.getX(), wp.getY(), wp.getPlane(), false);
+		return game.localTile();
 	}
 
 	/**
-	 * True once the account's stats have arrived after login (Hitpoints is never below 10), which
-	 * also means the login's varps have been received.
+	 * True when the account is logged in and its stats have arrived (Hitpoints is never below 10).
+	 * A snapshot still waits a few ticks past this and is verified afterwards.
 	 */
 	public boolean accountLoaded()
 	{
-		return identity.current() != null && client.getRealSkillLevel(Skill.HITPOINTS) >= 10;
+		return identity.current() != null && game.realLevel(Skill.HITPOINTS) >= 10;
 	}
 
+	/** Called at the start of every tick: the known names are read again when next needed. */
 	void onTick()
 	{
-		lastTick = client.getTickCount();
 		scrubber = null;
 	}
 
-	/**
-	 * While closing (logout or shutdown) events go to the last valid account and the tick is the
-	 * last one seen, since the client may already have reset both.
-	 */
-	void setClosing(boolean closing)
+	/** While set, events go to this identity (see {@link #identity()}). */
+	void pin(Identity who)
 	{
-		this.closing = closing;
+		pinned = who;
+	}
+
+	void unpin()
+	{
+		pinned = null;
 	}
 }

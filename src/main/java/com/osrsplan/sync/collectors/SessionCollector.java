@@ -44,7 +44,7 @@ public class SessionCollector implements Collector
 			send(pending);
 			pending = null;
 		}
-		IdleTracker.Change change = idle.update(ctx.client().getMouseIdleTicks(), ctx.client().getKeyboardIdleTicks());
+		IdleTracker.Change change = idle.update(ctx.game().mouseIdleTicks(), ctx.game().keyboardIdleTicks());
 		if (change == IdleTracker.Change.IDLE)
 		{
 			send(Events.STATE_IDLE);

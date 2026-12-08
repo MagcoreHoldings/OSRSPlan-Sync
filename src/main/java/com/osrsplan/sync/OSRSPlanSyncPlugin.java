@@ -3,7 +3,9 @@ package com.osrsplan.sync;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
 import com.osrsplan.sync.batch.Batcher;
+import com.osrsplan.sync.collect.ClientGameReader;
 import com.osrsplan.sync.collect.Collector;
+import com.osrsplan.sync.collect.GameReader;
 import com.osrsplan.sync.collect.IdentityTracker;
 import com.osrsplan.sync.collect.SyncContext;
 import com.osrsplan.sync.collect.SyncSession;
@@ -13,15 +15,16 @@ import com.osrsplan.sync.collectors.StatsCollector;
 import com.osrsplan.sync.collectors.VarsCollector;
 import com.osrsplan.sync.manifest.ManifestClient;
 import com.osrsplan.sync.net.OkHttpTransport;
+import com.osrsplan.sync.scrub.RecentNames;
 import com.osrsplan.sync.upload.ExecutorScheduler;
 import com.osrsplan.sync.upload.Uploader;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.inject.Inject;
@@ -69,12 +72,11 @@ public class OSRSPlanSyncPlugin extends Plugin
 	@Inject
 	private Gson gson;
 
-	private ScheduledExecutorService executor;
+	private ScheduledThreadPoolExecutor executor;
 	private ScheduledFuture<?> manifestTask;
-	private ManifestClient manifests;
 	private Uploader uploader;
-	private SyncSession session;
-	private List<Collector> collectors = Collections.emptyList();
+	private volatile SyncSession session;
+	private List<Object> subscribers = Collections.emptyList();
 	private final AtomicInteger seq = new AtomicInteger();
 
 	@Override
@@ -83,39 +85,48 @@ public class OSRSPlanSyncPlugin extends Plugin
 		String installId = installId();
 		seq.set(config.seq());
 
-		executor = Executors.newSingleThreadScheduledExecutor(r ->
+		executor = new ScheduledThreadPoolExecutor(1, r ->
 		{
 			Thread t = new Thread(r, "osrsplan-sync");
 			t.setDaemon(true);
 			return t;
 		});
+		executor.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+		executor.setContinueExistingPeriodicTasksAfterShutdownPolicy(false);
+		executor.setRemoveOnCancelPolicy(true);
 
 		String base = Protocol.baseUrl();
 		OkHttpTransport transport = new OkHttpTransport(okHttpClient);
-		manifests = new ManifestClient(transport, gson, base + Protocol.MANIFEST_PATH);
+		ManifestClient manifests = new ManifestClient(transport, gson, base + Protocol.MANIFEST_PATH);
 		uploader = new Uploader(transport, new ExecutorScheduler(executor), gson, base + Protocol.SUBMIT_PATH,
 			installId, System::currentTimeMillis, manifests::version, manifests::fetch);
 		Batcher batcher = new Batcher(uploader::enqueue, this::nextSeq, manifests::version, System::currentTimeMillis,
 			Protocol.BATCH_MAX_AGE_MS);
-		IdentityTracker identity = new IdentityTracker(client);
-		SyncContext context = new SyncContext(client, batcher, manifests, identity, System::currentTimeMillis);
+		GameReader game = new ClientGameReader(client);
+		IdentityTracker identity = new IdentityTracker(game);
+		RecentNames recentNames = new RecentNames(System::currentTimeMillis);
+		SyncContext context = new SyncContext(client, game, batcher, manifests, identity, recentNames,
+			System::currentTimeMillis);
 
-		collectors = Arrays.asList(
+		List<Collector> collectors = Arrays.asList(
 			new SessionCollector(context),
 			new VarsCollector(context),
 			new StatsCollector(context),
 			new PosCollector(context)
 		);
-		session = new SyncSession(context, identity, batcher, collectors, manifests::fetch);
-		for (Collector c : collectors)
+		SyncSession s = new SyncSession(context, identity, batcher, collectors, manifests::fetch);
+		session = s;
+
+		subscribers = new ArrayList<>(collectors);
+		subscribers.add(recentNames);
+		for (Object o : subscribers)
 		{
-			eventBus.register(c);
+			eventBus.register(o);
 		}
 
 		manifestTask = executor.scheduleWithFixedDelay(manifests::fetch, 0, Protocol.MANIFEST_REFRESH_MS,
 			TimeUnit.MILLISECONDS);
 
-		SyncSession s = session;
 		clientThread.invoke(() -> s.onGameState(client.getGameState()));
 		log.debug("OSRSPlan Sync started");
 	}
@@ -123,11 +134,11 @@ public class OSRSPlanSyncPlugin extends Plugin
 	@Override
 	protected void shutDown() throws Exception
 	{
-		for (Collector c : collectors)
+		for (Object o : subscribers)
 		{
-			eventBus.unregister(c);
+			eventBus.unregister(o);
 		}
-		collectors = Collections.emptyList();
+		subscribers = Collections.emptyList();
 		if (manifestTask != null)
 		{
 			manifestTask.cancel(false);
@@ -136,68 +147,86 @@ public class OSRSPlanSyncPlugin extends Plugin
 
 		SyncSession s = session;
 		Uploader u = uploader;
+		ScheduledThreadPoolExecutor ex = executor;
 		session = null;
 		uploader = null;
-		manifests = null;
-		if (s != null && u != null)
-		{
-			clientThread.invoke(() ->
-			{
-				s.shutdown();
-				u.stop();
-			});
-		}
+		executor = null;
 
-		if (executor != null)
+		// The open batch is closed on the client thread, where collector state lives. The uploader
+		// then hands its final pass to the executor, and only after that is the executor shut down:
+		// shutdown() lets that last queued task run and accepts nothing new, without blocking.
+		// Delayed and periodic tasks were set not to run after shutdown.
+		clientThread.invoke(() ->
 		{
-			executor.shutdownNow();
-			executor = null;
-		}
+			try
+			{
+				if (s != null)
+				{
+					s.shutdown();
+				}
+				if (u != null)
+				{
+					u.stop();
+				}
+			}
+			finally
+			{
+				if (ex != null)
+				{
+					ex.shutdown();
+				}
+			}
+		});
 		log.debug("OSRSPlan Sync stopped");
 	}
 
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged e)
 	{
-		if (session != null)
+		SyncSession s = session;
+		if (s != null)
 		{
-			session.onGameState(e.getGameState());
+			s.onGameState(e.getGameState());
 		}
 	}
 
 	@Subscribe
 	public void onGameTick(GameTick e)
 	{
-		if (session != null)
+		SyncSession s = session;
+		if (s != null)
 		{
-			session.onTick();
+			s.onTick();
 		}
 	}
 
 	@Subscribe
 	public void onAccountHashChanged(AccountHashChanged e)
 	{
-		if (session != null)
+		SyncSession s = session;
+		if (s != null)
 		{
-			session.onIdentityChanged();
+			s.onIdentityChanged();
 		}
 	}
 
 	@Subscribe
 	public void onRuneScapeProfileChanged(RuneScapeProfileChanged e)
 	{
-		if (session != null)
+		SyncSession s = session;
+		if (s != null)
 		{
-			session.onIdentityChanged();
+			s.onIdentityChanged();
 		}
 	}
 
 	@Subscribe
 	public void onWorldChanged(WorldChanged e)
 	{
-		if (session != null)
+		SyncSession s = session;
+		if (s != null)
 		{
-			session.onIdentityChanged();
+			s.onIdentityChanged();
 		}
 	}
 

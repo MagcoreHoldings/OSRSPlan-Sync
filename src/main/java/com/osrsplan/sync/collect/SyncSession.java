@@ -3,14 +3,16 @@ package com.osrsplan.sync.collect;
 import com.osrsplan.sync.batch.Batcher;
 import com.osrsplan.sync.batch.Identity;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.GameState;
 
 /**
  * Drives the collectors' hooks from game state and ticks, and closes the open batch at logout,
- * world hop, shutdown and on a change of account or profile.
+ * world hop, shutdown and on a change of world, account or profile. Client thread only.
  */
 @Slf4j
 public class SyncSession
@@ -21,6 +23,7 @@ public class SyncSession
 	private final List<Collector> collectors;
 	private final Runnable onLogin;
 	private final SessionTracker tracker = new SessionTracker();
+	private final Set<Collector> warned = new HashSet<>();
 
 	/**
 	 * @param onLogin runs after each login (not after a hop)
@@ -34,48 +37,37 @@ public class SyncSession
 		this.onLogin = onLogin;
 	}
 
-	/** Client thread. */
 	public void onGameState(GameState state)
 	{
 		refreshIdentity();
 		switch (tracker.onState(state))
 		{
 			case LOGIN:
+				warned.clear();
 				each(Collector::onLogin);
 				onLogin.run();
 				break;
 			case HOP_START:
-				each(Collector::flush);
-				batcher.close();
+				closeBatch(identity.current() != null ? identity.current() : identity.last(), null);
 				break;
 			case HOP_END:
 				each(Collector::onHop);
 				break;
 			case LOGOUT:
-				ctx.setClosing(true);
-				try
-				{
-					each(Collector::flush);
-					each(Collector::onLogout);
-					batcher.close();
-				}
-				finally
-				{
-					ctx.setClosing(false);
-				}
+				closeBatch(identity.last(), Collector::onLogout);
 				break;
 			default:
 				break;
 		}
 	}
 
-	/** Client thread: the account hash, the profile or the world may have changed. */
+	/** The account hash, the profile or the world may have changed. */
 	public void onIdentityChanged()
 	{
 		refreshIdentity();
 	}
 
-	/** Client thread, every game tick. */
+	/** Every game tick. */
 	public void onTick()
 	{
 		if (!tracker.isLoggedIn())
@@ -88,24 +80,49 @@ public class SyncSession
 		batcher.tick();
 	}
 
-	/** Plugin shutdown; any thread. Does not touch the client. */
+	/** Plugin shutdown; on the client thread. */
 	public void shutdown()
 	{
 		if (tracker.isLoggedIn())
 		{
-			ctx.setClosing(true);
-			each(Collector::flush);
-			each(Collector::onShutdown);
+			closeBatch(identity.current() != null ? identity.current() : identity.last(), Collector::onShutdown);
 		}
-		batcher.close();
+		else
+		{
+			batcher.close();
+		}
 	}
 
+	/**
+	 * Re-reads the identity. When the world, account or profile moved on, the open batch is closed
+	 * first under the identity its events happened under.
+	 */
 	private void refreshIdentity()
 	{
-		Identity id = identity.refresh();
-		if (id != null)
+		Identity before = identity.current();
+		Identity after = identity.refresh();
+		if (before != null && after != null && !after.sameBatchAs(before))
 		{
-			batcher.closeIfNotFor(id);
+			closeBatch(before, null);
+		}
+	}
+
+	/** Flushes the collectors, runs {@code hook}, and closes the batch, all as {@code who}. */
+	private void closeBatch(Identity who, Consumer<Collector> hook)
+	{
+		ctx.pin(who);
+		try
+		{
+			each(Collector::flush);
+			if (hook != null)
+			{
+				each(hook);
+			}
+			batcher.close();
+		}
+		finally
+		{
+			ctx.unpin();
 		}
 	}
 
@@ -119,8 +136,20 @@ public class SyncSession
 			}
 			catch (RuntimeException e)
 			{
-				log.warn("OSRSPlan Sync collector {} failed", c.getClass().getSimpleName(), e);
+				if (warned.add(c))
+				{
+					log.warn("OSRSPlan Sync collector {} failed", c.getClass().getSimpleName(), e);
+				}
+				else
+				{
+					log.debug("OSRSPlan Sync collector {} failed again", c.getClass().getSimpleName(), e);
+				}
 			}
 		}
+	}
+
+	boolean isLoggedIn()
+	{
+		return tracker.isLoggedIn();
 	}
 }

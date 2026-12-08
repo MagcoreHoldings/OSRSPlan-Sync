@@ -1,65 +1,44 @@
 package com.osrsplan.sync.collect;
 
 import com.osrsplan.sync.batch.Identity;
-import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.List;
-import net.runelite.api.Client;
-import net.runelite.api.Player;
-import net.runelite.api.WorldType;
-import net.runelite.client.config.RuneScapeProfileType;
 
 /**
- * The current account, profile, name and world, read from the client on the client thread and
- * held for everything else. {@link #current()} is null while the account hash is -1.
+ * The current account, profile, name, world and world types, read from the game on the client
+ * thread. {@link #current()} is null while the account hash is -1.
  */
 public class IdentityTracker
 {
-	private final Client client;
-	private volatile Identity current;
-	private volatile Identity last;
+	private final GameReader game;
+	private Identity current;
+	private Identity last;
 
-	public IdentityTracker(Client client)
+	public IdentityTracker(GameReader game)
 	{
-		this.client = client;
+		this.game = game;
 	}
 
-	/** Re-reads the client. Client thread only. */
+	/** Re-reads everything from the game. Client thread only. */
 	public Identity refresh()
 	{
-		long hash = client.getAccountHash();
+		long hash = game.accountHash();
 		if (hash == -1)
 		{
 			current = null;
 			return null;
 		}
-		Player local = client.getLocalPlayer();
-		String name = local == null ? null : local.getName();
-		int world = client.getWorld();
 		String account = Long.toString(hash);
-		Identity prev = current;
-		if (prev != null && prev.getAccount().equals(account) && prev.getWorld() == world
-			&& (name == null || name.equals(prev.getName())))
-		{
-			return prev;
-		}
-		EnumSet<WorldType> types = client.getWorldType();
-		List<String> typeNames = new ArrayList<>();
-		if (types != null)
-		{
-			for (WorldType t : types)
-			{
-				typeNames.add(t.name());
-			}
-		}
+		String name = plainName(game.localName());
 		if (name == null && last != null && last.getAccount().equals(account))
 		{
 			name = last.getName();
 		}
-		Identity id = new Identity(account, RuneScapeProfileType.getCurrent(client).name(), name, world, typeNames);
-		current = id;
-		last = id;
-		return id;
+		Identity id = new Identity(account, game.profile(), name, game.world(), game.worldTypes());
+		if (!id.equals(current))
+		{
+			current = id;
+		}
+		last = current;
+		return current;
 	}
 
 	/** The identity at the last refresh, or null while the account hash is -1. */
@@ -72,5 +51,11 @@ public class IdentityTracker
 	public Identity last()
 	{
 		return last;
+	}
+
+	/** The client writes spaces in names as non-breaking spaces; the batch carries plain ones. */
+	static String plainName(String name)
+	{
+		return name == null || name.isEmpty() ? null : name.replace(' ', ' ');
 	}
 }

@@ -43,7 +43,6 @@ public class TrackersTest
 	public void idleIsFiveMinutesOfClientTicksWithoutMouseOrKeyboard()
 	{
 		IdleTracker idle = new IdleTracker();
-		assertEquals(15_000, IdleTracker.IDLE_CLIENT_TICKS);
 		assertEquals(IdleTracker.Change.NONE, idle.update(14_999, 20_000));
 		assertEquals("keyboard use keeps it active", IdleTracker.Change.NONE, idle.update(20_000, 10));
 		assertEquals(IdleTracker.Change.IDLE, idle.update(15_000, 15_000));

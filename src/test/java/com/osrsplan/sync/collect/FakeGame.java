@@ -1,0 +1,126 @@
+package com.osrsplan.sync.collect;
+
+import com.osrsplan.sync.event.Tile;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.runelite.api.Skill;
+
+/** A {@link GameReader} with plain fields a test sets. */
+public class FakeGame implements GameReader
+{
+	public long accountHash = 8402115936220170631L;
+	public String profile = "STANDARD";
+	public int world = 302;
+	public List<String> worldTypes = new ArrayList<>(Arrays.asList("MEMBERS"));
+	public String localName = "Zezima";
+	public int tick;
+	public int[] varps = new int[16];
+	public final Map<Skill, int[]> skills = new EnumMap<>(Skill.class);
+	public int mouseIdle;
+	public int keyboardIdle;
+	public Tile tile = new Tile(3222, 3218, 0, false);
+	public Set<String> names = new HashSet<>();
+
+	public FakeGame()
+	{
+		for (Skill s : Skill.values())
+		{
+			skills.put(s, new int[]{0, 1, 1});
+		}
+		skills.put(Skill.HITPOINTS, new int[]{1154, 10, 10});
+	}
+
+	public void skill(Skill s, int xp, int level, int boosted)
+	{
+		skills.put(s, new int[]{xp, level, boosted});
+	}
+
+	@Override
+	public long accountHash()
+	{
+		return accountHash;
+	}
+
+	@Override
+	public String profile()
+	{
+		return profile;
+	}
+
+	@Override
+	public int world()
+	{
+		return world;
+	}
+
+	@Override
+	public List<String> worldTypes()
+	{
+		return new ArrayList<>(worldTypes);
+	}
+
+	@Override
+	public String localName()
+	{
+		return localName;
+	}
+
+	@Override
+	public int tickCount()
+	{
+		return tick;
+	}
+
+	@Override
+	public int[] varps()
+	{
+		return varps;
+	}
+
+	@Override
+	public int experience(Skill skill)
+	{
+		return skills.get(skill)[0];
+	}
+
+	@Override
+	public int realLevel(Skill skill)
+	{
+		return skills.get(skill)[1];
+	}
+
+	@Override
+	public int boostedLevel(Skill skill)
+	{
+		return skills.get(skill)[2];
+	}
+
+	@Override
+	public int mouseIdleTicks()
+	{
+		return mouseIdle;
+	}
+
+	@Override
+	public int keyboardIdleTicks()
+	{
+		return keyboardIdle;
+	}
+
+	@Override
+	public Tile localTile()
+	{
+		return tile;
+	}
+
+	@Override
+	public Set<String> knownNames()
+	{
+		return new HashSet<>(names);
+	}
+}
