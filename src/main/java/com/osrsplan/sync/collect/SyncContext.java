@@ -7,9 +7,9 @@ import com.osrsplan.sync.event.Events;
 import com.osrsplan.sync.event.Tile;
 import com.osrsplan.sync.manifest.Manifest;
 import com.osrsplan.sync.manifest.ManifestClient;
+import com.osrsplan.sync.scrub.KnownNames;
 import com.osrsplan.sync.scrub.NameScrubber;
 import com.osrsplan.sync.scrub.RecentNames;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.function.LongSupplier;
 import net.runelite.api.Client;
@@ -85,9 +85,9 @@ public class SyncContext
 	}
 
 	/**
-	 * Queues an event on the open batch. Every string in the kind's text fields
-	 * ({@link Events#TEXT_FIELDS}) passes the name scrub first. Dropped while there is no valid
-	 * account.
+	 * Queues an event on the open batch. Every string in it, at any depth, passes the name scrub
+	 * first, except id and enum fields ({@link Events#UNSCRUBBED_FIELDS}). Dropped while there is no
+	 * valid account.
 	 */
 	public void emit(JsonObject event)
 	{
@@ -96,7 +96,7 @@ public class SyncContext
 		{
 			return;
 		}
-		Events.scrubText(event, this::scrub);
+		Events.scrubStrings(event, this::scrub);
 		batcher.add(who, event);
 	}
 
@@ -108,7 +108,7 @@ public class SyncContext
 		}
 		if (scrubber == null)
 		{
-			Set<String> names = new HashSet<>(game.knownNames());
+			Set<String> names = KnownNames.of(game);
 			recentNames.addTo(names);
 			scrubber = NameScrubber.of(names, game.localName());
 		}

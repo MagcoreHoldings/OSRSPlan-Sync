@@ -1,17 +1,23 @@
 package com.osrsplan.sync.collect;
 
 import com.osrsplan.sync.event.Tile;
-import com.osrsplan.sync.scrub.KnownNames;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Supplier;
 import net.runelite.api.Client;
+import net.runelite.api.Nameable;
+import net.runelite.api.NameableContainer;
 import net.runelite.api.Player;
 import net.runelite.api.Skill;
 import net.runelite.api.WorldType;
 import net.runelite.api.WorldView;
+import net.runelite.api.clan.ClanChannel;
+import net.runelite.api.clan.ClanChannelMember;
+import net.runelite.api.clan.ClanID;
+import net.runelite.api.clan.ClanMember;
+import net.runelite.api.clan.ClanSettings;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.config.RuneScapeProfileType;
@@ -123,20 +129,109 @@ public class ClientGameReader implements GameReader
 		{
 			return null;
 		}
-		WorldView view = client.getWorldView(lp.getWorldView());
-		return tile(view != null && view.isInstance(), () -> WorldPoint.fromLocalInstance(client, lp),
+		return tile(client.getWorldView(lp.getWorldView()), () -> WorldPoint.fromLocalInstance(client, lp),
 			local::getWorldLocation);
 	}
 
-	/** Inside an instance the template point, marked {@code inst}; elsewhere the world point. */
-	static Tile tile(boolean instance, Supplier<WorldPoint> template, Supplier<WorldPoint> world)
+	/**
+	 * Inside an instance (the player's world view says so) the template point, marked
+	 * {@code inst}; elsewhere, or when the view is unknown, the world point.
+	 */
+	static Tile tile(WorldView view, Supplier<WorldPoint> template, Supplier<WorldPoint> world)
 	{
+		boolean instance = view != null && view.isInstance();
 		return instance ? Tile.of(template.get(), true) : Tile.of(world.get(), false);
 	}
 
 	@Override
-	public Set<String> knownNames()
+	public List<String> scenePlayerNames()
 	{
-		return KnownNames.read(client);
+		List<String> names = new ArrayList<>();
+		WorldView top = client.getTopLevelWorldView();
+		if (top != null)
+		{
+			addPlayers(names, top);
+			for (WorldView sub : top.worldViews())
+			{
+				addPlayers(names, sub);
+			}
+		}
+		return names;
+	}
+
+	private static void addPlayers(List<String> names, WorldView view)
+	{
+		if (view == null)
+		{
+			return;
+		}
+		for (Player p : view.players())
+		{
+			if (p != null)
+			{
+				names.add(p.getName());
+			}
+		}
+	}
+
+	@Override
+	public List<Nameable> friendsAndChat()
+	{
+		List<Nameable> out = new ArrayList<>();
+		addMembers(out, client.getFriendContainer());
+		addMembers(out, client.getFriendsChatManager());
+		return out;
+	}
+
+	private static void addMembers(List<Nameable> out, NameableContainer<? extends Nameable> container)
+	{
+		Nameable[] members = container == null ? null : container.getMembers();
+		if (members != null)
+		{
+			out.addAll(Arrays.asList(members));
+		}
+	}
+
+	@Override
+	public List<String> clanMemberNames()
+	{
+		List<String> names = new ArrayList<>();
+		addChannel(names, client.getClanChannel());
+		addSettings(names, client.getClanSettings());
+		addChannel(names, client.getGuestClanChannel());
+		addSettings(names, client.getGuestClanSettings());
+		addChannel(names, client.getClanChannel(ClanID.GROUP_IRONMAN));
+		addSettings(names, client.getClanSettings(ClanID.GROUP_IRONMAN));
+		return names;
+	}
+
+	private static void addChannel(List<String> names, ClanChannel channel)
+	{
+		if (channel == null || channel.getMembers() == null)
+		{
+			return;
+		}
+		for (ClanChannelMember m : channel.getMembers())
+		{
+			if (m != null)
+			{
+				names.add(m.getName());
+			}
+		}
+	}
+
+	private static void addSettings(List<String> names, ClanSettings settings)
+	{
+		if (settings == null || settings.getMembers() == null)
+		{
+			return;
+		}
+		for (ClanMember m : settings.getMembers())
+		{
+			if (m != null)
+			{
+				names.add(m.getName());
+			}
+		}
 	}
 }

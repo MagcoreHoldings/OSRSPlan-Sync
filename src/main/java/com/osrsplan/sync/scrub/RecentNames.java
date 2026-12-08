@@ -35,29 +35,38 @@ public class RecentNames
 		}
 	}
 
+	/** Records a player leaving the scene now, and forgets names older than five minutes. */
 	public void seen(String name)
 	{
 		if (name != null && !name.isEmpty())
 		{
 			lastSeen.put(name, clock.getAsLong());
 		}
+		prune();
 	}
 
 	/** Adds the names seen within the last five minutes to {@code into}, forgetting older ones. */
 	public void addTo(Set<String> into)
 	{
+		prune();
+		into.addAll(lastSeen.keySet());
+	}
+
+	/** How many names are held. */
+	int size()
+	{
+		return lastSeen.size();
+	}
+
+	private void prune()
+	{
 		long cutoff = clock.getAsLong() - KEEP_MS;
 		Iterator<Map.Entry<String, Long>> it = lastSeen.entrySet().iterator();
 		while (it.hasNext())
 		{
-			Map.Entry<String, Long> e = it.next();
-			if (e.getValue() < cutoff)
+			if (it.next().getValue() < cutoff)
 			{
 				it.remove();
-			}
-			else
-			{
-				into.add(e.getKey());
 			}
 		}
 	}

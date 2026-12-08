@@ -56,6 +56,58 @@ public class SyncContextTest
 	}
 
 	@Test
+	public void aPlayerNameInAnyOtherStringIsScrubbedToo()
+	{
+		h.ctx.emit(event("{\"k\":\"act\",\"opt\":\"Trade with Bob Smith\",\"type\":\"PLAYER_FIRST_OPTION\"}"));
+		h.ctx.emit(event("{\"k\":\"loot\",\"src\":\"event\",\"meta\":{\"from\":[\"BOB SMITH\"]}}"));
+		h.ctx.emit(event("{\"k\":\"clog\",\"page\":\"bob_smith's page\"}"));
+		h.ctx.emit(event("{\"k\":\"npc\",\"ev\":\"spawn\",\"extra\":\"Bob<col=ffffff> Smith\"}"));
+
+		List<JsonObject> events = h.events();
+		String all = events.toString().toLowerCase();
+		assertFalse(all, all.contains("bob"));
+		assertEquals("Trade with <player>", events.get(0).get("opt").getAsString());
+		assertEquals("[\"<player>\"]", events.get(1).getAsJsonObject("meta").get("from").toString());
+		assertEquals("<player>'s page", events.get(2).get("page").getAsString());
+		assertEquals("<player>", events.get(3).get("extra").getAsString());
+	}
+
+	@Test
+	public void idAndEnumFieldsAndSkillNamesAreNotScrubbed()
+	{
+		h.game.names.add("Mining");
+		h.game.names.add("spawn");
+		h.ctx.emit(event("{\"k\":\"npc\",\"ev\":\"spawn\",\"state\":\"spawn\",\"src\":\"spawn\",\"kind\":\"spawn\","
+			+ "\"type\":\"spawn\",\"worldTypes\":[\"spawn\"]}"));
+		h.ctx.emit(event("{\"k\":\"xp\",\"s\":\"MINING\",\"note\":\"Mining\"}"));
+
+		List<JsonObject> events = h.events();
+		assertEquals("{\"k\":\"npc\",\"ev\":\"spawn\",\"state\":\"spawn\",\"src\":\"spawn\",\"kind\":\"spawn\","
+			+ "\"type\":\"spawn\",\"worldTypes\":[\"spawn\"]}", events.get(0).toString());
+		assertEquals("MINING", events.get(1).get("s").getAsString());
+		assertEquals("<player>", events.get(1).get("note").getAsString());
+	}
+
+	@Test
+	public void theOwnNameSurvivesInEveryForm()
+	{
+		h.game.localName = "Iron Man";
+		h.game.names.add("Iron");
+		h.ctx.onTick();
+		h.ctx.emit(event("{\"k\":\"msg\",\"text\":\"Iron Man, IRON MAN, iron_man, Iron-Man, Iron Man\"}"));
+		assertEquals("Iron Man, IRON MAN, iron_man, Iron-Man, Iron Man", h.events().get(0).get("text").getAsString());
+	}
+
+	@Test
+	public void friendsPreviousNamesAndClanMembersAreScrubbed()
+	{
+		h.game.friends.add(FakeGame.friend("New Name", "Old Name"));
+		h.game.clan.add("Clan Mate");
+		h.ctx.emit(event("{\"k\":\"msg\",\"text\":\"Old Name, New Name, Clan Mate\"}"));
+		assertEquals("<player>, <player>, <player>", h.events().get(0).get("text").getAsString());
+	}
+
+	@Test
 	public void aPlayerWhoLeftTheSceneIsScrubbedForFiveMinutes()
 	{
 		h.recentNames.seen("Ann Smith");

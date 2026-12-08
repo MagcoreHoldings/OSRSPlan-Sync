@@ -23,12 +23,23 @@ public class RecentNamesTest
 	public void aNameIsKeptForFiveMinutesAfterItWasLastSeen()
 	{
 		names.seen("Ann");
-		now += RecentNames.KEEP_MS - 60_000;
+		now += 240_000;
 		names.seen("Ann");
-		now += 120_000;
+		now += 300_000;
 		assertEquals("seeing it again restarts the five minutes", Collections.singleton("Ann"), current());
-		now += RecentNames.KEEP_MS;
+		now += 1;
 		assertEquals(Collections.emptySet(), current());
+	}
+
+	@Test
+	public void oldNamesAreForgottenAsNewOnesArriveSoTheSetCannotGrowOverASession()
+	{
+		for (int i = 0; i < 10_000; i++)
+		{
+			names.seen("Player " + i);
+			now += 6_000;
+		}
+		assertEquals(51, names.size());
 	}
 
 	@Test

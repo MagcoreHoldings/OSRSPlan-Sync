@@ -1,15 +1,16 @@
 package com.osrsplan.sync.collect;
 
 import com.osrsplan.sync.event.Tile;
+import com.osrsplan.sync.scrub.NameSource;
 import java.util.List;
-import java.util.Set;
 import net.runelite.api.Skill;
 
 /**
- * The client reads the core collectors and the session layer make. {@link ClientGameReader}
- * reads them from the client on the client thread; tests supply their own.
+ * The client reads the collectors, the session layer and the name scrub make.
+ * {@link ClientGameReader} reads them from the client on the client thread; tests supply their
+ * own.
  */
-public interface GameReader
+public interface GameReader extends NameSource
 {
 	/** {@code client.getAccountHash()}: -1 until logged in. */
 	long accountHash();
@@ -43,10 +44,4 @@ public interface GameReader
 
 	/** The local player's tile (the template tile inside an instance), or null when unknown. */
 	Tile localTile();
-
-	/**
-	 * Names of players the client knows of now: the scene, friends (with their previous names),
-	 * the friends chat, the clan, the guest clan and the group.
-	 */
-	Set<String> knownNames();
 }

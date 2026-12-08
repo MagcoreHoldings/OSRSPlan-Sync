@@ -15,18 +15,26 @@ public class ClientGameReaderTest
 	@Test
 	public void insideAnInstanceTheTemplateTileIsUsedAndMarked()
 	{
-		assertEquals(new Tile(2272, 4054, 0, true), ClientGameReader.tile(true, () -> TEMPLATE, () -> REAL));
+		assertEquals(new Tile(2272, 4054, 0, true),
+			ClientGameReader.tile(new FakeWorldView(true), () -> TEMPLATE, () -> REAL));
 	}
 
 	@Test
 	public void outsideAnInstanceTheWorldTileIsUsedUnmarked()
 	{
-		assertEquals(new Tile(9000, 9000, 1, false), ClientGameReader.tile(false, () -> TEMPLATE, () -> REAL));
+		assertEquals(new Tile(9000, 9000, 1, false),
+			ClientGameReader.tile(new FakeWorldView(false), () -> TEMPLATE, () -> REAL));
+	}
+
+	@Test
+	public void anUnknownWorldViewIsTreatedAsNoInstance()
+	{
+		assertEquals(new Tile(9000, 9000, 1, false), ClientGameReader.tile(null, () -> TEMPLATE, () -> REAL));
 	}
 
 	@Test
 	public void anUnknownPointIsNoTile()
 	{
-		assertNull(ClientGameReader.tile(true, () -> null, () -> REAL));
+		assertNull(ClientGameReader.tile(new FakeWorldView(true), () -> null, () -> REAL));
 	}
 }

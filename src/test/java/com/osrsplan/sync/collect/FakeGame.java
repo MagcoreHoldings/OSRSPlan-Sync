@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.runelite.api.Nameable;
 import net.runelite.api.Skill;
 
 /** A {@link GameReader} with plain fields a test sets. */
@@ -24,7 +25,10 @@ public class FakeGame implements GameReader
 	public int mouseIdle;
 	public int keyboardIdle;
 	public Tile tile = new Tile(3222, 3218, 0, false);
+	/** Players in the scene. */
 	public Set<String> names = new HashSet<>();
+	public List<Nameable> friends = new ArrayList<>();
+	public List<String> clan = new ArrayList<>();
 
 	public FakeGame()
 	{
@@ -119,8 +123,45 @@ public class FakeGame implements GameReader
 	}
 
 	@Override
-	public Set<String> knownNames()
+	public List<String> scenePlayerNames()
 	{
-		return new HashSet<>(names);
+		return new ArrayList<>(names);
+	}
+
+	@Override
+	public List<Nameable> friendsAndChat()
+	{
+		return new ArrayList<>(friends);
+	}
+
+	@Override
+	public List<String> clanMemberNames()
+	{
+		return new ArrayList<>(clan);
+	}
+
+	/** A friend or friends chat member. */
+	public static Nameable friend(String name, String prevName)
+	{
+		return new Nameable()
+		{
+			@Override
+			public String getName()
+			{
+				return name;
+			}
+
+			@Override
+			public String getPrevName()
+			{
+				return prevName;
+			}
+
+			@Override
+			public int compareTo(Nameable o)
+			{
+				return name.compareTo(o.getName());
+			}
+		};
 	}
 }
