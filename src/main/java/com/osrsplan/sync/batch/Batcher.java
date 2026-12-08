@@ -42,7 +42,7 @@ public class Batcher
 
 	/**
 	 * Adds an event to the open batch. Nothing is queued without an identity (the account hash is
-	 * -1). An identity of another account or profile closes the open batch first.
+	 * -1). An identity of another account, profile or world closes the open batch first.
 	 *
 	 * @return whether the event was queued
 	 */
@@ -68,15 +68,6 @@ public class Batcher
 		}
 		events.add(event);
 		return true;
-	}
-
-	/** Closes the open batch when it belongs to another account or profile than {@code who}. */
-	public synchronized void closeIfNotFor(Identity who)
-	{
-		if (events != null && !identity.sameBatchAs(who))
-		{
-			close();
-		}
 	}
 
 	/** Closes the open batch once it is old enough. Called every game tick. */

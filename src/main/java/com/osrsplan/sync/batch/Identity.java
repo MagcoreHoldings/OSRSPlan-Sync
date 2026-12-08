@@ -7,8 +7,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 
 /**
- * Who and where the events of a batch belong to. A batch never mixes two accounts or two
- * profiles; the name, world and world types are taken as they are when the batch closes.
+ * Who and where the events of a batch belong to: account, profile, name, world and world types.
  */
 @Getter
 @EqualsAndHashCode
@@ -31,10 +30,14 @@ public final class Identity
 		this.worldTypes = worldTypes == null ? Collections.emptyList() : Collections.unmodifiableList(worldTypes);
 	}
 
-	/** True when both belong in the same batch: same account and same profile. */
+	/**
+	 * True when both belong in the same batch: same account, profile and world. A batch never
+	 * mixes accounts or profiles, and its world is the world its events happened on.
+	 */
 	public boolean sameBatchAs(Identity other)
 	{
-		return other != null && account.equals(other.account) && profile.equals(other.profile);
+		return other != null && account.equals(other.account) && profile.equals(other.profile)
+			&& world == other.world;
 	}
 
 	/** This identity, keeping a known name when this one has none. */

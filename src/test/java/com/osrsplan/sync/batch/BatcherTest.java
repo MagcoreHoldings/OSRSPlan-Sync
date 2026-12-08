@@ -71,13 +71,13 @@ public class BatcherTest
 	}
 
 	@Test
-	public void closeIfNotForClosesOnlyForAnotherAccountOrProfile()
+	public void anotherWorldClosesTheOpenBatchSoItKeepsTheWorldItsEventsHappenedOn()
 	{
 		batcher.add(MAIN, event());
-		batcher.closeIfNotFor(new Identity("111", "STANDARD", null, 303, null));
-		assertTrue(closed.isEmpty());
-		batcher.closeIfNotFor(new Identity("333", "STANDARD", null, 303, null));
+		batcher.add(new Identity("111", "STANDARD", "Zezima", 303, Arrays.asList("MEMBERS")), event());
 		assertEquals(1, closed.size());
+		assertEquals(302, closed.get(0).getIdentity().getWorld());
+		assertEquals(303, batcher.close().getIdentity().getWorld());
 	}
 
 	@Test
