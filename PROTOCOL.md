@@ -79,14 +79,15 @@ its world view: where an event names an NPC outside the top-level world (on a bo
 `wv`, the world view id; `wv` is absent for the top-level world.
 
 **Never sent, in any kind:** another player's name, gear, position or any other attribute; any chat typed by a
-player; friends, ignore or clan lists. Where an event refers to another player it says `"player"` and nothing
+player; friends, ignore or clan lists; an NPC or object that belongs to another player (their follower or pet, their
+thrall, their cannon), since it marks where that player is. Where an event refers to another player it says `"player"` and nothing
 more. Text read from the game passes the name scrub (below) before it is queued.
 
 | `k` | Fields | Source |
 |---|---|---|
 | `session` | `state`: `login`, `logout`, `hop`, `idle`, `active`, `shutdown`; `world` | `GameStateChanged`, world change, input idle over 5 minutes |
 | `vars` | `full`: `true` for the snapshot at login, then absent; `varp`: `[[id, value], ...]` | Snapshot: every non-zero varp from `client.getVarps()` (an id absent from a `full` snapshot is 0). Then every `VarbitChanged` varp change, one event per tick holding that tick's changes in order |
-| `varc` | `int`: `[[id, value]]`, `str`: `[[id, value]]` | Client vars in the manifest's `varcInts` and `varcStrs` lists |
+| `varc` | `int`: `[[id, value]]`, `str`: `[[id, value]]` | Client vars in the manifest's `varcInts` and `varcStrs` lists. A string var is read only when its id is also on the plugin's fixed list of string vars that cannot hold typed text or a player's name |
 | `stats` | `s`: `[[skill, xp, level, boosted], ...]`; `full` | Snapshot at login of all skills; then `StatChanged` where any of the three changed |
 | `xp` | `s` skill name, `xp` new total, `d` gain, `tile` | Every `StatChanged` with an XP gain |
 | `pos` | `tile` | Every tick the local player's tile differs from the last tick's |
@@ -99,9 +100,9 @@ more. Text read from the game passes the name scrub (below) before it is queued.
 | `fight` | `npc`: `[[idx, id, anim, gfx, tile, wv], ...]` for NPCs the player is fighting or that target the player, `gfx` a list of every spot animation the NPC shows, `wv` -1 for the top-level world; `proj`: `[[id, srcTile, dstTile], ...]`, listed when it is aimed at the local player (fired by the player, any NPC or nothing), or at a listed NPC by the player or a listed NPC, or at a tile by the player, or at a tile by a listed NPC while no other player is in the scene; never otherwise; `prayers`: active prayer ids; `spec`: spec energy | One per tick while in combat (the player hit something, was hit, or is the target of an NPC in the last 10 ticks). An NPC that targets the player only while talking to them (a dialogue is open with it) does not count |
 | `death` | `tile` | `ActorDeath` of the local player |
 | `ge` | `slot`, `item`, `price`, `qty`, `filled`, `spent`, `state` | Every `GrandExchangeOfferChanged` |
-| `msg` | `p` pattern id, `g` named groups, `text` | Game messages matching a manifest pattern (`messagePatterns`), of the message types the pattern lists |
-| `screen` | `group` interface id, `w`: `[[componentId, text, itemId, qty], ...]` | When an interface in the manifest's `screens` list loads, read two ticks later, and again when it changes |
-| `clog` | `obtained`: `[[itemId, count], ...]`; `page` | The collection log, read while open |
+| `msg` | `p` pattern id, `g` named groups, `text` | Game messages matching a manifest pattern (`messagePatterns`), of the message types the pattern lists. Only types on the plugin's fixed list of game-message types are ever read (game, engine, spam, level-up, examine, message box and the like); player chat of every kind, broadcasts, clan and friends notices, and trade, duel and challenge requests are never read, whatever the manifest lists |
+| `screen` | `group` interface id, `w`: `[[componentId, text, itemId, qty], ...]` | When an interface in the manifest's `screens` list loads, read two ticks later, and again when it changes. Interfaces that list players (the same groups `act` never keeps a target on) are never read, whatever the manifest lists |
+| `clog` | `obtained`: `[[itemId, count], ...]`; `page` | The local player's own collection log, read while open; another player's log, where the game can show one, is never read |
 | `npc` | `ev`: `spawn` or `gone`; `id`, `idx`, `wv`, `tile` | Every `NpcSpawned` and `NpcDespawned` |
 | `obj` | `ev`, `id`, `tile`, `kind`: `game`, `wall`, `deco`, `ground` | Object spawns and despawns after the scene has loaded (scene-load spawns are skipped) |
 | `gitem` | `ev`, `id`, `qty`, `tile` | `ItemSpawned` and `ItemDespawned`. Never who dropped it |
@@ -155,5 +156,8 @@ it is.
 | `screens` | Interface group ids read for `screen`. |
 | `messagePatterns` | Java regular expressions with named groups, each with the message types it applies to. |
 | `exclude` | NPC, object and ground item ids not to report (for noise only). |
+
+The manifest can only narrow what the plugin's fixed privacy lists allow: a message type, interface or string var
+outside them is ignored even when the manifest names it.
 
 The manifest only holds ids, patterns and lists for the kinds above. It never contains code.
