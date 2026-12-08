@@ -9,9 +9,13 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import net.runelite.api.NPC;
+import net.runelite.api.events.InteractingChanged;
 import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.gameval.NpcID;
@@ -30,7 +34,13 @@ import net.runelite.client.eventbus.Subscribe;
  * <li>every NPC of a class {@link #neverSent} names (thralls, random events, graves), whose owner the
  * client does not tell apart.</li>
  * </ul>
- * An NPC leaving is sent only when its arrival was sent, so nothing left out on arrival is sent on
+ * A summoned NPC's target is often set a tick after it appears, so an arrival is held until the end
+ * of the tick after the one it came in, and decided then: it is dropped when by then the NPC belongs
+ * to another player, or when it turned to another player at any point while held. An NPC that
+ * leaves while held is sent neither arriving nor leaving. A held arrival keeps the time and tick it
+ * came in.
+ *
+ * <p>An NPC leaving is sent only when its arrival was sent, so nothing left out on arrival is sent on
  * the way out, even when the client has stopped marking it as anyone's by then.
  */
 public class NpcCollector implements Collector
@@ -101,9 +111,38 @@ public class NpcCollector implements Collector
 		return THRALLS.contains(id) || RANDOM_EVENTS.contains(id) || isGrave(id);
 	}
 
+	/**
+	 * How many tick ends an arrival is held for: the end of the tick it came in, then the end of the
+	 * next one, where it is decided.
+	 */
+	static final int HOLD_TICKS = 2;
+
+	/** An arrival waiting to be decided. */
+	private static final class Held
+	{
+		final ActorRef npc;
+		final Tile tile;
+		final long t;
+		final int tk;
+		final BooleanSupplier others;
+		int ticksLeft = HOLD_TICKS;
+		boolean turnedToAnother;
+
+		Held(ActorRef npc, Tile tile, long t, int tk, BooleanSupplier others)
+		{
+			this.npc = npc;
+			this.tile = tile;
+			this.t = t;
+			this.tk = tk;
+			this.others = others;
+		}
+	}
+
 	private final SyncContext ctx;
 	/** The id each NPC arrived with, for every NPC whose arrival was sent, by {@link ActorRef#key()}. */
 	private final Map<Long, Integer> sent = new HashMap<>();
+	/** Arrivals not yet decided, by {@link ActorRef#key()}, in the order they came. */
+	private final Map<Long, Held> held = new LinkedHashMap<>();
 
 	public NpcCollector(SyncContext ctx)
 	{
@@ -114,7 +153,7 @@ public class NpcCollector implements Collector
 	public void onNpcSpawned(NpcSpawned e)
 	{
 		NPC npc = e.getNpc();
-		spawned(ctx.game().actor(npc), ctx.game().tile(npc), ctx.game().othersNpc(npc));
+		spawned(ctx.game().actor(npc), ctx.game().tile(npc), () -> ctx.game().othersNpc(npc));
 	}
 
 	@Subscribe
@@ -124,22 +163,72 @@ public class NpcCollector implements Collector
 		gone(ctx.game().actor(npc), ctx.game().tile(npc));
 	}
 
-	/**
-	 * @param others whether the NPC belongs to another player
-	 */
+	@Subscribe
+	public void onInteractingChanged(InteractingChanged e)
+	{
+		if (e.getSource() instanceof NPC)
+		{
+			interacting(ctx.game().actor(e.getSource()), ctx.game().actor(e.getTarget()));
+		}
+	}
+
+	/** An arrival whose owner is known now and cannot change while it is held. */
 	void spawned(ActorRef npc, Tile tile, boolean others)
+	{
+		spawned(npc, tile, () -> others);
+	}
+
+	/**
+	 * @param others whether the NPC belongs to another player, read when the arrival is decided
+	 */
+	void spawned(ActorRef npc, Tile tile, BooleanSupplier others)
 	{
 		if (npc == null || !npc.isNpc())
 		{
 			return;
 		}
 		sent.remove(npc.key());
-		if (others || neverSent(npc.getId()) || ctx.manifest().getExcludeNpcs().contains(npc.getId()))
+		held.remove(npc.key());
+		if (neverSent(npc.getId()) || ctx.manifest().getExcludeNpcs().contains(npc.getId()))
 		{
 			return;
 		}
-		sent.put(npc.key(), npc.getId());
-		ctx.emit(Events.npc(ctx.now(), ctx.tick(), Events.EV_SPAWN, npc.getId(), npc.getIdx(), npc.getView(), tile));
+		held.put(npc.key(), new Held(npc, tile, ctx.now(), ctx.tick(), others));
+	}
+
+	/** A held NPC that turns to another player is never sent. */
+	void interacting(ActorRef source, ActorRef target)
+	{
+		if (source == null || !source.isNpc() || target == null || !target.isPlayer())
+		{
+			return;
+		}
+		Held h = held.get(source.key());
+		if (h != null)
+		{
+			h.turnedToAnother = true;
+		}
+	}
+
+	@Override
+	public void onTick()
+	{
+		Iterator<Held> it = held.values().iterator();
+		while (it.hasNext())
+		{
+			Held h = it.next();
+			if (--h.ticksLeft > 0)
+			{
+				continue;
+			}
+			it.remove();
+			if (h.turnedToAnother || h.others.getAsBoolean() || ctx.manifest().getExcludeNpcs().contains(h.npc.getId()))
+			{
+				continue;
+			}
+			sent.put(h.npc.key(), h.npc.getId());
+			ctx.emit(Events.npc(h.t, h.tk, Events.EV_SPAWN, h.npc.getId(), h.npc.getIdx(), h.npc.getView(), h.tile));
+		}
 	}
 
 	void gone(ActorRef npc, Tile tile)
@@ -148,6 +237,7 @@ public class NpcCollector implements Collector
 		{
 			return;
 		}
+		held.remove(npc.key());
 		Integer arrived = sent.remove(npc.key());
 		if (arrived == null || ctx.manifest().getExcludeNpcs().contains(npc.getId()))
 		{
@@ -159,12 +249,30 @@ public class NpcCollector implements Collector
 	@Override
 	public void onLogin()
 	{
-		sent.clear();
+		clear();
 	}
 
 	@Override
 	public void onHop()
 	{
+		clear();
+	}
+
+	@Override
+	public void onLogout()
+	{
+		clear();
+	}
+
+	@Override
+	public void onShutdown()
+	{
+		clear();
+	}
+
+	private void clear()
+	{
 		sent.clear();
+		held.clear();
 	}
 }
