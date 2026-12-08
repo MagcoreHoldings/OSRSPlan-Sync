@@ -74,7 +74,9 @@ user setting.
 Every event has `k` (kind), `t` (epoch ms, client clock) and `tk` (`client.getTickCount()`). Kinds are fixed
 here; the manifest can narrow or widen what a kind reads (screens, message patterns, exclusions) but cannot add
 a kind. A tile is `[x, y, plane]` in world coordinates. Inside an instance it is the template tile
-(`WorldPoint.fromLocalInstance`) and the event carries `"inst": true`.
+(`WorldPoint.fromLocalInstance`) and the event carries `"inst": true`. An NPC index (`idx`) is only unique within
+its world view: where an event names an NPC outside the top-level world (on a boat, for example) it also carries
+`wv`, the world view id; `wv` is absent for the top-level world.
 
 **Never sent, in any kind:** another player's name, gear, position or any other attribute; any chat typed by a
 player; friends, ignore or clan lists. Where an event refers to another player it says `"player"` and nothing
@@ -91,16 +93,16 @@ more. Text read from the game passes the name scrub (below) before it is queued.
 | `anim` | `id` | Local player animation changes (`AnimationChanged`) |
 | `act` | `opt`, `tgt`, `type`, `id`, `p0`, `p1`, `item` | Every `MenuOptionClicked`. `tgt` is blanked and `type` kept when the target is a player |
 | `inv` | `c` container id, `ch`: `[[slot, itemId, qty], ...]` for slots that changed, `full` on the first read | Every `ItemContainerChanged`: inventory, equipment, bank, looting bag, seed vault, group storage, POH storage, and any other container |
-| `loot` | `src`: `npc`, `server`, `event`, `pickpocket`, `player`, `other`; `id` NPC id where known; `name` source name (not for `player`); `lvl`; `items`: `[[id, qty], ...]`; `tile`; `meta` | `NpcLootReceived`, `ServerNpcLoot`, the Loot Tracker's `LootReceived`, `PlayerLootReceived` (items only) |
-| `kill` | `id`, `idx` NPC index, `tile`, `hits` mine, `dmg` mine | `ActorDeath` of an NPC the local player hit, sent whether or not loot follows |
-| `hit` | `to`: `self` or `npc`; `id`, `idx` (for `npc`); `amt`; `type` hitsplat type; `mine` | Every `HitsplatApplied` on the local player or on an NPC |
-| `fight` | `npc`: `[[idx, id, anim, gfx, tile], ...]` for NPCs the player is fighting or that target the player; `proj`: `[[id, srcTile, dstTile], ...]`; `prayers`: active prayer ids; `spec`: spec energy | One per tick while in combat (the player hit something, was hit, or is the target of an NPC in the last 10 ticks) |
+| `loot` | `src`: `npc`, `server`, `event`, `pickpocket`, `player`, `other`; `id` NPC id where known; `name` source name (not for `player`); `lvl`; `items`: `[[id, qty], ...]`; `amount` how many kills or openings the record covers, present only when not 1 (the items are already its totals); `tile`; `meta` | `NpcLootReceived`, `ServerNpcLoot`, the Loot Tracker's `LootReceived`, `PlayerLootReceived` (items only). One kill can produce both an `npc` and a `server` record; both are sent and `src` tells them apart |
+| `kill` | `id`, `idx` NPC index, `wv`, `tile`, `hits` mine, `dmg` mine | `ActorDeath` of an NPC the local player hit, sent whether or not loot follows |
+| `hit` | `to`: `self` or `npc`; `id`, `idx`, `wv` (for `npc`); `amt`; `type` hitsplat type; `mine` | Every `HitsplatApplied` on the local player, and every one on an NPC that is the local player's own (`Hitsplat.isMine()`). Other players' hitsplats on NPCs are not sent |
+| `fight` | `npc`: `[[idx, id, anim, gfx, tile, wv], ...]` for NPCs the player is fighting or that target the player, `gfx` a list of every spot animation the NPC shows, `wv` -1 for the top-level world; `proj`: `[[id, srcTile, dstTile], ...]`; `prayers`: active prayer ids; `spec`: spec energy | One per tick while in combat (the player hit something, was hit, or is the target of an NPC in the last 10 ticks). An NPC that targets the player only while talking to them (a dialogue is open with it) does not count |
 | `death` | `tile` | `ActorDeath` of the local player |
 | `ge` | `slot`, `item`, `price`, `qty`, `filled`, `spent`, `state` | Every `GrandExchangeOfferChanged` |
 | `msg` | `p` pattern id, `g` named groups, `text` | Game messages matching a manifest pattern (`messagePatterns`), of the message types the pattern lists |
 | `screen` | `group` interface id, `w`: `[[componentId, text, itemId, qty], ...]` | When an interface in the manifest's `screens` list loads, read two ticks later, and again when it changes |
 | `clog` | `obtained`: `[[itemId, count], ...]`; `page` | The collection log, read while open |
-| `npc` | `ev`: `spawn` or `gone`; `id`, `idx`, `tile` | Every `NpcSpawned` and `NpcDespawned` |
+| `npc` | `ev`: `spawn` or `gone`; `id`, `idx`, `wv`, `tile` | Every `NpcSpawned` and `NpcDespawned` |
 | `obj` | `ev`, `id`, `tile`, `kind`: `game`, `wall`, `deco`, `ground` | Object spawns and despawns after the scene has loaded (scene-load spawns are skipped) |
 | `gitem` | `ev`, `id`, `qty`, `tile` | `ItemSpawned` and `ItemDespawned`. Never who dropped it |
 | `ping` | `world`, `ms` | World ping where the client measures it |
@@ -127,7 +129,7 @@ The scrub, on each string:
    (in "kill count is: 1,234" a player named `1` is not matched). So a clan member named `vork` does not turn "Vorkath" into "<player>ath".
 
 Players the client knows of: players in the scene and those seen in the last 5 minutes, friends and their previous
-names, the friends chat, the clan and the group. The local player's own name, in any of those forms, is left as
+names, the ignore list and its previous names, the friends chat, the clan and the group. The local player's own name, in any of those forms, is left as
 it is.
 
 ## The manifest
