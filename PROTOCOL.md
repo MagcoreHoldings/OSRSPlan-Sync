@@ -80,7 +80,9 @@ its world view: where an event names an NPC outside the top-level world (on a bo
 
 **Never sent, in any kind:** another player's name, gear, position or any other attribute; any chat typed by a
 player; friends, ignore or clan lists; an NPC or object that belongs to another player (their follower or pet, their
-thrall, their cannon), since it marks where that player is. Where an event refers to another player it says `"player"` and nothing
+thrall, their cannon) or that is on their boat, since it marks where that player is. Thralls, random events and graves are
+never sent, whoever owns them, because the client cannot tell whose they are; nor are hunter traps, lit fires or mithril
+seed flowers. Where an event refers to another player it says `"player"` and nothing
 more. Text read from the game passes the name scrub (below) before it is queued.
 
 | `k` | Fields | Source |
@@ -104,9 +106,9 @@ more. Text read from the game passes the name scrub (below) before it is queued.
 | `screen` | `group` interface id, `w`: `[[componentId, text, itemId, qty], ...]` | When an interface in the manifest's `screens` list loads, read two ticks later, and again when it changes. Interfaces that list players (the same groups `act` never keeps a target on) are never read, whatever the manifest lists |
 | `clog` | `obtained`: `[[itemId, count], ...]`; `page` | The local player's own collection log, read while open; another player's log, where the game can show one, is never read |
 | `npc` | `ev`: `spawn` or `gone`; `id`, `idx`, `wv`, `tile` | Every `NpcSpawned` and `NpcDespawned` |
-| `obj` | `ev`, `id`, `tile`, `kind`: `game`, `wall`, `deco`, `ground` | Object spawns and despawns after the scene has loaded (scene-load spawns are skipped) |
-| `gitem` | `ev`, `id`, `qty`, `tile` | `ItemSpawned` and `ItemDespawned`. Never who dropped it |
-| `ping` | `world`, `ms` | World ping where the client measures it |
+| `obj` | `ev`, `id`, `tile`, `kind`: `game`, `wall`, `deco`, `ground`; `wv` | Object spawns and despawns after the scene has loaded (scene-load spawns are skipped), in every world view; none on another player's boat |
+| `gitem` | `ev`, `id`, `qty`, `tile`, `wv` | `ItemSpawned` and `ItemDespawned`, in every world view, for items with no owner or owned by the local player; none on another player's boat. Never who dropped it |
+| `ping` | `world`, `ms` | Reserved, not sent: the client exposes no measured ping that a plugin can read without sending packets of its own |
 
 Values the plugin cannot read are omitted, never guessed. Inside a tuple (an array with fixed positions, such as a
 `fight` NPC row) such a value is `null`, so the later positions keep their place.
