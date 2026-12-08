@@ -33,7 +33,7 @@ import lombok.extern.slf4j.Slf4j;
  *
  * A batch over the size limits is split the same way before it is sent. A single event over the
  * limits is dropped. Past the memory ceiling the oldest unsent batch is dropped. Lost events are
- * reported in {@code dropped} on the next batch that enters the queue.
+ * reported in {@code dropped} on the next batch of the same account that enters the queue.
  *
  * <p>Threading: {@link #enqueue} and {@link #stop} only hand work over and never take a lock, so
  * they are safe on the client thread. Everything else (serialization, gzip, the queue, response
@@ -61,6 +61,8 @@ public class Uploader
 	private final Deque<QueuedBatch> queue = new ArrayDeque<>();
 	private long queuedBytes;
 	private int pendingDropped;
+	/** The account {@link #pendingDropped} belongs to. */
+	private String pendingAccount;
 	private QueuedBatch inFlight;
 	private Scheduler.Cancellable retry;
 	private long backoffMs = Protocol.BACKOFF_INITIAL_MS;
@@ -125,10 +127,12 @@ public class Uploader
 		ClosedBatch b;
 		while ((b = incoming.poll()) != null)
 		{
-			QueuedBatch q = QueuedBatch.of(gson, b, pendingDropped);
+			String account = b.getIdentity().getAccount();
+			QueuedBatch q = QueuedBatch.of(gson, b, account.equals(pendingAccount) ? pendingDropped : 0);
 			if (q.eventCount() == 0)
 			{
 				pendingDropped = q.getDropped();
+				pendingAccount = account;
 				log.debug("Every event of batch {} was over the per-event limits; dropped", q.getBatchId());
 				continue;
 			}
@@ -157,9 +161,18 @@ public class Uploader
 		}
 	}
 
-	/** Records lost events, and the batch's own dropped count, for the next batch. */
+	/**
+	 * Records lost events, and the batch's own dropped count, for the next batch of the same account.
+	 * A count left from another account is not carried into this one's.
+	 */
 	private void lose(QueuedBatch batch, int events)
 	{
+		String account = batch.getIdentity().getAccount();
+		if (!account.equals(pendingAccount))
+		{
+			pendingDropped = 0;
+			pendingAccount = account;
+		}
 		pendingDropped += events + batch.getDropped();
 	}
 

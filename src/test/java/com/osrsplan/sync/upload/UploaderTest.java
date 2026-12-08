@@ -8,6 +8,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.osrsplan.sync.Protocol;
 import com.osrsplan.sync.batch.ClosedBatch;
+import com.osrsplan.sync.batch.Identity;
 import com.osrsplan.sync.event.Events;
 import com.osrsplan.sync.net.HttpResult;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import java.util.Random;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Before;
 import org.junit.Test;
@@ -500,5 +502,19 @@ public class UploaderTest
 
 		uploader.enqueue(Fakes.batch(2, 1, 0));
 		assertEquals(2, transport.last().json().get("dropped").getAsInt());
+	}
+
+	@Test
+	public void oneAccountsDroppedCountIsNotReportedInAnothersBatch()
+	{
+		uploader.enqueue(Fakes.batch(1, Arrays.asList(eventWithContainers(Protocol.MAX_EVENT_CONTAINERS + 1))));
+		assertEquals(1, uploader.pendingDropped());
+
+		Identity other = new Identity("1234567890", "STANDARD", "Alt Name", 302, Arrays.asList("MEMBERS"));
+		uploader.enqueue(new ClosedBatch(UUID.randomUUID().toString(), 2, other, 3,
+			Arrays.asList(Events.session(1000L, 1, Events.STATE_LOGIN, 302))));
+		JsonObject sent = transport.last().json();
+		assertEquals("1234567890", sent.get("account").getAsString());
+		assertEquals(0, sent.get("dropped").getAsInt());
 	}
 }
