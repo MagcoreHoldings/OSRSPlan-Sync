@@ -22,6 +22,10 @@ public final class Protocol
 	public static final long MAX_COMPRESSED_BYTES = 2_000_000L;
 	/** Largest uncompressed body the server accepts. */
 	public static final long MAX_UNCOMPRESSED_BYTES = 32_000_000L;
+	/** Largest single event, serialized; a larger one is dropped before it is queued. */
+	public static final int MAX_EVENT_BYTES = 4 * 1024 * 1024;
+	/** Most arrays and objects ({@code [} and {@code {} in its text) a single event may hold. */
+	public static final int MAX_EVENT_CONTAINERS = 100_000;
 	/** Serialized size of unsent batches held in memory before the oldest is dropped. */
 	public static final long QUEUE_CAP_BYTES = 64L * 1024 * 1024;
 

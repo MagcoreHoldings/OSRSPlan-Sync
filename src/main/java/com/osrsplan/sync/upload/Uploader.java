@@ -126,6 +126,12 @@ public class Uploader
 		while ((b = incoming.poll()) != null)
 		{
 			QueuedBatch q = QueuedBatch.of(gson, b, pendingDropped);
+			if (q.eventCount() == 0)
+			{
+				pendingDropped = q.getDropped();
+				log.debug("Every event of batch {} was over the per-event limits; dropped", q.getBatchId());
+				continue;
+			}
 			pendingDropped = 0;
 			queue.addLast(q);
 			queuedBytes += q.getBytes();

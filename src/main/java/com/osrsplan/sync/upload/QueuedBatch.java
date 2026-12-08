@@ -51,15 +51,51 @@ final class QueuedBatch
 		this.bytes = n;
 	}
 
+	/**
+	 * Serializes the batch's events. An event over a per-event limit is dropped here, before it is
+	 * queued, and counted in this batch's {@code dropped} along with {@code dropped}. A batch left with
+	 * no events is not sent; its count is carried forward by the uploader.
+	 */
 	static QueuedBatch of(Gson gson, ClosedBatch batch, int dropped)
 	{
 		List<byte[]> events = new ArrayList<>(batch.getEvents().size());
+		int over = 0;
 		for (JsonObject e : batch.getEvents())
 		{
-			events.add(gson.toJson(e).getBytes(StandardCharsets.UTF_8));
+			byte[] json = gson.toJson(e).getBytes(StandardCharsets.UTF_8);
+			if (withinEventLimits(json))
+			{
+				events.add(json);
+			}
+			else
+			{
+				over++;
+			}
 		}
 		return new QueuedBatch(batch.getBatchId(), batch.getSeq(), batch.getIdentity(), batch.getManifestVersion(),
-			dropped, events);
+			dropped + over, events);
+	}
+
+	/**
+	 * At most {@link Protocol#MAX_EVENT_BYTES} and at most {@link Protocol#MAX_EVENT_CONTAINERS}
+	 * {@code [} and {@code {} in the text, strings included. Neither byte occurs inside a multi-byte
+	 * UTF-8 character.
+	 */
+	static boolean withinEventLimits(byte[] json)
+	{
+		if (json.length > Protocol.MAX_EVENT_BYTES)
+		{
+			return false;
+		}
+		int containers = 0;
+		for (byte b : json)
+		{
+			if ((b == '[' || b == '{') && ++containers > Protocol.MAX_EVENT_CONTAINERS)
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 
 	int eventCount()

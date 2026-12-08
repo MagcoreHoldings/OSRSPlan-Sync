@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.osrsplan.sync.Protocol;
 import com.osrsplan.sync.batch.ClosedBatch;
@@ -11,6 +12,7 @@ import com.osrsplan.sync.event.Events;
 import com.osrsplan.sync.net.HttpResult;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import java.util.Random;
@@ -414,5 +416,89 @@ public class UploaderTest
 		JsonObject secondHalf = transport.last().json();
 		assertEquals(0, secondHalf.get("dropped").getAsInt());
 		assertEquals(2, secondHalf.get("seq").getAsInt());
+	}
+
+	/** A session event padded with {@code fill} so that it serializes to exactly {@code bytes}. */
+	private static JsonObject eventOf(int bytes, char fill)
+	{
+		JsonObject e = Events.session(1L, 0, Events.STATE_LOGIN, 302);
+		e.addProperty("p", "");
+		int base = Fakes.GSON.toJson(e).getBytes(StandardCharsets.UTF_8).length;
+		char[] pad = new char[bytes - base];
+		Arrays.fill(pad, fill);
+		e.addProperty("p", new String(pad));
+		assertEquals(bytes, Fakes.GSON.toJson(e).getBytes(StandardCharsets.UTF_8).length);
+		return e;
+	}
+
+	/** A session event holding exactly {@code n} arrays and objects in its text, its own braces included. */
+	private static JsonObject eventWithContainers(int n)
+	{
+		JsonObject e = Events.session(1L, 0, Events.STATE_LOGIN, 302);
+		char[] pad = new char[n - 1];
+		Arrays.fill(pad, '[');
+		e.addProperty("p", new String(pad));
+		return e;
+	}
+
+	@Test
+	public void anEventOfExactlyFourMegabytesIsSentAndOneByteMoreIsDropped()
+	{
+		assertTrue(QueuedBatch.withinEventLimits(Fakes.GSON.toJson(eventOf(Protocol.MAX_EVENT_BYTES, 'a'))
+			.getBytes(StandardCharsets.UTF_8)));
+		assertEquals(4 * 1024 * 1024, Protocol.MAX_EVENT_BYTES);
+
+		JsonObject small = Events.session(2L, 1, Events.STATE_HOP, 302);
+		uploader.enqueue(Fakes.batch(1, Arrays.asList(eventOf(Protocol.MAX_EVENT_BYTES + 1, 'a'), small,
+			eventOf(Protocol.MAX_EVENT_BYTES, 'a'))));
+		JsonObject sent = transport.last().json();
+		assertEquals(2, sent.getAsJsonArray("events").size());
+		assertEquals("hop", sent.getAsJsonArray("events").get(0).getAsJsonObject().get("state").getAsString());
+		assertEquals("dropped before it was queued, reported with its own batch", 1, sent.get("dropped").getAsInt());
+	}
+
+	@Test
+	public void anEventOfExactlyOneHundredThousandContainersIsSentAndOneMoreIsDropped()
+	{
+		JsonObject atLimit = eventWithContainers(Protocol.MAX_EVENT_CONTAINERS);
+		JsonObject over = eventWithContainers(Protocol.MAX_EVENT_CONTAINERS + 1);
+		assertTrue(QueuedBatch.withinEventLimits(Fakes.GSON.toJson(atLimit).getBytes(StandardCharsets.UTF_8)));
+		assertEquals(100_000, Protocol.MAX_EVENT_CONTAINERS);
+
+		uploader.enqueue(Fakes.batch(1, Arrays.asList(over, atLimit)));
+		JsonObject sent = transport.last().json();
+		assertEquals(1, sent.getAsJsonArray("events").size());
+		assertEquals(1, sent.get("dropped").getAsInt());
+	}
+
+	@Test
+	public void objectsAndArraysAreCountedNotOnlyStrings()
+	{
+		JsonObject e = Events.session(1L, 0, Events.STATE_LOGIN, 302);
+		JsonArray rows = new JsonArray();
+		for (int i = 0; i < Protocol.MAX_EVENT_CONTAINERS; i++)
+		{
+			rows.add(new JsonArray());
+		}
+		e.add("rows", rows);
+		assertTrue("100,002 with the event's object and the outer array",
+			!QueuedBatch.withinEventLimits(Fakes.GSON.toJson(e).getBytes(StandardCharsets.UTF_8)));
+		rows.remove(0);
+		assertTrue("100,001", !QueuedBatch.withinEventLimits(Fakes.GSON.toJson(e).getBytes(StandardCharsets.UTF_8)));
+		rows.remove(0);
+		assertTrue(QueuedBatch.withinEventLimits(Fakes.GSON.toJson(e).getBytes(StandardCharsets.UTF_8)));
+	}
+
+	@Test
+	public void aBatchWhoseEveryEventIsOverALimitIsNotSentAndTheNextCarriesTheCount()
+	{
+		uploader.enqueue(Fakes.batch(1, Arrays.asList(eventWithContainers(Protocol.MAX_EVENT_CONTAINERS + 1),
+			eventWithContainers(Protocol.MAX_EVENT_CONTAINERS + 5))));
+		assertEquals(0, transport.posts.size());
+		assertEquals(0, uploader.queuedBatches());
+		assertEquals(2, uploader.pendingDropped());
+
+		uploader.enqueue(Fakes.batch(2, 1, 0));
+		assertEquals(2, transport.last().json().get("dropped").getAsInt());
 	}
 }
