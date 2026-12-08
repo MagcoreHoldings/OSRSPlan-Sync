@@ -176,4 +176,19 @@ public class InvCollectorTest
 			sent());
 		assertEquals("with the tick of its first change", first, h.events("inv").get(0).get("tk").getAsInt());
 	}
+
+	@Test
+	public void changesHeldWhileTheGameLoadsSurviveTheLogin()
+	{
+		h.logout();
+		inv.changed(InventoryID.INV, items(995, 100));
+		h.game.loggedIn = true;
+		h.login();
+		h.tick();
+		assertTrue(h.events("inv").isEmpty());
+
+		h.game.accountHash = 8402115936220170631L;
+		h.tick();
+		assertEquals(Harness.list("93:full:[[0,995,100]]"), sent());
+	}
 }
