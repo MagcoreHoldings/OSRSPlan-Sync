@@ -4,7 +4,6 @@ import com.osrsplan.sync.collect.Collector;
 import com.osrsplan.sync.collect.SyncContext;
 import com.osrsplan.sync.event.Events;
 import com.osrsplan.sync.manifest.MessagePattern;
-import com.osrsplan.sync.scrub.NameScrubber;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -26,7 +25,9 @@ import net.runelite.client.eventbus.Subscribe;
  * kind, broadcasts, login and logout notices, clan and friends notices, and trade, duel and
  * challenge requests never reach a pattern.
  *
- * <p>A pattern runs on the text with markup removed as the scrub removes it. Its cost is bounded:
+ * <p>A pattern runs on the text after the name scrub (markup removed, known names replaced), so a
+ * group can never capture part of a name. {@code SyncContext.emit} still scrubs the text and the
+ * groups as it does every string (a second pass keeps each {@code <player>}). Its cost is bounded:
  * a message longer than {@link #MAX_TEXT} characters is not matched, and the regex engine reads the
  * text through {@link Budget}, which stops the match once it has read {@link #MAX_READS} characters,
  * so a pattern that backtracks without end gives up on that message instead of holding the client
@@ -96,8 +97,8 @@ public class MsgCollector implements Collector
 		{
 			return;
 		}
-		String text = NameScrubber.stripTags(message);
-		if (text.length() > MAX_TEXT)
+		String text = ctx.scrub(message);
+		if (text == null || text.length() > MAX_TEXT)
 		{
 			return;
 		}

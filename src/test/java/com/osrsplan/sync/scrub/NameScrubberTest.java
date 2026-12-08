@@ -19,6 +19,17 @@ public class NameScrubberTest
 	}
 
 	@Test
+	public void aSecondScrubKeepsTheMarksOfTheFirst()
+	{
+		NameScrubber s = NameScrubber.of(Arrays.asList("Lynx Titan", "player"), "Zezima");
+		String once = s.scrub("<col=ff0000>Lynx Titan</col> and player");
+		assertEquals("<player> and <player>", once);
+		assertEquals(once, s.scrub(once));
+		assertEquals("<player>", NameScrubber.stripTags("<player>"));
+		assertEquals("other markup still goes", "x", NameScrubber.stripTags("<players>x<p>"));
+	}
+
+	@Test
 	public void ownNameIsKept()
 	{
 		NameScrubber s = NameScrubber.of(Arrays.asList("Woox", "Zezima"), "Zezima");

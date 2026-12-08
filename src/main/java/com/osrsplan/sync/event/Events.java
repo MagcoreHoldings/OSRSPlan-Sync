@@ -77,6 +77,9 @@ public final class Events
 	 * the name scrub; {@code k} skips it in every kind, and so do skill names in {@code stats.s} and
 	 * {@code xp.s}. Every other string in an event, at any depth, values and nested object keys
 	 * alike, is scrubbed by {@code SyncContext.emit}.
+	 *
+	 * <p>{@code msg.p} is the manifest's pattern id; the keys of {@code msg.g}, its group names, are
+	 * kept too ({@link #UNSCRUBBED_KEYS}) while their values are scrubbed.
 	 */
 	public static final Map<String, Set<String>> UNSCRUBBED_FIELDS = unscrubbedFields();
 
@@ -106,8 +109,15 @@ public final class Events
 		m.put(NPC, set("ev"));
 		m.put(OBJ, set("ev", "kind"));
 		m.put(GITEM, set("ev"));
+		m.put(MSG, set("p"));
 		return Collections.unmodifiableMap(m);
 	}
+
+	/**
+	 * Top-level object fields, by kind, whose keys come from the manifest and skip the scrub; their
+	 * values are scrubbed as any other string.
+	 */
+	public static final Map<String, Set<String>> UNSCRUBBED_KEYS = Collections.singletonMap(MSG, set("g"));
 
 	private static Set<String> set(String... fields)
 	{
@@ -134,13 +144,28 @@ public final class Events
 		JsonElement k = event.get(KIND_FIELD);
 		String kind = k != null && k.isJsonPrimitive() ? k.getAsString() : "";
 		Set<String> keep = UNSCRUBBED_FIELDS.getOrDefault(kind, Collections.emptySet());
+		Set<String> keepKeys = UNSCRUBBED_KEYS.getOrDefault(kind, Collections.emptySet());
 		boolean skills = STATS.equals(kind) || XP.equals(kind);
 		for (Map.Entry<String, JsonElement> entry : event.entrySet())
 		{
 			String field = entry.getKey();
-			if (!KIND_FIELD.equals(field) && !keep.contains(field))
+			if (KIND_FIELD.equals(field) || keep.contains(field))
 			{
-				entry.setValue(scrubbed(entry.getValue(), scrub, skills && SKILL_FIELD.equals(field)));
+				continue;
+			}
+			JsonElement value = entry.getValue();
+			if (keepKeys.contains(field) && value.isJsonObject())
+			{
+				JsonObject out = new JsonObject();
+				for (Map.Entry<String, JsonElement> e : value.getAsJsonObject().entrySet())
+				{
+					out.add(e.getKey(), scrubbed(e.getValue(), scrub, false));
+				}
+				entry.setValue(out);
+			}
+			else
+			{
+				entry.setValue(scrubbed(value, scrub, skills && SKILL_FIELD.equals(field)));
 			}
 		}
 	}

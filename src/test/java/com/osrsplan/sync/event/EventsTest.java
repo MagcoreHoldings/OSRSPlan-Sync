@@ -31,9 +31,20 @@ public class EventsTest
 	@Test
 	public void nestedObjectKeysAreScrubbedButTheEventsOwnFieldNamesAreKept()
 	{
-		assertEquals("{\"k\":\"msg\",\"g\":{\"<player>\":\"1\",\"n\":{\"<player>s\":2}}}",
-			scrubbed("{\"k\":\"msg\",\"g\":{\"Bob\":\"1\",\"n\":{\"Bobs\":2}}}"));
+		assertEquals("{\"k\":\"loot\",\"meta\":{\"<player>\":\"1\",\"n\":{\"<player>s\":2}}}",
+			scrubbed("{\"k\":\"loot\",\"meta\":{\"Bob\":\"1\",\"n\":{\"Bobs\":2}}}"));
 		assertEquals("{\"k\":\"msg\",\"Bob\":\"<player>\"}", scrubbed("{\"k\":\"msg\",\"Bob\":\"Bob\"}"));
+	}
+
+	@Test
+	public void theGroupNamesOfAMessageAreKeptAndTheirValuesScrubbed()
+	{
+		assertEquals("{\"k\":\"msg\",\"p\":\"Bob\",\"g\":{\"Bob\":\"<player>\",\"n\":{\"<player>s\":2}},\"x\":{\"<player>\":\"1\"}}",
+			scrubbed("{\"k\":\"msg\",\"p\":\"Bob\",\"g\":{\"Bob\":\"Bob\",\"n\":{\"Bobs\":2}},\"x\":{\"Bob\":\"1\"}}"));
+		assertEquals("only in msg", "{\"k\":\"loot\",\"p\":\"<player>\",\"g\":{\"<player>\":\"<player>\"}}",
+			scrubbed("{\"k\":\"loot\",\"p\":\"Bob\",\"g\":{\"Bob\":\"Bob\"}}"));
+		assertEquals("a g that is not an object is scrubbed", "{\"k\":\"msg\",\"g\":\"<player>\"}",
+			scrubbed("{\"k\":\"msg\",\"g\":\"Bob\"}"));
 	}
 
 	@Test
@@ -48,6 +59,7 @@ public class EventsTest
 			"{\"k\":\"npc\",\"ev\":\"Bob\"}",
 			"{\"k\":\"obj\",\"ev\":\"Bob\",\"kind\":\"Bob\"}",
 			"{\"k\":\"gitem\",\"ev\":\"Bob\"}",
+			"{\"k\":\"msg\",\"p\":\"Bob\"}",
 			"{\"k\":\"Bob\"}",
 		};
 		for (String json : kept)
@@ -86,7 +98,7 @@ public class EventsTest
 		groups.put("none", null);
 		JsonObject msg = Events.msg(1, 2, "Bob", groups, "Bob");
 		Events.scrubStrings(msg, s -> s.replace("Bob", "<player>"));
-		assertEquals("{\"k\":\"msg\",\"t\":1,\"tk\":2,\"p\":\"<player>\",\"g\":{\"<player>\":\"<player>\"},\"text\":\"<player>\"}",
+		assertEquals("{\"k\":\"msg\",\"t\":1,\"tk\":2,\"p\":\"Bob\",\"g\":{\"Bob\":\"<player>\"},\"text\":\"<player>\"}",
 			msg.toString());
 
 		JsonObject screen = Events.screen(1, 2, 383, Arrays.asList(new ScreenRow(25100288, "Bob", null, null),

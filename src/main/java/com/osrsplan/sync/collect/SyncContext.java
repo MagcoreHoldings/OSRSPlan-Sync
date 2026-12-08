@@ -91,7 +91,11 @@ public class SyncContext
 		batcher.add(who, event);
 	}
 
-	private String scrub(String text)
+	/**
+	 * The name scrub on one string: markup removed, then every known name but the local player's
+	 * replaced. For a collector that must read the scrubbed text itself before it builds its event.
+	 */
+	public String scrub(String text)
 	{
 		if (text == null || text.isEmpty())
 		{

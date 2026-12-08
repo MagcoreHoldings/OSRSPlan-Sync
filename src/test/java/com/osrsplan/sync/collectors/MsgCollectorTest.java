@@ -182,6 +182,33 @@ public class MsgCollectorTest
 	}
 
 	@Test
+	public void aPatternRunsOnTheScrubbedTextSoItCannotTakeANameApart()
+	{
+		h.game.names.add("Lynx Titan");
+		h.manifest(manifest(1, "thx", "^(?<first>\\\\S+)[ _](?<last>\\\\S+) thanks you", Harness.list("GAMEMESSAGE")));
+		msg.message(ChatMessageType.GAMEMESSAGE, "Lynx Titan thanks you");
+		msg.message(ChatMessageType.GAMEMESSAGE, "Lynx_Titan thanks you");
+		msg.message(ChatMessageType.GAMEMESSAGE, "Zezima Smith thanks you");
+		List<JsonObject> sent = h.events("msg");
+		assertEquals("only the control, whose name nobody knows", 1, sent.size());
+		assertEquals("{\"first\":\"Zezima\",\"last\":\"Smith\"}", sent.get(0).get("g").toString());
+	}
+
+	@Test
+	public void thePatternIdAndGroupNamesAreNeverScrubbed()
+	{
+		h.game.names.add("kc");
+		h.game.names.add("boss");
+		h.manifest(manifest(1, "kc", "^Your (?<boss>.+?) (?<kc>\\\\S+) is: (?<count>\\\\d+)", Harness.list("GAMEMESSAGE")));
+		msg.message(ChatMessageType.GAMEMESSAGE, "Your Vorkath kc is: 12");
+		JsonObject e = h.events("msg").get(0);
+		assertEquals("kc", e.get("p").getAsString());
+		assertEquals("keys stay, values are scrubbed", "{\"boss\":\"Vorkath\",\"kc\":\"<player>\",\"count\":\"12\"}",
+			e.get("g").toString());
+		assertEquals("Your Vorkath <player> is: 12", e.get("text").getAsString());
+	}
+
+	@Test
 	public void aPatternThatBacktracksWithoutEndGivesUp()
 	{
 		MessagePattern p = Manifest.parse(new com.google.gson.Gson(),
@@ -190,6 +217,67 @@ public class MsgCollectorTest
 		long start = System.nanoTime();
 		assertNull(MsgCollector.match(p, text));
 		assertTrue("stopped well within a second", System.nanoTime() - start < 1_000_000_000L);
+	}
+
+	private static MessagePattern pattern(String re)
+	{
+		return Manifest.parse(new com.google.gson.Gson(), manifest(1, "p", re, Harness.list("GAMEMESSAGE")))
+			.getMessagePatterns().get(0);
+	}
+
+	/** Patterns that backtrack without end on JDK 11, on the longest text a pattern ever sees. */
+	@Test(timeout = 20_000)
+	public void theReadBudgetStopsPatternsTheEngineCannotShortCut()
+	{
+		for (int length : new int[]{40, MsgCollector.MAX_TEXT})
+		{
+			String text = String.join("", Collections.nCopies(length, "a"));
+			for (String re : new String[]{"^(a|a)*b", "^(a|aa)*b", "^(a+)\\\\1+b"})
+			{
+				long start = System.nanoTime();
+				assertNull(re, MsgCollector.match(pattern(re), text));
+				assertTrue(re + " on " + length + " stopped within two seconds", System.nanoTime() - start < 2_000_000_000L);
+			}
+		}
+	}
+
+	@Test
+	public void aPatternThatRecursesTooDeepIsSkippedNotThrown() throws InterruptedException
+	{
+		MessagePattern p = pattern("^(?:a|bc)*d");
+		String text = String.join("", Collections.nCopies(MsgCollector.MAX_TEXT, "a"));
+		Throwable[] control = new Throwable[1];
+		Throwable[] caught = new Throwable[1];
+		Object[] result = {"unset"};
+		Thread plain = new Thread(null, () ->
+		{
+			try
+			{
+				p.getPattern().matcher(text).find();
+			}
+			catch (Throwable t)
+			{
+				control[0] = t;
+			}
+		}, "small-stack-control", 64 * 1024);
+		plain.start();
+		plain.join();
+		assertTrue("the control overflows this stack", control[0] instanceof StackOverflowError);
+		Thread budgeted = new Thread(null, () ->
+		{
+			try
+			{
+				result[0] = MsgCollector.match(p, text);
+			}
+			catch (Throwable t)
+			{
+				caught[0] = t;
+			}
+		}, "small-stack", 64 * 1024);
+		budgeted.start();
+		budgeted.join();
+		assertNull("nothing thrown", caught[0]);
+		assertNull("no match", result[0]);
 	}
 
 	@Test

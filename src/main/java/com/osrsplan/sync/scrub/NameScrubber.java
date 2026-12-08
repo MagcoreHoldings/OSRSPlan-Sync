@@ -83,7 +83,8 @@ public final class NameScrubber
 	/**
 	 * Removes game markup: complete tags, with {@code <br>} becoming a space; an unclosed
 	 * {@code <} and what follows it up to the next space or the end; then {@code <lt>} and
-	 * {@code <gt>} become {@code <} and {@code >}.
+	 * {@code <gt>} become {@code <} and {@code >}. {@link #PLACEHOLDER} is not game markup and is
+	 * kept, so text scrubbed a second time keeps its marks.
 	 */
 	public static String stripTags(String text)
 	{
@@ -106,6 +107,9 @@ public final class NameScrubber
 					break;
 				case "<gt>":
 					replacement = ">";
+					break;
+				case PLACEHOLDER:
+					replacement = PLACEHOLDER;
 					break;
 				default:
 					replacement = "";
@@ -135,6 +139,11 @@ public final class NameScrubber
 		int i = 0;
 		while (i < folded.length())
 		{
+			if (folded.startsWith(PLACEHOLDER, i))
+			{
+				i += PLACEHOLDER.length();
+				continue;
+			}
 			Candidate match = null;
 			List<Candidate> candidates = byFirstChar.get(folded.charAt(i));
 			if (candidates != null)
