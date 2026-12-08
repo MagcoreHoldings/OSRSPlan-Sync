@@ -535,4 +535,22 @@ public class UploaderTest
 			Arrays.asList(Events.session(2000L, 2, Events.STATE_LOGIN, 302))));
 		assertEquals("only the other account's own lost event", 1, transport.last().json().get("dropped").getAsInt());
 	}
+
+	@Test
+	public void aLossFromOneAccountIsNotAddedToAnothersLossQueuedBehindIt()
+	{
+		Identity other = new Identity("1234567890", "STANDARD", "Alt Name", 302, Arrays.asList("MEMBERS"));
+		uploader.enqueue(Fakes.batch(1, 1, 0));
+		uploader.enqueue(new ClosedBatch(UUID.randomUUID().toString(), 2, other, 3,
+			Arrays.asList(Events.session(1000L, 1, Events.STATE_LOGIN, 302))));
+		transport.last().respond(413);
+		assertEquals(1, uploader.pendingDropped());
+		assertEquals("the other account's batch goes next", "1234567890",
+			transport.last().json().get("account").getAsString());
+		transport.last().respond(413);
+
+		uploader.enqueue(new ClosedBatch(UUID.randomUUID().toString(), 3, other, 3,
+			Arrays.asList(Events.session(2000L, 2, Events.STATE_LOGIN, 302))));
+		assertEquals("only the other account's own lost event", 1, transport.last().json().get("dropped").getAsInt());
+	}
 }
