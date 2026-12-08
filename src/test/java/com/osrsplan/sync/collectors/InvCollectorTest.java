@@ -156,17 +156,23 @@ public class InvCollectorTest
 	}
 
 	@Test
-	public void aReadWithNoAccountIsNotRememberedAsSent()
+	public void changesBeforeTheAccountIsKnownAreHeldAndSentOnceItIs()
 	{
 		h.game.accountHash = -1;
 		h.session.onIdentityChanged();
+		int first = h.game.tick;
 		inv.changed(InventoryID.INV, items(995, 100));
 		inv.flush();
-		h.game.accountHash = 8402115936220170631L;
-		h.session.onIdentityChanged();
-		inv.changed(InventoryID.INV, items(995, 100));
 		h.tick();
-		assertEquals(Harness.list("93:full:[[0,995,100]]"), sent());
-		assertFalse(sent().isEmpty());
+		inv.changed(InventoryID.INV, items(995, 250));
+		inv.changed(InventoryID.WORN, items(1127, 1));
+		h.tick();
+		assertTrue(h.events("inv").isEmpty());
+
+		h.game.accountHash = 8402115936220170631L;
+		h.tick();
+		assertEquals("one net change per container", Harness.list("93:full:[[0,995,250]]", "94:full:[[0,1127,1]]"),
+			sent());
+		assertEquals("with the tick of its first change", first, h.events("inv").get(0).get("tk").getAsInt());
 	}
 }

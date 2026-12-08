@@ -18,7 +18,9 @@ import net.runelite.client.eventbus.Subscribe;
  * or a hop) is sent {@code full} with every slot; after that only the slots that changed since the
  * last read, as {@code [slot, itemId, qty]}. An emptied slot is {@code [slot, -1, 0]}, the value the
  * client itself holds for an empty slot, also when the container got shorter (the bank does). The
- * changes to one container within one tick go out as one event, at the end of the tick.
+ * changes to one container within one tick go out as one event, at the end of the tick. Changes that
+ * come before the account is known (as the game loads the containers at login) are held, as one net
+ * change per container with the time of its first change, and sent once it is known.
  *
  * <p>The other side of a trade (a container id with {@link #OTHER_PLAYER} set) is another player's
  * offer and is never read.
@@ -56,7 +58,7 @@ public class InvCollector implements Collector
 		}
 		int tick = ctx.tick();
 		Pending p = pending.get(container);
-		if (p != null && p.tick != tick)
+		if (p != null && p.tick != tick && ctx.identity() != null)
 		{
 			pending.remove(container);
 			send(container, p);
@@ -81,7 +83,7 @@ public class InvCollector implements Collector
 	@Override
 	public void flush()
 	{
-		if (pending.isEmpty())
+		if (pending.isEmpty() || ctx.identity() == null)
 		{
 			return;
 		}
@@ -96,7 +98,7 @@ public class InvCollector implements Collector
 	@Override
 	public void onLogin()
 	{
-		reset();
+		known.clear();
 	}
 
 	@Override
@@ -119,10 +121,6 @@ public class InvCollector implements Collector
 
 	private void send(int container, Pending p)
 	{
-		if (ctx.identity() == null)
-		{
-			return;
-		}
 		Item[] before = known.get(container);
 		known.put(container, p.items);
 		if (before == null)
