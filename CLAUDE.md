@@ -21,13 +21,15 @@
   `Scheduler`.
 - `net/`: `HttpTransport` (the HTTP seam tests replace), `OkHttpTransport`, `HttpResult`.
 - `manifest/`: `Manifest`, `MessagePattern`, `ManifestClient`.
-- `scrub/`: `NameScrubber`, `KnownNames` (names the client knows now), `RecentNames` (players who left the scene
-  in the last five minutes).
+- `scrub/`: `NameScrubber` (markup removal, then names matched ignoring case and separators), `KnownNames`
+  (names the client knows now, read through `NameSource`, which `GameReader` extends), `RecentNames` (players
+  who left the scene in the last five minutes).
 
 Adding an event kind: a builder in `event/Events`, a `Collector` in `collectors/`, one line in the plugin's
-collector list. The batcher and uploader never change for a new kind. A kind that carries text read from the game
-lists those fields in `Events.TEXT_FIELDS`; `SyncContext.emit` scrubs them, so collectors never call the scrub
-themselves. Client reads a collector needs go through `GameReader` so the collector can be tested.
+collector list. The batcher and uploader never change for a new kind. `SyncContext.emit` scrubs every string in
+every event except the id and enum fields in `Events.UNSCRUBBED_FIELDS`, so collectors never call the scrub
+themselves; a new field holding only ids or enum names may be added there, nothing else. Client reads a collector
+needs go through `GameReader` so the collector can be tested.
 
 Threading: collectors and the session layer run on the client thread only. The uploader runs on the plugin's
 single executor; the client thread only hands it closed batches through a lock-free queue. Serialization, gzip
