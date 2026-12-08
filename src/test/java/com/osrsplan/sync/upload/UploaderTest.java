@@ -517,4 +517,22 @@ public class UploaderTest
 		assertEquals("1234567890", sent.get("account").getAsString());
 		assertEquals(0, sent.get("dropped").getAsInt());
 	}
+
+	@Test
+	public void eventsLostFromOneAccountsBatchAreNotReportedInAnothers()
+	{
+		uploader.enqueue(Fakes.batch(1, 1, 0));
+		transport.last().respond(413);
+		assertEquals("a single event still too large", 1, uploader.pendingDropped());
+
+		Identity other = new Identity("1234567890", "STANDARD", "Alt Name", 302, Arrays.asList("MEMBERS"));
+		uploader.enqueue(new ClosedBatch(UUID.randomUUID().toString(), 2, other, 3,
+			Arrays.asList(Events.session(1000L, 1, Events.STATE_LOGIN, 302))));
+		assertEquals(0, transport.last().json().get("dropped").getAsInt());
+		transport.last().respond(413);
+
+		uploader.enqueue(new ClosedBatch(UUID.randomUUID().toString(), 3, other, 3,
+			Arrays.asList(Events.session(2000L, 2, Events.STATE_LOGIN, 302))));
+		assertEquals("only the other account's own lost event", 1, transport.last().json().get("dropped").getAsInt());
+	}
 }
