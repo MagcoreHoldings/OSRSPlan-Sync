@@ -39,6 +39,7 @@ user setting.
   "v": 1,
   "plugin": "1.0.0",
   "install": "3f2a...-random-uuid",
+  "batch": "9c1e...-random-uuid",
   "seq": 418,
   "account": "8402115936220170631",
   "name": "Example Name",
@@ -57,7 +58,8 @@ user setting.
 | `v` | Protocol version, `1`. |
 | `plugin` | Plugin version. |
 | `install` | Random UUID made on first run, kept in the plugin's config. Not linked to the player's identity. |
-| `seq` | Per-install batch counter, starting at 1. Server de-duplication key with `install`. |
+| `batch` | Random UUID made when the batch closes. A retry of the same batch reuses it; each half of a `413` split gets a new one. The server's de-duplication key. |
+| `seq` | Per-install batch counter, starting at 1, for ordering and gap counts only. The two halves of a split keep the original `seq`. It is not a de-duplication key: RuneLite can sync config between computers, so two computers can share an `install` and reuse a `seq`. |
 | `account` | `client.getAccountHash()` as a decimal string. Batches are only sent when it is not `-1`. |
 | `name` | The local player's display name. |
 | `profile` | `RuneScapeProfileType` name: `STANDARD`, `BETA`, `SHATTERED_RELICS_LEAGUE`, `DEADMAN`, ... |
@@ -81,7 +83,7 @@ more. Text read from the game passes the name scrub (below) before it is queued.
 | `k` | Fields | Source |
 |---|---|---|
 | `session` | `state`: `login`, `logout`, `hop`, `idle`, `active`, `shutdown`; `world` | `GameStateChanged`, world change, input idle over 5 minutes |
-| `vars` | `full`: `true` for the snapshot at login, then absent; `varp`: `[[id, value], ...]` | Snapshot: every varp from `client.getVarps()`. Then every `VarbitChanged` varp change |
+| `vars` | `full`: `true` for the snapshot at login, then absent; `varp`: `[[id, value], ...]` | Snapshot: every non-zero varp from `client.getVarps()` (an id absent from a `full` snapshot is 0). Then every `VarbitChanged` varp change, one event per tick holding that tick's changes in order |
 | `varc` | `int`: `[[id, value]]`, `str`: `[[id, value]]` | Client vars in the manifest's `varcInts` and `varcStrs` lists |
 | `stats` | `s`: `[[skill, xp, level, boosted], ...]`; `full` | Snapshot at login of all skills; then `StatChanged` where any of the three changed |
 | `xp` | `s` skill name, `xp` new total, `d` gain, `tile` | Every `StatChanged` with an XP gain |
