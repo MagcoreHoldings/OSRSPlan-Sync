@@ -67,7 +67,7 @@ user setting.
 | `manifest` | Version of the manifest the batch was collected under. |
 | `sentAt` | Epoch ms when the batch was sent. |
 | `dropped` | Events lost to the memory ceiling since the last batch. |
-| `events` | The events, in the order they happened. |
+| `events` | The events, mostly in the order they happened. XP drops held while the login snapshot is checked arrive later with their original `t` and `tk`, so a reader orders events by `tk`, then position. |
 
 ## Events
 
@@ -109,14 +109,25 @@ Values the plugin cannot read are omitted, never guessed.
 
 ### The name scrub
 
-Before an event is queued, every string value in it, at any depth, passes the scrub, except the values of a
-short list of fields that hold only ids, enum names and fixed tokens (`k`, `state`, `src`, `ev`, `kind`, `type`,
-skill names in `s`, `worldTypes`). Game markup tags (`<col=...>`, `<img=...>` and the like) are removed from
-scrubbed text first, so a value arrives as plain text. Then every substring equal to the name of a player the
-client knows of, ignoring case and treating spaces, non-breaking spaces, underscores and hyphens alike, is
-replaced by `<player>`. Players the client knows of: players in the scene and those seen in the last 5 minutes,
-friends and their previous names, the friends chat, the clan and the group. The local player's own name is left
-as it is.
+Before an event is queued, every string in it, at any depth, passes the scrub: values and object keys alike.
+The only strings left alone are these fields at the top level of these kinds, which hold ids, enum names and
+fixed tokens: `k` (every kind); `session.state`; `loot.src`; `hit.to` and `hit.type`; `act.type`; `ge.state`;
+`npc.ev`, `obj.ev`, `obj.kind` and `gitem.ev`; the skill names in `stats.s` and `xp.s`.
+
+The scrub, on each string:
+
+1. Game markup is removed: every complete tag (`<col=...>`, `<img=...>`, `</col>` and the like); `<br>` becomes a
+   space; an unclosed `<` and what follows it up to the next space or the end is removed; `<lt>` and `<gt>` then
+   become `<` and `>`. The value arrives as plain text.
+2. Every occurrence of the name of a player the client knows of is replaced by `<player>`. Names compare ignoring
+   case, with space, non-breaking space, underscore and hyphen alike and a run of them counting as one. An
+   occurrence counts only as a whole word: the character on each side is not a letter or digit (a space,
+   punctuation or the start or end of the text is fine), and it is not part of a number written with `,` or `.`
+   (in "kill count is: 1,234" a player named `1` is not matched). So a clan member named `vork` does not turn "Vorkath" into "<player>ath".
+
+Players the client knows of: players in the scene and those seen in the last 5 minutes, friends and their previous
+names, the friends chat, the clan and the group. The local player's own name, in any of those forms, is left as
+it is.
 
 ## The manifest
 
