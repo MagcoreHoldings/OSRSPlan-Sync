@@ -21,6 +21,8 @@
   `PosCollector`, `AnimCollector`, `ActCollector`, `InvCollector`, `LootCollector`, `CombatCollector` (`hit`,
   `kill`, `death`), `FightCollector`, `GeCollector`. Each subscribes to the client event and hands plain values
   to a package-private method, which is what the tests drive.
+- `src/test/`: `FakeGame` and `Harness` drive collectors with plain values; `ClientGameReaderTest` and
+  `EventHandlersTest` run the real client reads and `@Subscribe` handlers on a mocked client (Mockito).
 - `batch/`: `Batcher` (the open batch), `Identity`, `ClosedBatch`.
 - `upload/`: `Uploader` (queue, memory ceiling, splits, retries), `QueuedBatch` (serialized events, gzip body,
   and the per-event limits: an event over 4 MB or 100,000 arrays and objects is dropped there and counted),
@@ -38,6 +40,12 @@ every event, values and nested object keys, except `k` and the kind's id and enu
 `Events.UNSCRUBBED_FIELDS` (the protocol's list), so collectors never call the scrub themselves. That list
 changes only with the protocol. Client reads a collector needs go through `GameReader` so the collector can be
 tested.
+
+Other players: `GameReader.actor()` turns any player but the local one into `ActorRef.player()`, which carries
+nothing, and `tile()` returns null for them; every collector relies on those two. `act` keeps a menu target only
+for NPC, object and ground-item entries and for widgets on `ActCollector.ITEM_INTERFACES`, a fixed list of
+interfaces that never show a player's name; every other entry, including any another plugin adds, is sent with an
+empty target. An interface joins that list only with a reason written next to it.
 
 Threading: collectors and the session layer run on the client thread only. The uploader runs on the plugin's
 single executor; the client thread only hands it closed batches through a lock-free queue. Serialization, gzip
