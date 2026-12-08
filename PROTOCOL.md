@@ -81,8 +81,8 @@ its world view: where an event names an NPC outside the top-level world (on a bo
 **Never sent, in any kind:** another player's name, gear, position or any other attribute; any chat typed by a
 player; friends, ignore or clan lists; an NPC or object that belongs to another player (their follower or pet, their
 thrall, their cannon) or that is on their boat, since it marks where that player is. Thralls, random events and graves are
-never sent, whoever owns them, because the client cannot tell whose they are; nor are hunter traps, lit fires or mithril
-seed flowers. Where an event refers to another player it says `"player"` and nothing
+never sent, whoever owns them, because the client cannot tell whose they are; nor are hunter traps, traps a player sets during a
+quest, lit fires or mithril seed flowers. Where an event refers to another player it says `"player"` and nothing
 more. Text read from the game passes the name scrub (below) before it is queued.
 
 | `k` | Fields | Source |
