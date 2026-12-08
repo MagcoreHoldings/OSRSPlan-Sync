@@ -126,8 +126,8 @@ The scrub, on each string:
 
 1. Game markup is removed: every complete tag (`<col=...>`, `<img=...>`, `</col>` and the like); `<br>` becomes a
    space; an unclosed `<` and what follows it up to the next space or the end is removed; `<lt>` and `<gt>` then
-   become `<` and `>`. The value arrives as plain text. A `<player>` the scrub itself wrote is kept when a string is
-   scrubbed again (a message pattern runs on scrubbed text, and its captures pass the scrub once more).
+   become `<` and `>`. The value arrives as plain text. A literal `<player>` is kept as it is, so a string scrubbed
+   twice comes out the same (a message pattern runs on scrubbed text, and its captures pass the scrub once more).
 2. Every occurrence of the name of a player the client knows of is replaced by `<player>`. Names compare ignoring
    case, with space, non-breaking space, underscore and hyphen alike and a run of them counting as one. An
    occurrence counts only as a whole word: the character on each side is not a letter or digit (a space,
