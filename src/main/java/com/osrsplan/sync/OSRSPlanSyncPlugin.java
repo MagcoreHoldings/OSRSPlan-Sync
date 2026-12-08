@@ -9,6 +9,13 @@ import com.osrsplan.sync.collect.GameReader;
 import com.osrsplan.sync.collect.IdentityTracker;
 import com.osrsplan.sync.collect.SyncContext;
 import com.osrsplan.sync.collect.SyncSession;
+import com.osrsplan.sync.collectors.ActCollector;
+import com.osrsplan.sync.collectors.AnimCollector;
+import com.osrsplan.sync.collectors.CombatCollector;
+import com.osrsplan.sync.collectors.FightCollector;
+import com.osrsplan.sync.collectors.GeCollector;
+import com.osrsplan.sync.collectors.InvCollector;
+import com.osrsplan.sync.collectors.LootCollector;
 import com.osrsplan.sync.collectors.PosCollector;
 import com.osrsplan.sync.collectors.SessionCollector;
 import com.osrsplan.sync.collectors.StatsCollector;
@@ -112,7 +119,14 @@ public class OSRSPlanSyncPlugin extends Plugin
 			new SessionCollector(context),
 			new VarsCollector(context),
 			new StatsCollector(context),
-			new PosCollector(context)
+			new PosCollector(context),
+			new AnimCollector(context),
+			new ActCollector(context),
+			new InvCollector(context),
+			new LootCollector(context),
+			new CombatCollector(context),
+			new FightCollector(context),
+			new GeCollector(context)
 		);
 		SyncSession s = new SyncSession(context, identity, batcher, collectors, manifests::fetch);
 		session = s;

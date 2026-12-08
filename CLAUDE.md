@@ -12,12 +12,16 @@
 - `collect/`: `Collector` (lifecycle hooks), `SyncContext` (what collectors use: `game`, `emit`, `localTile`,
   `manifest`, `accountLoaded`), `SyncSession` (login, hop, logout, shutdown; closes batches), `IdentityTracker`,
   `GameReader` (every client read collectors make; tests use a fake) with `ClientGameReader` on the client,
-  `SnapshotGate` (when a login snapshot is taken and checked), and the small testable rules `SessionTracker`,
-  `IdleTracker`, `StatTracker`, `TickGroup`.
+  the values it hands out (`ActorRef`: the local player, an NPC, or another player with nothing about them;
+  `NpcView`; `ProjectileView`), `SnapshotGate` (when a login snapshot is taken and checked), and the small
+  testable rules `SessionTracker`, `IdleTracker`, `StatTracker`, `TickGroup`.
 - `collectors/`: one class per kind: `SessionCollector`, `VarsCollector`, `StatsCollector` (`stats` and `xp`),
-  `PosCollector`.
+  `PosCollector`, `AnimCollector`, `ActCollector`, `InvCollector`, `LootCollector`, `CombatCollector` (`hit`,
+  `kill`, `death`), `FightCollector`, `GeCollector`. Each subscribes to the client event and hands plain values
+  to a package-private method, which is what the tests drive.
 - `batch/`: `Batcher` (the open batch), `Identity`, `ClosedBatch`.
-- `upload/`: `Uploader` (queue, memory ceiling, splits, retries), `QueuedBatch` (serialized events, gzip body),
+- `upload/`: `Uploader` (queue, memory ceiling, splits, retries), `QueuedBatch` (serialized events, gzip body,
+  and the per-event limits: an event over 4 MB or 100,000 arrays and objects is dropped there and counted),
   `Scheduler`.
 - `net/`: `HttpTransport` (the HTTP seam tests replace), `OkHttpTransport`, `HttpResult`.
 - `manifest/`: `Manifest`, `MessagePattern`, `ManifestClient`.
