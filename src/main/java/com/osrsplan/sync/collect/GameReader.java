@@ -77,6 +77,12 @@ public interface GameReader extends NameSource
 	 */
 	boolean isDying(Actor actor);
 
+	/**
+	 * How many players other than the local one are in the scene: the top-level world view and the
+	 * local player's own. A count only; nothing about them is read.
+	 */
+	int otherPlayers();
+
 	/** Every projectile in flight, with tiles in the top-level world view. */
 	List<ProjectileView> projectiles();
 

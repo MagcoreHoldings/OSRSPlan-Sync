@@ -42,6 +42,9 @@ public class FakeGame implements GameReader
 	/** The open conversation, or null. */
 	public Dialogue dialogue;
 	public int dialogueReads;
+	/** Players other than the local one in the scene. */
+	public int others;
+	public int otherPlayerReads;
 
 	public FakeGame()
 	{
@@ -164,6 +167,13 @@ public class FakeGame implements GameReader
 	public boolean isDying(Actor actor)
 	{
 		return actors().isDying(actor);
+	}
+
+	@Override
+	public int otherPlayers()
+	{
+		otherPlayerReads++;
+		return others;
 	}
 
 	private GameReader actors()

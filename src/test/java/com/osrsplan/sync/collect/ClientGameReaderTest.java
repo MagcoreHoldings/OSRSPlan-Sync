@@ -229,6 +229,39 @@ public class ClientGameReaderTest
 		assertEquals(Collections.emptyList(), v.getGfx());
 	}
 
+	@Test
+	public void otherPlayersInTheTopLevelViewAreCountedButNotTheLocalPlayer()
+	{
+		Player third = mock(Player.class);
+		when(local.getWorldView()).thenReturn(top);
+		doReturnPlayers(top, local, other, third);
+		assertEquals(2, reader.otherPlayers());
+		doReturnPlayers(top, local);
+		assertEquals("solo", 0, reader.otherPlayers());
+		verifyNoInteractions(other, third);
+	}
+
+	@Test
+	public void onABoatThePlayersOwnViewCountsToo()
+	{
+		Player crew = mock(Player.class);
+		when(local.getWorldView()).thenReturn(boat);
+		doReturnPlayers(top, other);
+		doReturnPlayers(boat, local, crew);
+		assertEquals(2, reader.otherPlayers());
+		doReturnPlayers(top);
+		assertEquals("a crewmate on the boat", 1, reader.otherPlayers());
+		verifyNoInteractions(other, crew);
+	}
+
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	private static void doReturnPlayers(WorldView view, Player... players)
+	{
+		net.runelite.api.IndexedObjectSet<Player> set = mock(net.runelite.api.IndexedObjectSet.class);
+		when(set.iterator()).thenAnswer(i -> Arrays.asList(players).iterator());
+		when((net.runelite.api.IndexedObjectSet) view.players()).thenReturn(set);
+	}
+
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	private static void doReturnNpcs(WorldView view, net.runelite.api.IndexedObjectSet<NPC> npcs)
 	{

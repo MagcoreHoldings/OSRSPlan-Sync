@@ -9,10 +9,10 @@ import com.osrsplan.sync.collect.NpcView;
 import com.osrsplan.sync.collect.ProjectileView;
 import com.osrsplan.sync.collect.SyncContext;
 import com.osrsplan.sync.event.Events;
-import com.osrsplan.sync.event.Tile;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import net.runelite.api.Hitsplat;
 import net.runelite.api.events.HitsplatApplied;
 import net.runelite.api.events.InteractingChanged;
@@ -29,14 +29,13 @@ import net.runelite.client.eventbus.Subscribe;
  *
  * <p>Each event lists the NPCs the local player is interacting with or that are attacking the
  * local player ({@code [idx, id, anim, gfx, tile, wv]}: {@code gfx} every spot animation on the NPC,
- * {@code tile} null when unknown, {@code wv} -1 in the top-level world view); the projectiles fired
- * by the local player or by one of those NPCs, or with no source and aimed at the local player, each
- * sent once, on the first tick it is seen ({@code [id, srcTile, dstTile]});
- * the active prayers' varbit ids; and the special attack energy in tenths of a percent.
+ * {@code tile} null when unknown, {@code wv} -1 in the top-level world view); the projectiles that
+ * {@link #listable} allows, each sent once, on the first tick it is seen
+ * ({@code [id, srcTile, dstTile]}); the active prayers' varbit ids; and the special attack energy
+ * in tenths of a percent.
  *
- * <p>Nothing about another player: a projectile fired by or aimed at another player is never
- * listed, nor one from an NPC outside the fight (another player's thrall) or with no source aimed
- * elsewhere (another player's cannon); and hitsplats on other players are not signals. NPCs that
+ * <p>Nothing about another player: no projectile that touches another player or could show where
+ * one stands is listed, and hitsplats on other players are not signals. NPCs that
  * target the local player are learnt from {@code InteractingChanged} and dropped on despawn or once
  * they stop, so no tick scans the scene.
  */
@@ -180,9 +179,18 @@ public class FightCollector implements Collector
 
 		JsonArray proj = new JsonArray();
 		Set<Object> now = new HashSet<>();
+		int[] others = {-1};
+		BooleanSupplier alone = () ->
+		{
+			if (others[0] < 0)
+			{
+				others[0] = game.otherPlayers();
+			}
+			return others[0] == 0;
+		};
 		for (ProjectileView p : game.projectiles())
 		{
-			if (!listable(p, listed))
+			if (!listable(p, listed, alone))
 			{
 				continue;
 			}
@@ -200,29 +208,42 @@ public class FightCollector implements Collector
 	}
 
 	/**
-	 * A projectile is listed when it is not aimed at another player, both tiles are known, and it is
-	 * fired by the local player or a listed NPC, or has no source and is aimed at the local player.
-	 * Another player's projectile is never listed, since its source is neither.
+	 * Whether a projectile is listed, by what it is aimed at (both tiles must be known):
+	 * <ul>
+	 * <li>the local player: fired by the player, any NPC, or nothing;</li>
+	 * <li>a listed NPC: fired by the player or a listed NPC;</li>
+	 * <li>a tile: fired by the player, or by a listed NPC while no other player is in the scene, since
+	 * a boss's tile attack in team content lands where a teammate stands.</li>
+	 * </ul>
+	 * Nothing else: not one aimed at or fired by another player, at an NPC outside the fight, or from
+	 * an NPC outside the fight (another player's thrall) or from nothing (a cannon) at anything but
+	 * the player.
+	 *
+	 * @param alone whether no other player is in the scene; read only for a listed NPC's tile attack
 	 */
-	static boolean listable(ProjectileView p, Set<Long> listed)
+	static boolean listable(ProjectileView p, Set<Long> listed, BooleanSupplier alone)
 	{
+		if (p.getSrcTile() == null || p.getDstTile() == null)
+		{
+			return false;
+		}
 		ActorRef src = p.getSource();
 		ActorRef dst = p.getTarget();
-		if (dst != null && dst.isPlayer())
+		boolean bySelf = src != null && src.isSelf();
+		boolean byListed = src != null && src.isNpc() && listed.contains(src.key());
+		if (dst == null)
 		{
-			return false;
+			return bySelf || (byListed && alone.getAsBoolean());
 		}
-		Tile a = p.getSrcTile();
-		Tile b = p.getDstTile();
-		if (a == null || b == null)
+		if (dst.isSelf())
 		{
-			return false;
+			return src == null || bySelf || src.isNpc();
 		}
-		if (src != null)
+		if (dst.isNpc() && listed.contains(dst.key()))
 		{
-			return src.isSelf() || (src.isNpc() && listed.contains(src.key()));
+			return bySelf || byListed;
 		}
-		return dst != null && dst.isSelf();
+		return false;
 	}
 
 	@Override

@@ -219,42 +219,98 @@ public class FightCollectorTest
 		assertEquals(10 + 1, h.events("fight").size());
 	}
 
-	@Test
-	public void projectilesTouchingAnotherPlayerAreNeverListed()
+	private int nextProjectile = 1;
+
+	/**
+	 * Whether a projectile from {@code src} at {@code dst} is listed on the next fight tick. NPCs 5
+	 * and 6 attack the player and are listed; NPC 9 is outside the fight.
+	 */
+	private boolean listed(ActorRef src, ActorRef dst)
 	{
-		h.game.npc(5, 2042, -1, -1, NPC_TILE, true);
-		fight.interacting(npc(5), ActorRef.self(-1));
-		h.game.projectiles = Arrays.asList(
-			new ProjectileView(1, npc(5), ActorRef.self(-1), NPC_TILE, ME, 100),
-			new ProjectileView(2, ActorRef.self(-1), npc(5), ME, NPC_TILE, 100),
-			new ProjectileView(3, ActorRef.player(), npc(5), ELSEWHERE, NPC_TILE, 100),
-			new ProjectileView(4, npc(5), ActorRef.player(), NPC_TILE, ELSEWHERE, 100),
-			new ProjectileView(5, ActorRef.self(-1), ActorRef.player(), ME, ELSEWHERE, 100),
-			new ProjectileView(6, npc(9), npc(8), ELSEWHERE, ELSEWHERE, 100),
-			new ProjectileView(7, npc(5), null, NPC_TILE, ELSEWHERE, 100),
-			new ProjectileView(8, null, npc(5), ELSEWHERE, NPC_TILE, 100),
-			new ProjectileView(9, null, ActorRef.self(-1), ELSEWHERE, ME, 100),
-			new ProjectileView(10, ActorRef.self(-1), null, ME, ELSEWHERE, 100),
-			new ProjectileView(11, npc(5), ActorRef.self(-1), null, ME, 100));
+		return listed(new ProjectileView(nextProjectile++, src, dst, NPC_TILE, ELSEWHERE, 100));
+	}
+
+	private boolean listed(ProjectileView p)
+	{
+		for (int idx : new int[]{5, 6})
+		{
+			h.game.npc(idx, 2042, -1, -1, NPC_TILE, true);
+			fight.interacting(npc(idx), ActorRef.self(-1));
+		}
+		h.game.projectiles = Arrays.asList(p);
 		h.tick();
-		assertEquals("[[1,[3225,3218,0],[3222,3218,0]],[2,[3222,3218,0],[3225,3218,0]],"
-			+ "[7,[3225,3218,0],[3230,3230,0]],[9,[3230,3230,0],[3222,3218,0]],"
-			+ "[10,[3222,3218,0],[3230,3230,0]]]", last().get("proj").toString());
+		return last().getAsJsonArray("proj").size() == 1;
 	}
 
 	@Test
-	public void anotherPlayersThrallOrCannonIsNotLocated()
+	public void aProjectileAtThePlayerIsListedFromThePlayerAnyNpcOrNothing()
 	{
-		h.game.npc(5, 2042, -1, -1, NPC_TILE, true);
-		fight.interacting(npc(5), ActorRef.self(-1));
-		ActorRef thrall = ActorRef.npc(10886, 12);
-		h.game.projectiles = Arrays.asList(
-			new ProjectileView(1, thrall, npc(5), ELSEWHERE, NPC_TILE, 100),
-			new ProjectileView(2, null, npc(5), ELSEWHERE, NPC_TILE, 100),
-			new ProjectileView(3, npc(5), ActorRef.self(-1), NPC_TILE, ME, 100));
-		h.tick();
-		assertEquals("a thrall outside the fight and a sourceless shot at the NPC are dropped",
-			"[[3,[3225,3218,0],[3222,3218,0]]]", last().get("proj").toString());
+		ActorRef me = ActorRef.self(-1);
+		assertTrue("a listed NPC", listed(npc(5), me));
+		assertTrue("an NPC outside the fight", listed(npc(9), me));
+		assertTrue("no source", listed(null, me));
+		assertTrue("the player", listed(me, me));
+		assertFalse("another player", listed(ActorRef.player(), me));
+	}
+
+	@Test
+	public void aProjectileAtAListedNpcIsListedFromThePlayerOrAListedNpc()
+	{
+		assertTrue("the player", listed(ActorRef.self(-1), npc(5)));
+		assertTrue("another listed NPC", listed(npc(6), npc(5)));
+		assertFalse("an NPC outside the fight, such as another player's thrall", listed(npc(9), npc(5)));
+		assertFalse("no source, such as another player's cannon", listed(null, npc(5)));
+		assertFalse("another player", listed(ActorRef.player(), npc(5)));
+		assertEquals("the player count is read only for a listed NPC's tile attack", 0, h.game.otherPlayerReads);
+	}
+
+	@Test
+	public void aProjectileAtAnNpcOutsideTheFightIsNeverListed()
+	{
+		assertFalse("from the player", listed(ActorRef.self(-1), npc(9)));
+		assertFalse("from a listed NPC", listed(npc(5), npc(9)));
+		assertFalse("from nothing", listed(null, npc(9)));
+	}
+
+	@Test
+	public void aProjectileAtAnotherPlayerIsNeverListed()
+	{
+		assertFalse("from the player", listed(ActorRef.self(-1), ActorRef.player()));
+		assertFalse("from a listed NPC", listed(npc(5), ActorRef.player()));
+		assertFalse("from nothing", listed(null, ActorRef.player()));
+	}
+
+	@Test
+	public void thePlayersOwnTileAttackIsListedWithOthersAround()
+	{
+		h.game.others = 3;
+		assertTrue(listed(ActorRef.self(-1), null));
+	}
+
+	@Test
+	public void aBossTileAttackIsListedOnlyWhenNoOtherPlayerIsInTheScene()
+	{
+		h.game.others = 0;
+		assertTrue("solo", listed(npc(5), null));
+		h.game.others = 1;
+		assertFalse("it would show where a teammate stands", listed(npc(5), null));
+	}
+
+	@Test
+	public void aTileAttackFromAnyoneElseIsNeverListed()
+	{
+		h.game.others = 0;
+		assertFalse("an NPC outside the fight", listed(npc(9), null));
+		assertFalse("nothing", listed(null, null));
+		assertFalse("another player", listed(ActorRef.player(), null));
+	}
+
+	@Test
+	public void aProjectileWithAnUnknownTileIsNotListed()
+	{
+		assertFalse(listed(new ProjectileView(1, npc(5), ActorRef.self(-1), null, ME, 100)));
+		assertFalse(listed(new ProjectileView(2, npc(5), ActorRef.self(-1), NPC_TILE, null, 100)));
+		assertTrue("as a control", listed(new ProjectileView(3, npc(5), ActorRef.self(-1), NPC_TILE, ME, 100)));
 	}
 
 	@Test

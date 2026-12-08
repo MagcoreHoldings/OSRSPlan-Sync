@@ -245,6 +245,36 @@ public class ClientGameReader implements GameReader
 	}
 
 	@Override
+	public int otherPlayers()
+	{
+		Player me = client.getLocalPlayer();
+		WorldView top = client.getTopLevelWorldView();
+		int n = countOthers(top, me);
+		WorldView own = me == null ? null : me.getWorldView();
+		if (own != null && own != top)
+		{
+			n += countOthers(own, me);
+		}
+		return n;
+	}
+
+	private static int countOthers(WorldView wv, Player me)
+	{
+		int n = 0;
+		if (wv != null)
+		{
+			for (Player p : wv.players())
+			{
+				if (p != null && p != me)
+				{
+					n++;
+				}
+			}
+		}
+		return n;
+	}
+
+	@Override
 	public Dialogue dialogue()
 	{
 		Widget head = shown(InterfaceID.ChatLeft.HEAD);
