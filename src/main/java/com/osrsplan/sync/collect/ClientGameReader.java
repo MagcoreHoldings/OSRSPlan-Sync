@@ -6,10 +6,17 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Supplier;
+import net.runelite.api.Actor;
+import net.runelite.api.ActorSpotAnim;
 import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.IterableHashTable;
+import net.runelite.api.NPC;
 import net.runelite.api.Nameable;
 import net.runelite.api.NameableContainer;
 import net.runelite.api.Player;
+import net.runelite.api.Prayer;
+import net.runelite.api.Projectile;
 import net.runelite.api.Skill;
 import net.runelite.api.WorldType;
 import net.runelite.api.WorldView;
@@ -20,6 +27,7 @@ import net.runelite.api.clan.ClanMember;
 import net.runelite.api.clan.ClanSettings;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.client.config.RuneScapeProfileType;
 
 /**
@@ -131,6 +139,145 @@ public class ClientGameReader implements GameReader
 		}
 		return tile(client.getWorldView(lp.getWorldView()), () -> WorldPoint.fromLocalInstance(client, lp),
 			local::getWorldLocation);
+	}
+
+	@Override
+	public boolean loggedIn()
+	{
+		return client.getGameState() == GameState.LOGGED_IN;
+	}
+
+	@Override
+	public ActorRef actor(Actor actor)
+	{
+		if (actor == null)
+		{
+			return null;
+		}
+		if (actor == client.getLocalPlayer())
+		{
+			return ActorRef.self(actor.getAnimation());
+		}
+		if (actor instanceof NPC)
+		{
+			NPC npc = (NPC) actor;
+			return ActorRef.npc(npc.getId(), npc.getIndex(), viewId(npc), npc.getName(), npc.getCombatLevel(),
+				npc.getAnimation());
+		}
+		return ActorRef.player();
+	}
+
+	private static int viewId(Actor actor)
+	{
+		WorldView view = actor.getWorldView();
+		return view == null ? ActorRef.TOP_LEVEL : view.getId();
+	}
+
+	@Override
+	public Tile tile(Actor actor)
+	{
+		if (actor == null || (actor != client.getLocalPlayer() && !(actor instanceof NPC)))
+		{
+			return null;
+		}
+		LocalPoint lp = actor.getLocalLocation();
+		if (lp == null)
+		{
+			return null;
+		}
+		return tile(client.getWorldView(lp.getWorldView()), () -> WorldPoint.fromLocalInstance(client, lp),
+			actor::getWorldLocation);
+	}
+
+	@Override
+	public NpcView npc(int view, int idx)
+	{
+		WorldView wv = client.getWorldView(view);
+		if (wv == null)
+		{
+			return null;
+		}
+		NPC npc = wv.npcs().byIndex(idx);
+		if (npc == null)
+		{
+			return null;
+		}
+		Player local = client.getLocalPlayer();
+		return new NpcView(idx, view, npc.getId(), npc.getAnimation(), spotAnim(npc), tile(npc),
+			local != null && npc.getInteracting() == local);
+	}
+
+	/** One spot animation on the actor (the first the client lists), or -1. */
+	private static int spotAnim(Actor actor)
+	{
+		IterableHashTable<ActorSpotAnim> anims = actor.getSpotAnims();
+		if (anims != null)
+		{
+			for (ActorSpotAnim a : anims)
+			{
+				return a.getId();
+			}
+		}
+		return -1;
+	}
+
+	@Override
+	public ActorRef localTarget()
+	{
+		Player local = client.getLocalPlayer();
+		return local == null ? null : actor(local.getInteracting());
+	}
+
+	@Override
+	public List<ProjectileView> projectiles()
+	{
+		List<ProjectileView> out = new ArrayList<>();
+		WorldView top = client.getTopLevelWorldView();
+		if (top == null)
+		{
+			return out;
+		}
+		for (Projectile p : client.getProjectiles())
+		{
+			out.add(new ProjectileView(p.getId(), actor(p.getSourceActor()), actor(p.getTargetActor()),
+				point(top, p.getSourcePoint()), point(top, p.getTargetPoint()), p.getStartCycle()));
+		}
+		return out;
+	}
+
+	/** A world point in the top-level view as a tile: the template tile inside an instance. */
+	private Tile point(WorldView top, WorldPoint wp)
+	{
+		if (wp == null)
+		{
+			return null;
+		}
+		if (!top.isInstance())
+		{
+			return Tile.of(wp, false);
+		}
+		LocalPoint lp = LocalPoint.fromWorld(top, wp.getX(), wp.getY());
+		return lp == null ? null : Tile.of(WorldPoint.fromLocalInstance(client, lp, wp.getPlane()), true);
+	}
+
+	@Override
+	public List<Integer> activePrayers()
+	{
+		List<Integer> out = new ArrayList<>();
+		for (Prayer p : Prayer.values())
+		{
+			if (client.getVarbitValue(p.getVarbit()) == 1)
+			{
+				out.add(p.getVarbit());
+			}
+		}
+		return out;
+	}
+
+	@Override
+	public int specEnergy()
+	{
+		return client.getVarpValue(VarPlayerID.SA_ENERGY);
 	}
 
 	/**

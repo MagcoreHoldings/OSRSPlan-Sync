@@ -4,10 +4,12 @@ import com.osrsplan.sync.event.Tile;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.runelite.api.Actor;
 import net.runelite.api.Nameable;
 import net.runelite.api.Skill;
 
@@ -29,6 +31,13 @@ public class FakeGame implements GameReader
 	public Set<String> names = new HashSet<>();
 	public List<Nameable> friends = new ArrayList<>();
 	public List<String> clan = new ArrayList<>();
+	public boolean loggedIn = true;
+	/** NPCs in the scene, by {@link ActorRef#key(int, int)}. */
+	public final Map<Long, NpcView> npcs = new HashMap<>();
+	public ActorRef localTarget;
+	public List<ProjectileView> projectiles = new ArrayList<>();
+	public List<Integer> prayers = new ArrayList<>();
+	public int spec = 1000;
 
 	public FakeGame()
 	{
@@ -120,6 +129,63 @@ public class FakeGame implements GameReader
 	public Tile localTile()
 	{
 		return tile;
+	}
+
+	@Override
+	public boolean loggedIn()
+	{
+		return loggedIn;
+	}
+
+	/** Tests hand collectors {@link ActorRef}s directly; client actors never reach the fake. */
+	@Override
+	public ActorRef actor(Actor actor)
+	{
+		throw new UnsupportedOperationException("pass an ActorRef");
+	}
+
+	@Override
+	public Tile tile(Actor actor)
+	{
+		throw new UnsupportedOperationException("pass a Tile");
+	}
+
+	@Override
+	public NpcView npc(int view, int idx)
+	{
+		return npcs.get(ActorRef.key(view, idx));
+	}
+
+	/** Puts an NPC in the top-level view. */
+	public NpcView npc(int idx, int id, int anim, int gfx, Tile tile, boolean targetsLocal)
+	{
+		NpcView v = new NpcView(idx, ActorRef.TOP_LEVEL, id, anim, gfx, tile, targetsLocal);
+		npcs.put(v.key(), v);
+		return v;
+	}
+
+	@Override
+	public ActorRef localTarget()
+	{
+		return localTarget;
+	}
+
+	@Override
+	public List<ProjectileView> projectiles()
+	{
+		return new ArrayList<>(projectiles);
+	}
+
+	@Override
+	public List<Integer> activePrayers()
+	{
+		return new ArrayList<>(prayers);
+	}
+
+	@Override
+	public int specEnergy()
+	{
+		return spec;
 	}
 
 	@Override
