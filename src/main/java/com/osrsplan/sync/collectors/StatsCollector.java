@@ -26,14 +26,20 @@ import net.runelite.client.eventbus.Subscribe;
  *
  * <p>The snapshot is checked a few ticks later and corrected with ordinary {@code stats} rows
  * until a check finds nothing to correct ({@link SnapshotGate}). Until then {@code xp} events are
- * held; when the gate goes live they are sent, except gains on skills a check had to correct,
- * which may have come from a snapshot read too early rather than from XP gained. Held events are
- * dropped if the session ends first.
+ * held; when the gate goes live they are sent, except gains on skills a check had to correct and
+ * gains over {@link #MAX_HELD_GAIN}, which may have come from a snapshot read too early rather
+ * than from XP gained ({@code stats} rows still carry the totals). Held events are dropped if the
+ * session ends first.
  */
 @Slf4j
 public class StatsCollector implements Collector
 {
 	static final List<Skill> SKILLS = skills();
+	/**
+	 * The largest held gain sent: no single XP drop in the first seconds after login comes near
+	 * it, while a skill whose snapshot row was read as 0 before it loaded does.
+	 */
+	static final int MAX_HELD_GAIN = 50_000;
 
 	private final SyncContext ctx;
 	private final SnapshotGate gate = new SnapshotGate();
@@ -168,15 +174,26 @@ public class StatsCollector implements Collector
 		}
 	}
 
-	/** Sends the held xp events, except gains on skills a check had to correct. */
+	/**
+	 * Sends the held xp events, except gains on skills a check had to correct and gains over
+	 * {@link #MAX_HELD_GAIN}, which come from a snapshot row read before the skill had loaded.
+	 */
 	private void release()
 	{
 		for (JsonObject xp : held)
 		{
-			if (!corrected.contains(xp.get("s").getAsString()))
+			String skill = xp.get("s").getAsString();
+			int gain = xp.get("d").getAsInt();
+			if (corrected.contains(skill))
 			{
-				ctx.emit(xp);
+				continue;
 			}
+			if (gain > MAX_HELD_GAIN)
+			{
+				log.debug("Dropped a held {} xp gain of {} as a late login value", skill, gain);
+				continue;
+			}
+			ctx.emit(xp);
 		}
 		held.clear();
 		corrected.clear();

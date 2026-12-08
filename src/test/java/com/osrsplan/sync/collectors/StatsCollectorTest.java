@@ -67,6 +67,35 @@ public class StatsCollectorTest
 	}
 
 	@Test
+	public void aLateLoginValueOnAnUnloadedSnapshotRowIsNotReleasedAsAGain()
+	{
+		h.ticks(Harness.ticksToSnapshot());
+		stat(Skill.ATTACK, 13_034_431, 99, 99);
+		h.ticks(SnapshotGate.VERIFY_DELAY_TICKS);
+
+		assertTrue(h.events("xp").isEmpty());
+		assertEquals("the total still arrives as a stats row", "[[\"ATTACK\",13034431,99,99]]",
+			h.events("stats").get(1).get("s").toString());
+	}
+
+	@Test
+	public void heldGainsUpToFiftyThousandAreReleased()
+	{
+		h.ticks(Harness.ticksToSnapshot());
+		stat(Skill.MINING, 50_000, 49, 49);
+		stat(Skill.FISHING, 50_001, 49, 49);
+		h.ticks(SnapshotGate.VERIFY_DELAY_TICKS);
+
+		List<JsonObject> xp = h.events("xp");
+		assertEquals(1, xp.size());
+		assertEquals("MINING", xp.get(0).get("s").getAsString());
+		assertEquals(50_000, xp.get(0).get("d").getAsInt());
+
+		stat(Skill.FISHING, 150_001, 70, 70);
+		assertEquals("live gains are not capped", 100_000, h.events("xp").get(1).get("d").getAsInt());
+	}
+
+	@Test
 	public void heldXpOnASkillTheCheckCorrectedIsDropped()
 	{
 		h.ticks(Harness.ticksToSnapshot());
