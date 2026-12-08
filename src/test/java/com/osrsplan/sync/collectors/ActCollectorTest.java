@@ -189,6 +189,33 @@ public class ActCollectorTest
 	}
 
 	@Test
+	public void aPluginEntryOnTheTradeScreenCarriesNoItem()
+	{
+		act.click("Check price", "<col=ff9040>Abyssal whip", MenuAction.RUNELITE, 0, 3,
+			InterfaceID.Trademain.OTHER_OFFER, 4151, null);
+		JsonObject e = only();
+		assertFalse(e.has("item"));
+		assertEquals("", e.get("opt").getAsString());
+		assertEquals("", e.get("tgt").getAsString());
+	}
+
+	@Test
+	@SuppressWarnings("deprecation")
+	public void aTypeOffBothListsCarriesNoItem()
+	{
+		act.click("Wield", "<col=ff9040>Abyssal whip", MenuAction.ITEM_SECOND_OPTION, 4151, 3,
+			InterfaceID.INVENTORY << 16, 4151, null);
+		act.click("Trade with", "Bob Smith", MenuAction.PLAYER_FOURTH_OPTION, 517, 0, 0, 4151, null);
+		for (JsonObject e : h.events("act"))
+		{
+			assertFalse(e.toString(), e.has("item"));
+		}
+		assertEquals(2, h.events("act").size());
+		assertTrue("as a control", ActCollector.keepsItem(MenuAction.CC_OP, InterfaceID.INVENTORY << 16));
+		assertTrue(ActCollector.keepsItem(MenuAction.WIDGET_TARGET_ON_NPC, 0));
+	}
+
+	@Test
 	public void theInterfacesThatKeepTheTargetAreFixed()
 	{
 		int[] kept = {InterfaceID.INVENTORY, InterfaceID.WORNITEMS, InterfaceID.EQUIPMENT, InterfaceID.EQUIPMENT_SIDE,

@@ -45,9 +45,9 @@ tested.
 Other players: `GameReader.actor()` turns any player but the local one into `ActorRef.player()`, which carries
 nothing, and `tile()` returns null for them; every collector relies on those two. `otherPlayers()` is a count
 only. `act` keeps a menu target only for NPC, object and ground-item entries and for widgets on
-`ActCollector.ITEM_INTERFACES`, a fixed list of interfaces that never show a player's name; every other entry is
-sent with an empty target, a widget entry off the list with no item, and an entry another plugin adds with no
-option either. An interface joins that list only with a reason written next to it. `fight.proj` follows
+`ActCollector.ITEM_INTERFACES`, a fixed list of interfaces that never show a player's name, and keeps `item` for
+the same entries only; every other entry is sent with an empty target and no item, and an entry another plugin
+adds with no option either. An interface joins that list only with a reason written next to it. `fight.proj` follows
 `FightCollector.listable`, the protocol's rule: a listed NPC's tile attack is sent only while `otherPlayers()` is 0.
 
 Threading: collectors and the session layer run on the client thread only. The uploader runs on the plugin's

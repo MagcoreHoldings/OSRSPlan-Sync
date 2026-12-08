@@ -21,11 +21,10 @@ import net.runelite.client.eventbus.Subscribe;
  *
  * <p>The target text is kept only where it cannot name a player: an entry on an NPC, a game object
  * or a ground item ({@link #SCENE_ACTIONS}), or a widget entry ({@link #WIDGET_ACTIONS}) on an
- * interface in {@link #ITEM_INTERFACES}. Every other entry is sent with an empty target. A widget
- * entry on any other interface also carries no item: such an interface can show another player's
- * items (the trade partner's offer, a shared PvP Arena loadout). An entry another plugin adds
- * ({@code RUNELITE_*}) carries neither its target nor its option, since either can hold a player's
- * name from any list. Both lists are fixed here; nothing outside the plugin changes them.
+ * interface in {@link #ITEM_INTERFACES}. Every other entry is sent with an empty target, and with no
+ * item: another interface can show another player's items (the trade partner's offer, a shared PvP
+ * Arena loadout), and another type can point at one. An entry another plugin adds
+ * ({@code RUNELITE_*}) carries no option either, since it can hold a player's name from any list. Both lists are fixed here; nothing outside the plugin changes them.
  *
  * <p>When the target is a player ({@code PLAYER_*_OPTION}, a spell or item used on a player,
  * RuneLite's player entries, or an entry whose actor is another player) the identifier, which is
@@ -126,9 +125,23 @@ public class ActCollector implements Collector
 	void click(String opt, String tgt, MenuAction type, int id, int p0, int p1, int item, ActorRef actor)
 	{
 		boolean player = targetsPlayer(type, actor);
-		boolean unlisted = isWidget(type) && !ITEM_INTERFACES.contains(p1 >>> 16);
 		ctx.emit(Events.act(ctx.now(), ctx.tick(), isPlugin(type) ? "" : opt, keepsTarget(type, p1, actor) ? tgt : "",
-			type == null ? null : type.name(), player ? null : id, p0, p1, unlisted ? -1 : item));
+			type == null ? null : type.name(), player ? null : id, p0, p1, keepsItem(type, p1) ? item : -1));
+	}
+
+	/**
+	 * Whether the item can be sent: only for an entry on an NPC, object or ground item, or a widget
+	 * entry on an interface in {@link #ITEM_INTERFACES}. Every other type, a plugin's own entries
+	 * included, may carry another player's item.
+	 */
+	static boolean keepsItem(MenuAction type, int p1)
+	{
+		return type != null && (SCENE_ACTIONS.contains(type) || isItemInterface(type, p1));
+	}
+
+	private static boolean isItemInterface(MenuAction type, int p1)
+	{
+		return isWidget(type) && ITEM_INTERFACES.contains(p1 >>> 16);
 	}
 
 	/** An entry another plugin added: its option and target are that plugin's own text. */
@@ -148,7 +161,7 @@ public class ActCollector implements Collector
 		{
 			return true;
 		}
-		return isWidget(type) && ITEM_INTERFACES.contains(p1 >>> 16);
+		return isItemInterface(type, p1);
 	}
 
 	private static boolean isWidget(MenuAction type)
