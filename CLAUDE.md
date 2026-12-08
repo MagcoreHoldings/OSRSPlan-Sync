@@ -58,7 +58,7 @@ adds with no option either. An interface joins that list only with a reason writ
 Fixed privacy lists, each entry with its reason beside it; the manifest can only narrow them: `MsgCollector.GAME_TYPES`
 (the only message types read), `ScreenCollector.NEVER_READ` (interfaces that list players), `VarcCollector.READABLE_STRINGS`
 (string vars that may be read; empty), `NpcCollector.neverSent` (thralls, random events, graves) and
-`ObjCollector.PLAYER_PLACED` (traps, fires, flowers). Each is pinned id by id in a test (`NeverSentListsTest`,
+`ObjCollector.PLAYER_PLACED` (hunter and quest traps, fires, flowers). Each is pinned id by id in a test (`NeverSentListsTest`,
 `ScreenCollectorTest`, `MsgCollectorTest`): a change to a list changes its test. Whose an NPC or ground item is comes
 from `GameReader.othersNpc` and `othersItem`, which count anything they cannot read as another player's; `npc` holds
 each arrival to the end of the next tick and reads `othersNpc` then, since a summoned NPC's target can arrive a tick

@@ -67,8 +67,9 @@ public class ObjCollector implements Collector
 	 * Hunter traps a player sets, in every state, own included: a trap is told apart from another
 	 * player's only by where the local player stood, which another player can share. Every object id
 	 * RuneLite's hunter plugin follows (crab traps included), and every other id the game names as a
-	 * hunter trap: box traps, imp boxes, bird snares, rabbit snares, deadfalls, monkey traps, net traps,
-	 * pitfalls and Sailing crab traps, in each of their states.
+	 * hunter trap under either of its prefixes, {@code HUNTING_} and {@code HUNTER_}: box traps, imp boxes,
+	 * bird snares, rabbit snares, deadfalls, monkey traps, net traps, pitfalls (a pitfall with a catch in it
+	 * included) and Sailing crab traps, in each of their states.
 	 */
 	static final Set<Integer> HUNTER_TRAPS = Collections.unmodifiableSet(union(Arrays.asList(
 		ObjectID.CRAB_TRAP_ACTIVE, ObjectID.CRAB_TRAP_ACTIVE_FINE_OFFCUTS, ObjectID.CRAB_TRAP_BUILT,
@@ -140,7 +141,12 @@ public class ObjCollector implements Collector
 		ObjectID.HUNTING_SAPLING_UP_RESET_MOUNTAIN, ObjectID.HUNTING_SAPLING_UP_RESET_ORANGE,
 		ObjectID.HUNTING_SAPLING_UP_RESET_RED, ObjectID.HUNTING_SAPLING_UP_RESET_SWAMP, ObjectID.HUNTING_SAPLING_UP_SWAMP,
 		ObjectID.HUNTING_SNARE, ObjectID.HUNTING_SNARE_FAILED, ObjectID.HUNTING_SNARE_RABBIT,
-		ObjectID.HUNTING_SNARE_RABBIT_M),
+		ObjectID.HUNTING_SNARE_RABBIT_M, ObjectID.HUNTER_PITFALL_FULL, ObjectID.HUNTER_PITFALL_FULL_GRAAHK,
+		ObjectID.HUNTER_PITFALL_FULL_GRAAHK_180, ObjectID.HUNTER_PITFALL_FULL_LARUPIA,
+		ObjectID.HUNTER_PITFALL_FULL_LARUPIA_180, ObjectID.HUNTER_PITFALL_FULL_KYATT,
+		ObjectID.HUNTER_PITFALL_FULL_KYATT_180, ObjectID.HUNTER_PITFALL_FULL_ANTELOPE_SUNLIGHT,
+		ObjectID.HUNTER_PITFALL_FULL_ANTELOPE_SUNLIGHT_180, ObjectID.HUNTER_PITFALL_FULL_ANTELOPE_MOONLIGHT,
+		ObjectID.HUNTER_PITFALL_FULL_ANTELOPE_MOONLIGHT_180),
 		range(ObjectID.HUNTING_PITFALL_INVIS_EMPTY, ObjectID.HUNTING_PITFALL_INVIS_COLLPASED),
 		range(ObjectID.HUNTING_PITFALL_SPIKES_LARGE_SW, ObjectID.HUNTING_PITFALL_16_SW),
 		range(ObjectID.HUNTING_PITFALL_17, ObjectID.HUNTING_PITFALL_25_SW),
@@ -164,7 +170,21 @@ public class ObjCollector implements Collector
 	 * Objects players put down, never sent for any owner, since the client does not say whose they
 	 * are: {@link #HUNTER_TRAPS}, {@link #LIT_FIRES} and {@link #SEED_FLOWERS}.
 	 */
-	static final Set<Integer> PLAYER_PLACED = Collections.unmodifiableSet(union(HUNTER_TRAPS, LIT_FIRES, SEED_FLOWERS));
+	/**
+	 * Traps a player sets during a quest, in every state, for the same reason as {@link #HUNTER_TRAPS}:
+	 * the mouse trap, the Eagles' Peak net trap, the house trap, the moon trap and the pit trap.
+	 */
+	static final Set<Integer> QUEST_TRAPS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+		ObjectID.VC_MOUSETRAP, ObjectID.VC_MOUSETRAP_SET, ObjectID.VC_MOUSETRAP_TRAP,
+		ObjectID.EAGLEPEAK_NET_TRAP_INACTIVE, ObjectID.EAGLEPEAK_NET_TRAP_ACTIVE, ObjectID.EAGLEPEAK_NET_TRAP_TRIGGER,
+		ObjectID.EAGLEPEAK_NET_TRAP_DROP, ObjectID.AFL_HOUSETRAP_UNSET_NOOP, ObjectID.AFL_HOUSETRAP_UNSET,
+		ObjectID.AFL_HOUSETRAP_SET, ObjectID.AFL_HOUSETRAP_MULTI, ObjectID.PMOON_TRAP_SET, ObjectID.PMOON_TRAP_ACTIVATED,
+		ObjectID.PMOON_TRAP_1, ObjectID.PMOON_TRAP_2, ObjectID.PMOON_TRAP_3, ObjectID.WGS_PIT_TRAP_BROAV_CAUGHT,
+		ObjectID.WGS_PIT_TRAP_BROAV, ObjectID.WGS_PIT_TRAP_INVISIBLE, ObjectID.WGS_PIT_TRAP_SET,
+		ObjectID.WGS_PIT_TRAP_SET_BAITED)));
+
+	static final Set<Integer> PLAYER_PLACED = Collections.unmodifiableSet(
+		union(HUNTER_TRAPS, QUEST_TRAPS, LIT_FIRES, SEED_FLOWERS));
 
 	@SafeVarargs
 	private static Set<Integer> union(Collection<Integer>... parts)
