@@ -31,6 +31,7 @@ public class FakeGame implements GameReader
 	public Set<String> names = new HashSet<>();
 	public List<Nameable> friends = new ArrayList<>();
 	public List<String> clan = new ArrayList<>();
+	public List<Nameable> ignored = new ArrayList<>();
 	public boolean loggedIn = true;
 	/** NPCs in the scene, by {@link ActorRef#key(int, int)}. */
 	public final Map<Long, NpcView> npcs = new HashMap<>();
@@ -198,6 +199,12 @@ public class FakeGame implements GameReader
 	public List<Nameable> friendsAndChat()
 	{
 		return new ArrayList<>(friends);
+	}
+
+	@Override
+	public List<Nameable> ignored()
+	{
+		return new ArrayList<>(ignored);
 	}
 
 	@Override

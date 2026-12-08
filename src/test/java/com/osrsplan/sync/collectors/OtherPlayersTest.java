@@ -27,6 +27,8 @@ public class OtherPlayersTest
 	private static final String SCENE = "Bob Smith";
 	private static final String FRIEND = "Ann Lee";
 	private static final String CLAN = "Kai Ro";
+	private static final String IGNORED = "Ned Fox";
+	private static final String IGNORED_BEFORE = "Zed Vale";
 	private static final List<ItemStack> ITEMS = Collections.singletonList(new ItemStack(995, 1));
 
 	private final Harness h = new Harness().with(ActCollector::new, AnimCollector::new, InvCollector::new,
@@ -38,11 +40,12 @@ public class OtherPlayersTest
 		h.game.names.add(SCENE);
 		h.game.friends.add(FakeGame.friend(FRIEND, null));
 		h.game.clan.add(CLAN);
+		h.game.ignored.add(FakeGame.friend(IGNORED, IGNORED_BEFORE));
 
 		ActCollector act = h.get(ActCollector.class);
 		act.click("Follow " + SCENE, "<col=ff9040>" + FRIEND + "'s rune", MenuAction.CC_OP, 1, 0,
 			InterfaceID.INVENTORY << 16, 1, null);
-		act.click("Use", "Bones -> " + CLAN, MenuAction.WIDGET_TARGET_ON_PLAYER, 1, 0, 0, 526, null);
+		act.click("Use", "Bones -> " + CLAN + " / " + IGNORED_BEFORE, MenuAction.WIDGET_TARGET_ON_PLAYER, 1, 0, 0, 526, null);
 
 		LootCollector loot = h.get(LootCollector.class);
 		loot.npcLoot(ActorRef.npc(1, 2, ActorRef.TOP_LEVEL, SCENE + " (pet)", 1, -1), null, ITEMS);
@@ -50,6 +53,7 @@ public class OtherPlayersTest
 		Map<String, Object> meta = new HashMap<>();
 		meta.put(CLAN, Arrays.asList(SCENE, 3));
 		meta.put("by", FRIEND);
+		meta.put("from", IGNORED + " and " + IGNORED_BEFORE);
 		loot.trackerLoot(LootRecordType.EVENT, CLAN + "'s chest", -1, ITEMS, 1, meta);
 		loot.trackerLoot(LootRecordType.UNKNOWN, "From " + SCENE, -1, ITEMS, 1, SCENE);
 
@@ -59,6 +63,8 @@ public class OtherPlayersTest
 		assertFalse(all, all.contains("Bob"));
 		assertFalse(all, all.contains("Ann"));
 		assertFalse(all, all.contains("Kai"));
+		assertFalse(all, all.contains("Ned"));
+		assertFalse(all, all.contains("Zed"));
 	}
 
 	@Test

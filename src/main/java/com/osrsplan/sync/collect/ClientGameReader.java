@@ -330,6 +330,14 @@ public class ClientGameReader implements GameReader
 		return out;
 	}
 
+	@Override
+	public List<Nameable> ignored()
+	{
+		List<Nameable> out = new ArrayList<>();
+		addMembers(out, client.getIgnoreContainer());
+		return out;
+	}
+
 	private static void addMembers(List<Nameable> out, NameableContainer<? extends Nameable> container)
 	{
 		Nameable[] members = container == null ? null : container.getMembers();
