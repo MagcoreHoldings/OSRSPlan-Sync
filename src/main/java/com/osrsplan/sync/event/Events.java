@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +20,7 @@ import net.runelite.api.Skill;
  *
  * <p>To add a kind: add its name here, a builder that writes its fields, and a collector that
  * calls the builder and {@code SyncContext.emit}. Every string in an event passes the name scrub
- * except the fields in {@link #UNSCRUBBED_FIELDS}. The batcher and the uploader never look inside
+ * except {@code k} and the kind's fields in {@link #UNSCRUBBED_FIELDS}. The batcher and the uploader never look inside
  * an event.
  */
 public final class Events
@@ -31,13 +32,14 @@ public final class Events
 	public static final String POS = "pos";
 
 	/**
-	 * Top-level fields whose values hold only ids, enum names and fixed tokens and so skip the name
-	 * scrub. In {@code s}, only skill names are skipped. Every other string in an event, at any
-	 * depth, is scrubbed by {@code SyncContext.emit}.
+	 * Top-level fields, by kind, whose values hold only ids, enum names and fixed tokens and so skip
+	 * the name scrub; {@code k} skips it in every kind, and so do skill names in {@code stats.s} and
+	 * {@code xp.s}. Every other string in an event, at any depth, values and nested object keys
+	 * alike, is scrubbed by {@code SyncContext.emit}.
 	 */
-	public static final Set<String> UNSCRUBBED_FIELDS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-		"k", "state", "src", "ev", "kind", "type", "worldTypes")));
+	public static final Map<String, Set<String>> UNSCRUBBED_FIELDS = unscrubbedFields();
 
+	private static final String KIND_FIELD = "k";
 	private static final String SKILL_FIELD = "s";
 	private static final Set<String> SKILL_NAMES = skillNames();
 
@@ -52,6 +54,25 @@ public final class Events
 	{
 	}
 
+	private static Map<String, Set<String>> unscrubbedFields()
+	{
+		Map<String, Set<String>> m = new HashMap<>();
+		m.put(SESSION, set("state"));
+		m.put("loot", set("src"));
+		m.put("hit", set("to", "type"));
+		m.put("act", set("type"));
+		m.put("ge", set("state"));
+		m.put("npc", set("ev"));
+		m.put("obj", set("ev", "kind"));
+		m.put("gitem", set("ev"));
+		return Collections.unmodifiableMap(m);
+	}
+
+	private static Set<String> set(String... fields)
+	{
+		return Collections.unmodifiableSet(new HashSet<>(Arrays.asList(fields)));
+	}
+
 	private static Set<String> skillNames()
 	{
 		Set<String> names = new HashSet<>();
@@ -63,17 +84,22 @@ public final class Events
 	}
 
 	/**
-	 * Applies {@code scrub}, in place, to every string in the event at any depth, except the values
-	 * of {@link #UNSCRUBBED_FIELDS} and skill names in {@code s}.
+	 * Applies {@code scrub}, in place, to every string in the event at any depth, values and nested
+	 * object keys alike, except {@code k}, the kind's {@link #UNSCRUBBED_FIELDS} and skill names in
+	 * {@code stats.s} and {@code xp.s}. The event's own field names are the protocol's and are kept.
 	 */
 	public static void scrubStrings(JsonObject event, UnaryOperator<String> scrub)
 	{
+		JsonElement k = event.get(KIND_FIELD);
+		String kind = k != null && k.isJsonPrimitive() ? k.getAsString() : "";
+		Set<String> keep = UNSCRUBBED_FIELDS.getOrDefault(kind, Collections.emptySet());
+		boolean skills = STATS.equals(kind) || XP.equals(kind);
 		for (Map.Entry<String, JsonElement> entry : event.entrySet())
 		{
 			String field = entry.getKey();
-			if (!UNSCRUBBED_FIELDS.contains(field))
+			if (!KIND_FIELD.equals(field) && !keep.contains(field))
 			{
-				entry.setValue(scrubbed(entry.getValue(), scrub, SKILL_FIELD.equals(field)));
+				entry.setValue(scrubbed(entry.getValue(), scrub, skills && SKILL_FIELD.equals(field)));
 			}
 		}
 	}
@@ -99,7 +125,7 @@ public final class Events
 			JsonObject out = new JsonObject();
 			for (Map.Entry<String, JsonElement> entry : e.getAsJsonObject().entrySet())
 			{
-				out.add(entry.getKey(), scrubbed(entry.getValue(), scrub, keepSkills));
+				out.add(scrub.apply(entry.getKey()), scrubbed(entry.getValue(), scrub, keepSkills));
 			}
 			return out;
 		}

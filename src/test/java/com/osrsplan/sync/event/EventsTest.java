@@ -23,26 +23,53 @@ public class EventsTest
 	}
 
 	@Test
-	public void idAndEnumFieldsAreLeftAlone()
+	public void nestedObjectKeysAreScrubbedButTheEventsOwnFieldNamesAreKept()
 	{
-		String json = "{\"k\":\"Bob\",\"state\":\"Bob\",\"src\":\"Bob\",\"ev\":\"Bob\",\"kind\":\"Bob\",\"type\":\"Bob\","
-			+ "\"worldTypes\":[\"Bob\"]}";
-		assertEquals(json, scrubbed(json));
+		assertEquals("{\"k\":\"msg\",\"g\":{\"<player>\":\"1\",\"n\":{\"<player>s\":2}}}",
+			scrubbed("{\"k\":\"msg\",\"g\":{\"Bob\":\"1\",\"n\":{\"Bobs\":2}}}"));
+		assertEquals("{\"k\":\"msg\",\"Bob\":\"<player>\"}", scrubbed("{\"k\":\"msg\",\"Bob\":\"Bob\"}"));
 	}
 
 	@Test
-	public void inSOnlySkillNamesAreLeftAlone()
+	public void eachKindKeepsOnlyItsOwnIdAndEnumFields()
+	{
+		String[] kept = {
+			"{\"k\":\"session\",\"state\":\"Bob\"}",
+			"{\"k\":\"loot\",\"src\":\"Bob\"}",
+			"{\"k\":\"hit\",\"to\":\"Bob\",\"type\":\"Bob\"}",
+			"{\"k\":\"act\",\"type\":\"Bob\"}",
+			"{\"k\":\"ge\",\"state\":\"Bob\"}",
+			"{\"k\":\"npc\",\"ev\":\"Bob\"}",
+			"{\"k\":\"obj\",\"ev\":\"Bob\",\"kind\":\"Bob\"}",
+			"{\"k\":\"gitem\",\"ev\":\"Bob\"}",
+			"{\"k\":\"Bob\"}",
+		};
+		for (String json : kept)
+		{
+			assertEquals(json, scrubbed(json));
+		}
+		assertEquals("{\"k\":\"loot\",\"type\":\"<player>\",\"state\":\"<player>\",\"ev\":\"<player>\"}",
+			scrubbed("{\"k\":\"loot\",\"type\":\"Bob\",\"state\":\"Bob\",\"ev\":\"Bob\"}"));
+		assertEquals("{\"k\":\"session\",\"src\":\"<player>\",\"worldTypes\":[\"<player>\"]}",
+			scrubbed("{\"k\":\"session\",\"src\":\"Bob\",\"worldTypes\":[\"Bob\"]}"));
+	}
+
+	@Test
+	public void skillNamesAreKeptInStatsAndXpOnly()
 	{
 		assertEquals("{\"k\":\"stats\",\"s\":[[\"ATTACK\",1,1,1],[\"<player>\",2,2,2]]}",
 			scrubbed("{\"k\":\"stats\",\"s\":[[\"ATTACK\",1,1,1],[\"Bob\",2,2,2]]}"));
 		assertEquals("{\"k\":\"xp\",\"s\":\"MINING\"}", scrubbed("{\"k\":\"xp\",\"s\":\"MINING\"}"));
+		JsonObject other = new JsonParser().parse("{\"k\":\"msg\",\"s\":\"MINING\"}").getAsJsonObject();
+		Events.scrubStrings(other, s -> "<player>");
+		assertEquals("{\"k\":\"msg\",\"s\":\"<player>\"}", other.toString());
 	}
 
 	@Test
 	public void theListAppliesToTopLevelFieldsOnly()
 	{
-		assertEquals("{\"k\":\"loot\",\"meta\":{\"type\":\"<player>\"}}",
-			scrubbed("{\"k\":\"loot\",\"meta\":{\"type\":\"Bob\"}}"));
+		assertEquals("{\"k\":\"loot\",\"meta\":{\"src\":\"<player>\"}}",
+			scrubbed("{\"k\":\"loot\",\"meta\":{\"src\":\"Bob\"}}"));
 	}
 
 	@Test

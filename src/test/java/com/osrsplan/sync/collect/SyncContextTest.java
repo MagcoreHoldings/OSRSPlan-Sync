@@ -77,15 +77,64 @@ public class SyncContextTest
 	{
 		h.game.names.add("Mining");
 		h.game.names.add("spawn");
-		h.ctx.emit(event("{\"k\":\"npc\",\"ev\":\"spawn\",\"state\":\"spawn\",\"src\":\"spawn\",\"kind\":\"spawn\","
-			+ "\"type\":\"spawn\",\"worldTypes\":[\"spawn\"]}"));
+		h.ctx.emit(event("{\"k\":\"npc\",\"ev\":\"spawn\",\"state\":\"spawn\",\"type\":\"spawn\"}"));
 		h.ctx.emit(event("{\"k\":\"xp\",\"s\":\"MINING\",\"note\":\"Mining\"}"));
 
 		List<JsonObject> events = h.events();
-		assertEquals("{\"k\":\"npc\",\"ev\":\"spawn\",\"state\":\"spawn\",\"src\":\"spawn\",\"kind\":\"spawn\","
-			+ "\"type\":\"spawn\",\"worldTypes\":[\"spawn\"]}", events.get(0).toString());
+		assertEquals("only npc.ev is kept on npc", "{\"k\":\"npc\",\"ev\":\"spawn\",\"state\":\"<player>\",\"type\":\"<player>\"}",
+			events.get(0).toString());
 		assertEquals("MINING", events.get(1).get("s").getAsString());
 		assertEquals("<player>", events.get(1).get("note").getAsString());
+	}
+
+	@Test
+	public void aTypeFieldOnAKindThatDoesNotListItIsScrubbed()
+	{
+		h.ctx.emit(event("{\"k\":\"loot\",\"src\":\"npc\",\"type\":\"Bob Smith\"}"));
+		assertEquals("<player>", h.events().get(0).get("type").getAsString());
+	}
+
+	@Test
+	public void aNameUsedAsAMapKeyIsScrubbed()
+	{
+		h.ctx.emit(event("{\"k\":\"loot\",\"meta\":{\"Bob Smith\":3,\"BOB_SMITH's\":{\"x\":1}}}"));
+		assertEquals("{\"<player>\":3,\"<player>'s\":{\"x\":1}}", h.events().get(0).get("meta").toString());
+	}
+
+	@Test
+	public void aPlayerNamedLikeANumberLeavesCountsAlone()
+	{
+		h.game.names.add("1");
+		h.ctx.onTick();
+		h.ctx.emit(event("{\"k\":\"msg\",\"p\":\"kc\",\"text\":\"Your Zulrah kill count is: 1,234.\","
+			+ "\"g\":{\"boss\":\"Zulrah\",\"count\":\"1,234\"}}"));
+		JsonObject e = h.events().get(0);
+		assertEquals("Your Zulrah kill count is: 1,234.", e.get("text").getAsString());
+		assertEquals("1,234", e.getAsJsonObject("g").get("count").getAsString());
+	}
+
+	@Test
+	public void namesMatchOnlyAsWholeWords()
+	{
+		h.game.names.add("vork");
+		h.game.names.add("iron");
+		h.ctx.onTick();
+		h.ctx.emit(event("{\"k\":\"msg\",\"text\":\"Your Vorkath kill count is: 5.\"}"));
+		h.ctx.emit(event("{\"k\":\"msg\",\"text\":\"You smelt an iron bar.\"}"));
+		List<JsonObject> events = h.events();
+		assertEquals("Your Vorkath kill count is: 5.", events.get(0).get("text").getAsString());
+		assertEquals("a whole word matches: the accepted cost", "You smelt an <player> bar.",
+			events.get(1).get("text").getAsString());
+	}
+
+	@Test
+	public void separatorRunsAndUnclosedTagsDoNotHideAName()
+	{
+		h.ctx.emit(event("{\"k\":\"msg\",\"text\":\"Bob  Smith wins\"}"));
+		h.ctx.emit(event("{\"k\":\"msg\",\"text\":\"Bob<col=ff0000 Smith wins\"}"));
+		List<JsonObject> events = h.events();
+		assertEquals("<player> wins", events.get(0).get("text").getAsString());
+		assertEquals("<player> wins", events.get(1).get("text").getAsString());
 	}
 
 	@Test

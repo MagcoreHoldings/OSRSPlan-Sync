@@ -54,12 +54,40 @@ public class NameScrubberTest
 	}
 
 	@Test
-	public void nameInsideAnOrdinaryWordIsStillReplaced()
+	public void namesMatchOnlyAsWholeWords()
 	{
-		NameScrubber s = NameScrubber.of(Collections.singletonList("Iron"), "Me");
-		assertEquals("Smelt an <player> bar.", s.scrub("Smelt an Iron bar."));
-		assertEquals("<player>s and <player><player>", s.scrub("Irons and IronIron"));
-		assertEquals("Ir<player>s", NameScrubber.of(Collections.singletonList("on"), "Me").scrub("Irons"));
+		NameScrubber vork = NameScrubber.of(Collections.singletonList("vork"), "Me");
+		assertEquals("You have defeated Vorkath.", vork.scrub("You have defeated Vorkath."));
+		assertEquals("Vork2 and 2vork stay", "Vork2 and 2vork stay", vork.scrub("Vork2 and 2vork stay"));
+		assertEquals("(<player>), <player>! \"<player>\"", vork.scrub("(Vork), vork! \"VORK\""));
+
+		NameScrubber iron = NameScrubber.of(Collections.singletonList("iron"), "Me");
+		assertEquals("Irons and IronIron", iron.scrub("Irons and IronIron"));
+		assertEquals("a whole word is a match, even an ordinary one", "Smelt an <player> bar.",
+			iron.scrub("Smelt an iron bar."));
+	}
+
+	@Test
+	public void aNameIsNotMatchedInsideANumber()
+	{
+		NameScrubber one = NameScrubber.of(Collections.singletonList("1"), "Me");
+		String kc = "Your Zulrah kill count is: 1,234.";
+		assertEquals(kc, one.scrub(kc));
+		assertEquals("1,234", one.scrub("1,234"));
+		assertEquals("234,1", one.scrub("234,1"));
+		assertEquals("2.1 and 1.5", one.scrub("2.1 and 1.5"));
+		assertEquals("a name next to a full stop that ends a sentence still matches", "Ask <player>.",
+			one.scrub("Ask 1."));
+		assertEquals("<player>, then 2", one.scrub("1, then 2"));
+	}
+
+	@Test
+	public void aRunOfSeparatorsCountsAsOne()
+	{
+		NameScrubber s = NameScrubber.of(Collections.singletonList("Bob Smith"), "Me");
+		assertEquals("Hi <player>.", s.scrub("Hi Bob  Smith."));
+		assertEquals("Hi <player>.", s.scrub("Hi Bob _-" + NBSP + "Smith."));
+		assertEquals("<player>", NameScrubber.of(Collections.singletonList("Bob__Smith"), "Me").scrub("bob smith"));
 	}
 
 	@Test
@@ -94,7 +122,9 @@ public class NameScrubberTest
 		assertEquals("1 < 2 > 0", s.scrub("1 <lt> 2 <gt> 0"));
 		assertEquals("markup goes even with no names known", "x",
 			NameScrubber.of(Collections.emptyList(), null).scrub("<col=ff0000>x</col>"));
-		assertEquals("a lone bracket is text", "a < b", s.scrub("a < b"));
+		assertEquals("<player> wins", s.scrub("Bob<col=ff0000 Smith wins"));
+		assertEquals("an unclosed tag goes up to the next space", "a  b", s.scrub("a <col=ff b"));
+		assertEquals("or to the end", "a ", s.scrub("a <col=ff"));
 	}
 
 	@Test
