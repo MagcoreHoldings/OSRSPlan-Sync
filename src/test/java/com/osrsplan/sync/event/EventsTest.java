@@ -1,9 +1,15 @@
 package com.osrsplan.sync.event;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.junit.Test;
 
 public class EventsTest
@@ -79,5 +85,36 @@ public class EventsTest
 			Events.pos(5, 6, new Tile(1, 2, 3, true)).toString());
 		assertEquals("{\"k\":\"pos\",\"t\":5,\"tk\":6,\"tile\":[1,2,3]}",
 			Events.pos(5, 6, new Tile(1, 2, 3, false)).toString());
+	}
+
+	private enum Tier
+	{
+		HARD
+	}
+
+	@Test
+	public void lootTrackerMetadataBecomesPlainJson()
+	{
+		Map<Object, Object> meta = new LinkedHashMap<>();
+		meta.put("item", 12073);
+		meta.put(Tier.HARD, Arrays.asList(1, "two", true, null));
+		meta.put(7, new Object[]{'c', 2.5});
+		assertEquals("{\"item\":12073,\"HARD\":[1,\"two\",true,null],\"7\":[\"c\",2.5]}", Events.json(meta).toString());
+		assertEquals("12", Events.json(12).toString());
+		assertEquals("\"x\"", Events.json("x").toString());
+		assertEquals("null", Events.json(null).toString());
+	}
+
+	@Test
+	public void deeplyNestedMetadataIsCutOff()
+	{
+		Object deep = "end";
+		for (int i = 0; i < 20; i++)
+		{
+			deep = Collections.singletonList(deep);
+		}
+		String json = Events.json(deep).toString();
+		assertFalse(json, json.contains("end"));
+		assertTrue(json, json.contains("null"));
 	}
 }

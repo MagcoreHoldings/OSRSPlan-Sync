@@ -7,8 +7,8 @@ import net.runelite.api.Nameable;
 
 /**
  * The names of every player the client knows of: players in the scene, friends and friends chat
- * members with their previous names, the clan and guest clan, and the group. Players who have
- * left the scene are kept by {@link RecentNames}.
+ * members with their previous names, the ignore list with its previous names, the clan and guest
+ * clan, and the group. Players who have left the scene are kept by {@link RecentNames}.
  */
 public final class KnownNames
 {
@@ -20,10 +20,18 @@ public final class KnownNames
 	{
 		Set<String> names = new HashSet<>();
 		addAll(names, source.scenePlayerNames());
-		List<Nameable> friends = source.friendsAndChat();
-		if (friends != null)
+		addNameables(names, source.friendsAndChat());
+		addNameables(names, source.ignored());
+		addAll(names, source.clanMemberNames());
+		return names;
+	}
+
+	/** Each name and previous name. */
+	private static void addNameables(Set<String> names, List<Nameable> list)
+	{
+		if (list != null)
 		{
-			for (Nameable n : friends)
+			for (Nameable n : list)
 			{
 				if (n != null)
 				{
@@ -32,8 +40,6 @@ public final class KnownNames
 				}
 			}
 		}
-		addAll(names, source.clanMemberNames());
-		return names;
 	}
 
 	private static void addAll(Set<String> names, List<String> list)

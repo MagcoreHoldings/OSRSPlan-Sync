@@ -12,7 +12,6 @@ import com.osrsplan.sync.scrub.NameScrubber;
 import com.osrsplan.sync.scrub.RecentNames;
 import java.util.Set;
 import java.util.function.LongSupplier;
-import net.runelite.api.Client;
 import net.runelite.api.Skill;
 
 /**
@@ -21,7 +20,6 @@ import net.runelite.api.Skill;
  */
 public class SyncContext
 {
-	private final Client client;
 	private final GameReader game;
 	private final Batcher batcher;
 	private final ManifestClient manifests;
@@ -32,22 +30,15 @@ public class SyncContext
 	private Identity pinned;
 	private NameScrubber scrubber;
 
-	public SyncContext(Client client, GameReader game, Batcher batcher, ManifestClient manifests,
+	public SyncContext(GameReader game, Batcher batcher, ManifestClient manifests,
 		IdentityTracker identity, RecentNames recentNames, LongSupplier clock)
 	{
-		this.client = client;
 		this.game = game;
 		this.batcher = batcher;
 		this.manifests = manifests;
 		this.identity = identity;
 		this.recentNames = recentNames;
 		this.clock = clock;
-	}
-
-	/** The RuneLite client, for reads {@link GameReader} does not cover. */
-	public Client client()
-	{
-		return client;
 	}
 
 	public GameReader game()

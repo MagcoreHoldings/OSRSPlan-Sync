@@ -8,21 +8,31 @@
 - `OSRSPlanSyncPlugin`: wiring. Builds everything in `startUp`, tears it down in `shutDown`, forwards game events.
 - `OSRSPlanSyncConfig`: hidden values only (`installId`, `seq`). No visible settings.
 - `Protocol`: protocol constants, the plugin version (one place), the base URL (`-Dosrsplansync.baseUrl`).
-- `event/`: `Events` (one builder per event kind, the protocol's field names), `Tile`, `StatRow`.
+- `event/`: `Events` (one builder per event kind, the protocol's field names; `putNpc` writes `id`, `idx` and `wv`
+  for any kind that names an NPC), `Tile`, `StatRow`.
 - `collect/`: `Collector` (lifecycle hooks), `SyncContext` (what collectors use: `game`, `emit`, `localTile`,
   `manifest`, `accountLoaded`), `SyncSession` (login, hop, logout, shutdown; closes batches), `IdentityTracker`,
   `GameReader` (every client read collectors make; tests use a fake) with `ClientGameReader` on the client,
-  `SnapshotGate` (when a login snapshot is taken and checked), and the small testable rules `SessionTracker`,
-  `IdleTracker`, `StatTracker`, `TickGroup`.
+  the values it hands out (`ActorRef`: the local player, an NPC, or another player with nothing about them;
+  `NpcView`; `ProjectileView`; `Dialogue`, the conversation open in the chatbox), `SnapshotGate` (when a login
+  snapshot is taken and checked), and the small testable rules `SessionTracker`, `IdleTracker`, `StatTracker`,
+  `TickGroup`.
 - `collectors/`: one class per kind: `SessionCollector`, `VarsCollector`, `StatsCollector` (`stats` and `xp`),
-  `PosCollector`.
+  `PosCollector`, `AnimCollector`, `ActCollector`, `InvCollector`, `LootCollector`, `CombatCollector` (`hit`,
+  `kill`, `death`), `FightCollector`, `GeCollector`. Each subscribes to the client event and hands plain values
+  to a package-private method, which is what the tests drive.
+- `src/test/`: `FakeGame` and `Harness` drive collectors with plain values; `ClientGameReaderTest` and
+  `EventHandlersTest` run the real client reads and `@Subscribe` handlers on a mocked client (Mockito), with
+  `NpcUtilModel` standing in for RuneLite's `NpcUtil.isDying` and its fixed lists.
 - `batch/`: `Batcher` (the open batch), `Identity`, `ClosedBatch`.
-- `upload/`: `Uploader` (queue, memory ceiling, splits, retries), `QueuedBatch` (serialized events, gzip body),
+- `upload/`: `Uploader` (queue, memory ceiling, splits, retries), `QueuedBatch` (serialized events, gzip body,
+  and the per-event limits: an event over 4 MB or 100,000 arrays and objects is dropped there and counted),
   `Scheduler`.
 - `net/`: `HttpTransport` (the HTTP seam tests replace), `OkHttpTransport`, `HttpResult`.
 - `manifest/`: `Manifest`, `MessagePattern`, `ManifestClient`.
 - `scrub/`: `NameScrubber` (markup removal, then names matched as whole words ignoring case and separators),
-  `KnownNames` (names the client knows now, read through `NameSource`, which `GameReader` extends),
+  `KnownNames` (names the client knows now, ignore list included, read through `NameSource`, which `GameReader`
+  extends),
   `RecentNames` (players who left the scene in the last five minutes).
 
 Adding an event kind: a builder in `event/Events`, a `Collector` in `collectors/`, one line in the plugin's
@@ -31,6 +41,14 @@ every event, values and nested object keys, except `k` and the kind's id and enu
 `Events.UNSCRUBBED_FIELDS` (the protocol's list), so collectors never call the scrub themselves. That list
 changes only with the protocol. Client reads a collector needs go through `GameReader` so the collector can be
 tested.
+
+Other players: `GameReader.actor()` turns any player but the local one into `ActorRef.player()`, which carries
+nothing, and `tile()` returns null for them; every collector relies on those two. `otherPlayers()` is a count
+only. `act` keeps a menu target only for NPC, object and ground-item entries and for widgets on
+`ActCollector.ITEM_INTERFACES`, a fixed list of interfaces that never show a player's name, and keeps `item` for
+the same entries only; every other entry is sent with an empty target and no item, and an entry another plugin
+adds with no option either. An interface joins that list only with a reason written next to it. `fight.proj` follows
+`FightCollector.listable`, the protocol's rule: a listed NPC's tile attack is sent only while `otherPlayers()` is 0.
 
 Threading: collectors and the session layer run on the client thread only. The uploader runs on the plugin's
 single executor; the client thread only hands it closed batches through a lock-free queue. Serialization, gzip

@@ -10,6 +10,7 @@ import com.osrsplan.sync.net.HttpTransport;
 import com.osrsplan.sync.scrub.RecentNames;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -29,7 +30,7 @@ public class Harness
 	public final Batcher batcher = new Batcher(closed::add, seq::incrementAndGet, () -> 0, () -> now, 5 * 60 * 1000L);
 	public final IdentityTracker identity = new IdentityTracker(game);
 	public final RecentNames recentNames = new RecentNames(() -> now);
-	public final SyncContext ctx = new SyncContext(null, game, batcher, new ManifestClient(new NoTransport(), new Gson(), "u"),
+	public final SyncContext ctx = new SyncContext(game, batcher, new ManifestClient(new NoTransport(), new Gson(), "u"),
 		identity, recentNames, () -> now);
 	public SyncSession session;
 	private final List<Collector> collectors = new ArrayList<>();
@@ -64,6 +65,25 @@ public class Harness
 	public Harness login()
 	{
 		session.onGameState(GameState.LOGGED_IN);
+		return this;
+	}
+
+	/** A world hop to {@code world}. */
+	public Harness hop(int world)
+	{
+		session.onGameState(GameState.HOPPING);
+		game.world = world;
+		session.onIdentityChanged();
+		session.onGameState(GameState.LOGGED_IN);
+		return this;
+	}
+
+	/** Back to the login screen: the account hash goes to -1. */
+	public Harness logout()
+	{
+		game.accountHash = -1;
+		game.loggedIn = false;
+		session.onGameState(GameState.LOGIN_SCREEN);
 		return this;
 	}
 
@@ -117,6 +137,28 @@ public class Harness
 	public static List<String> list(String... s)
 	{
 		return Arrays.asList(s);
+	}
+
+	/** The event as the server reads it: serialized and parsed back. */
+	public static JsonObject wire(JsonObject event)
+	{
+		return new Gson().fromJson(new Gson().toJson(event), JsonObject.class);
+	}
+
+	/** The event's field names, sorted. */
+	public static List<String> fields(JsonObject event)
+	{
+		List<String> out = new ArrayList<>(event.keySet());
+		Collections.sort(out);
+		return out;
+	}
+
+	/** Sorted field names, for comparing with {@link #fields}. */
+	public static List<String> sorted(String... names)
+	{
+		List<String> out = new ArrayList<>(Arrays.asList(names));
+		Collections.sort(out);
+		return out;
 	}
 
 	private static final class NoTransport implements HttpTransport

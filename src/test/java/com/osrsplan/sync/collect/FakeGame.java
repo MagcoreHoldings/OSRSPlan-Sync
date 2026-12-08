@@ -4,10 +4,12 @@ import com.osrsplan.sync.event.Tile;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.runelite.api.Actor;
 import net.runelite.api.Nameable;
 import net.runelite.api.Skill;
 
@@ -29,6 +31,20 @@ public class FakeGame implements GameReader
 	public Set<String> names = new HashSet<>();
 	public List<Nameable> friends = new ArrayList<>();
 	public List<String> clan = new ArrayList<>();
+	public List<Nameable> ignored = new ArrayList<>();
+	public boolean loggedIn = true;
+	/** NPCs in the scene, by {@link ActorRef#key(int, int)}. */
+	public final Map<Long, NpcView> npcs = new HashMap<>();
+	public ActorRef localTarget;
+	public List<ProjectileView> projectiles = new ArrayList<>();
+	public List<Integer> prayers = new ArrayList<>();
+	public int spec = 1000;
+	/** The open conversation, or null. */
+	public Dialogue dialogue;
+	public int dialogueReads;
+	/** Players other than the local one in the scene. */
+	public int others;
+	public int otherPlayerReads;
 
 	public FakeGame()
 	{
@@ -123,6 +139,111 @@ public class FakeGame implements GameReader
 	}
 
 	@Override
+	public boolean loggedIn()
+	{
+		return loggedIn;
+	}
+
+	/**
+	 * Tests hand collectors {@link ActorRef}s directly. Client actors reach the fake only through a
+	 * collector's event handler, and only when a test sets {@link #actors} to a reader over a mocked
+	 * client.
+	 */
+	public GameReader actors;
+
+	@Override
+	public ActorRef actor(Actor actor)
+	{
+		return actors().actor(actor);
+	}
+
+	@Override
+	public Tile tile(Actor actor)
+	{
+		return actors().tile(actor);
+	}
+
+	@Override
+	public boolean isDying(Actor actor)
+	{
+		return actors().isDying(actor);
+	}
+
+	@Override
+	public boolean stillDead(Actor actor)
+	{
+		return actors().stillDead(actor);
+	}
+
+	@Override
+	public int otherPlayers()
+	{
+		otherPlayerReads++;
+		return others;
+	}
+
+	private GameReader actors()
+	{
+		if (actors == null)
+		{
+			throw new UnsupportedOperationException("pass an ActorRef, or set actors");
+		}
+		return actors;
+	}
+
+	@Override
+	public NpcView npc(int view, int idx)
+	{
+		return npcs.get(ActorRef.key(view, idx));
+	}
+
+	/** Puts an NPC in the top-level view, with one spot animation, or none for -1. */
+	public NpcView npc(int idx, int id, int anim, int gfx, Tile tile, boolean targetsLocal)
+	{
+		return npc(ActorRef.TOP_LEVEL, idx, id, anim, gfx == -1 ? new ArrayList<>() : Arrays.asList(gfx), tile,
+			targetsLocal);
+	}
+
+	/** Puts an NPC in a world view. */
+	public NpcView npc(int view, int idx, int id, int anim, List<Integer> gfx, Tile tile, boolean targetsLocal)
+	{
+		NpcView v = new NpcView(idx, view, id, anim, gfx, tile, targetsLocal);
+		npcs.put(v.key(), v);
+		return v;
+	}
+
+	@Override
+	public ActorRef localTarget()
+	{
+		return localTarget;
+	}
+
+	@Override
+	public Dialogue dialogue()
+	{
+		dialogueReads++;
+		return dialogue;
+	}
+
+	@Override
+	public List<ProjectileView> projectiles()
+	{
+		return new ArrayList<>(projectiles);
+	}
+
+	@Override
+	public List<Integer> activePrayers()
+	{
+		return new ArrayList<>(prayers);
+	}
+
+	@Override
+	public int specEnergy()
+	{
+		return spec;
+	}
+
+	@Override
 	public List<String> scenePlayerNames()
 	{
 		return new ArrayList<>(names);
@@ -132,6 +253,12 @@ public class FakeGame implements GameReader
 	public List<Nameable> friendsAndChat()
 	{
 		return new ArrayList<>(friends);
+	}
+
+	@Override
+	public List<Nameable> ignored()
+	{
+		return new ArrayList<>(ignored);
 	}
 
 	@Override

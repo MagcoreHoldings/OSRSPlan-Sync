@@ -12,6 +12,9 @@ public interface NameSource
 	/** Friends and friends chat members. */
 	List<Nameable> friendsAndChat();
 
+	/** The ignore list. */
+	List<Nameable> ignored();
+
 	/** Members of the clan, the guest clan and the group, online or not. */
 	List<String> clanMemberNames();
 }

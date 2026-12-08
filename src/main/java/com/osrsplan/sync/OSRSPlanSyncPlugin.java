@@ -9,6 +9,13 @@ import com.osrsplan.sync.collect.GameReader;
 import com.osrsplan.sync.collect.IdentityTracker;
 import com.osrsplan.sync.collect.SyncContext;
 import com.osrsplan.sync.collect.SyncSession;
+import com.osrsplan.sync.collectors.ActCollector;
+import com.osrsplan.sync.collectors.AnimCollector;
+import com.osrsplan.sync.collectors.CombatCollector;
+import com.osrsplan.sync.collectors.FightCollector;
+import com.osrsplan.sync.collectors.GeCollector;
+import com.osrsplan.sync.collectors.InvCollector;
+import com.osrsplan.sync.collectors.LootCollector;
 import com.osrsplan.sync.collectors.PosCollector;
 import com.osrsplan.sync.collectors.SessionCollector;
 import com.osrsplan.sync.collectors.StatsCollector;
@@ -39,6 +46,7 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.RuneScapeProfileChanged;
+import net.runelite.client.game.NpcUtil;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import okhttp3.OkHttpClient;
@@ -72,6 +80,9 @@ public class OSRSPlanSyncPlugin extends Plugin
 	@Inject
 	private Gson gson;
 
+	@Inject
+	private NpcUtil npcUtil;
+
 	private ScheduledThreadPoolExecutor executor;
 	private ScheduledFuture<?> manifestTask;
 	private Uploader uploader;
@@ -102,17 +113,24 @@ public class OSRSPlanSyncPlugin extends Plugin
 			installId, System::currentTimeMillis, manifests::version, manifests::fetch);
 		Batcher batcher = new Batcher(uploader::enqueue, this::nextSeq, manifests::version, System::currentTimeMillis,
 			Protocol.BATCH_MAX_AGE_MS);
-		GameReader game = new ClientGameReader(client);
+		GameReader game = new ClientGameReader(client, npcUtil);
 		IdentityTracker identity = new IdentityTracker(game);
 		RecentNames recentNames = new RecentNames(System::currentTimeMillis);
-		SyncContext context = new SyncContext(client, game, batcher, manifests, identity, recentNames,
+		SyncContext context = new SyncContext(game, batcher, manifests, identity, recentNames,
 			System::currentTimeMillis);
 
 		List<Collector> collectors = Arrays.asList(
 			new SessionCollector(context),
 			new VarsCollector(context),
 			new StatsCollector(context),
-			new PosCollector(context)
+			new PosCollector(context),
+			new AnimCollector(context),
+			new ActCollector(context),
+			new InvCollector(context),
+			new LootCollector(context),
+			new CombatCollector(context),
+			new FightCollector(context),
+			new GeCollector(context)
 		);
 		SyncSession s = new SyncSession(context, identity, batcher, collectors, manifests::fetch);
 		session = s;

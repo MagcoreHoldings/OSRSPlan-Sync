@@ -2,6 +2,7 @@ package com.osrsplan.sync.event;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import java.util.Arrays;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import net.runelite.api.Skill;
+import net.runelite.api.WorldView;
 
 /**
  * Builds events with the field names of the protocol. Every event has {@code k}, {@code t} and
@@ -30,6 +32,28 @@ public final class Events
 	public static final String STATS = "stats";
 	public static final String XP = "xp";
 	public static final String POS = "pos";
+	public static final String ANIM = "anim";
+	public static final String ACT = "act";
+	public static final String INV = "inv";
+	public static final String LOOT = "loot";
+	public static final String KILL = "kill";
+	public static final String HIT = "hit";
+	public static final String FIGHT = "fight";
+	public static final String DEATH = "death";
+	public static final String GE = "ge";
+
+	public static final String LOOT_NPC = "npc";
+	public static final String LOOT_SERVER = "server";
+	public static final String LOOT_EVENT = "event";
+	public static final String LOOT_PICKPOCKET = "pickpocket";
+	public static final String LOOT_PLAYER = "player";
+	public static final String LOOT_OTHER = "other";
+
+	public static final String HIT_SELF = "self";
+	public static final String HIT_NPC = "npc";
+
+	/** How deep {@link #json(Object)} follows nested maps and lists. */
+	private static final int MAX_META_DEPTH = 8;
 
 	/**
 	 * Top-level fields, by kind, whose values hold only ids, enum names and fixed tokens and so skip
@@ -58,10 +82,10 @@ public final class Events
 	{
 		Map<String, Set<String>> m = new HashMap<>();
 		m.put(SESSION, set("state"));
-		m.put("loot", set("src"));
-		m.put("hit", set("to", "type"));
-		m.put("act", set("type"));
-		m.put("ge", set("state"));
+		m.put(LOOT, set("src"));
+		m.put(HIT, set("to", "type"));
+		m.put(ACT, set("type"));
+		m.put(GE, set("state"));
 		m.put("npc", set("ev"));
 		m.put("obj", set("ev", "kind"));
 		m.put("gitem", set("ev"));
@@ -222,5 +246,302 @@ public final class Events
 		JsonObject o = base(POS, t, tk);
 		putTile(o, "tile", tile);
 		return o;
+	}
+
+	public static JsonObject anim(long t, int tk, int id)
+	{
+		JsonObject o = base(ANIM, t, tk);
+		o.addProperty("id", id);
+		return o;
+	}
+
+	/**
+	 * @param tgt the target text, already blanked when the target is a player
+	 * @param id the entry's identifier, or null to leave it out
+	 * @param item the item id, or -1 when the entry has none
+	 */
+	public static JsonObject act(long t, int tk, String opt, String tgt, String type, Integer id, int p0, int p1, int item)
+	{
+		JsonObject o = base(ACT, t, tk);
+		if (opt != null)
+		{
+			o.addProperty("opt", opt);
+		}
+		if (tgt != null)
+		{
+			o.addProperty("tgt", tgt);
+		}
+		if (type != null)
+		{
+			o.addProperty("type", type);
+		}
+		if (id != null)
+		{
+			o.addProperty("id", id);
+		}
+		o.addProperty("p0", p0);
+		o.addProperty("p1", p1);
+		if (item >= 0)
+		{
+			o.addProperty("item", item);
+		}
+		return o;
+	}
+
+	/**
+	 * @param changes {@code [slot, itemId, qty]} rows
+	 */
+	public static JsonObject inv(long t, int tk, int container, boolean full, List<int[]> changes)
+	{
+		JsonObject o = base(INV, t, tk);
+		o.addProperty("c", container);
+		o.add("ch", rows(changes));
+		if (full)
+		{
+			o.addProperty("full", true);
+		}
+		return o;
+	}
+
+	/**
+	 * @param id NPC id, or -1 when unknown
+	 * @param name source name, or null (always null for {@code player})
+	 * @param lvl combat level, or -1 when unknown
+	 * @param items {@code [id, qty]} rows
+	 * @param meta the Loot Tracker's metadata as JSON, or null
+	 * @param amount how many loots the items add up, sent only when it is not 1
+	 */
+	public static JsonObject loot(long t, int tk, String src, int id, String name, int lvl, List<int[]> items, Tile tile,
+		JsonElement meta, int amount)
+	{
+		JsonObject o = base(LOOT, t, tk);
+		o.addProperty("src", src);
+		if (id >= 0)
+		{
+			o.addProperty("id", id);
+		}
+		if (name != null)
+		{
+			o.addProperty("name", name);
+		}
+		if (lvl >= 0)
+		{
+			o.addProperty("lvl", lvl);
+		}
+		o.add("items", rows(items));
+		putTile(o, "tile", tile);
+		if (meta != null && !meta.isJsonNull())
+		{
+			o.add("meta", meta);
+		}
+		if (amount != 1)
+		{
+			o.addProperty("amount", amount);
+		}
+		return o;
+	}
+
+	/**
+	 * Writes an NPC reference: {@code id}, {@code idx}, and {@code wv} when the NPC is outside the
+	 * top-level world view ({@code idx} is only unique within its view). Every kind that names an
+	 * NPC by index uses this.
+	 */
+	public static void putNpc(JsonObject o, int id, int idx, int view)
+	{
+		o.addProperty("id", id);
+		o.addProperty("idx", idx);
+		if (view != WorldView.TOPLEVEL)
+		{
+			o.addProperty("wv", view);
+		}
+	}
+
+	public static JsonObject kill(long t, int tk, int id, int idx, int view, Tile tile, int hits, int dmg)
+	{
+		JsonObject o = base(KILL, t, tk);
+		putNpc(o, id, idx, view);
+		putTile(o, "tile", tile);
+		o.addProperty("hits", hits);
+		o.addProperty("dmg", dmg);
+		return o;
+	}
+
+	/** A hitsplat on the local player. */
+	public static JsonObject hitSelf(long t, int tk, int amt, int type, boolean mine)
+	{
+		JsonObject o = base(HIT, t, tk);
+		o.addProperty("to", HIT_SELF);
+		o.addProperty("amt", amt);
+		o.addProperty("type", type);
+		o.addProperty("mine", mine);
+		return o;
+	}
+
+	/** A hitsplat on an NPC. */
+	public static JsonObject hitNpc(long t, int tk, int id, int idx, int view, int amt, int type, boolean mine)
+	{
+		JsonObject o = base(HIT, t, tk);
+		o.addProperty("to", HIT_NPC);
+		putNpc(o, id, idx, view);
+		o.addProperty("amt", amt);
+		o.addProperty("type", type);
+		o.addProperty("mine", mine);
+		return o;
+	}
+
+	/**
+	 * One {@code fight.npc} row: {@code [idx, id, anim, gfx, tile, wv]}. {@code gfx} lists every spot
+	 * animation on the NPC; {@code tile} is null when unknown, since {@code wv} follows it; {@code wv}
+	 * is -1 for the top-level world view.
+	 */
+	public static JsonArray fightNpc(int idx, int id, int anim, List<Integer> gfx, Tile tile, int view)
+	{
+		JsonArray a = new JsonArray();
+		a.add(idx);
+		a.add(id);
+		a.add(anim);
+		JsonArray g = new JsonArray();
+		for (Integer s : gfx)
+		{
+			g.add(s);
+		}
+		a.add(g);
+		a.add(tile == null ? JsonNull.INSTANCE : tile.toJson());
+		a.add(view == WorldView.TOPLEVEL ? -1 : view);
+		return a;
+	}
+
+	/** One {@code fight.proj} row: {@code [id, srcTile, dstTile]}. */
+	public static JsonArray projectile(int id, Tile src, Tile dst)
+	{
+		JsonArray a = new JsonArray();
+		a.add(id);
+		a.add(src.toJson());
+		a.add(dst.toJson());
+		return a;
+	}
+
+	/**
+	 * @param npc {@link #fightNpc} rows
+	 * @param proj {@link #projectile} rows
+	 * @param inst whether any tile in the rows is an instance template tile
+	 */
+	public static JsonObject fight(long t, int tk, JsonArray npc, JsonArray proj, List<Integer> prayers, int spec, boolean inst)
+	{
+		JsonObject o = base(FIGHT, t, tk);
+		o.add("npc", npc);
+		o.add("proj", proj);
+		JsonArray p = new JsonArray();
+		for (Integer id : prayers)
+		{
+			p.add(id);
+		}
+		o.add("prayers", p);
+		o.addProperty("spec", spec);
+		if (inst)
+		{
+			o.addProperty("inst", true);
+		}
+		return o;
+	}
+
+	public static JsonObject death(long t, int tk, Tile tile)
+	{
+		JsonObject o = base(DEATH, t, tk);
+		putTile(o, "tile", tile);
+		return o;
+	}
+
+	public static JsonObject ge(long t, int tk, int slot, int item, long price, int qty, int filled, long spent, String state)
+	{
+		JsonObject o = base(GE, t, tk);
+		o.addProperty("slot", slot);
+		o.addProperty("item", item);
+		o.addProperty("price", price);
+		o.addProperty("qty", qty);
+		o.addProperty("filled", filled);
+		o.addProperty("spent", spent);
+		if (state != null)
+		{
+			o.addProperty("state", state);
+		}
+		return o;
+	}
+
+	private static JsonArray rows(List<int[]> rows)
+	{
+		JsonArray a = new JsonArray();
+		for (int[] r : rows)
+		{
+			JsonArray row = new JsonArray();
+			for (int v : r)
+			{
+				row.add(v);
+			}
+			a.add(row);
+		}
+		return a;
+	}
+
+	/**
+	 * A plain value as JSON without reflection: strings, numbers, booleans, characters and enums as
+	 * themselves, maps as objects (keys as text), lists and arrays of objects as arrays, anything else
+	 * as its text. Null for null; nesting deeper than a few levels is cut off as null.
+	 */
+	public static JsonElement json(Object value)
+	{
+		return json(value, 0);
+	}
+
+	private static JsonElement json(Object value, int depth)
+	{
+		if (value == null || depth > MAX_META_DEPTH)
+		{
+			return JsonNull.INSTANCE;
+		}
+		if (value instanceof JsonElement)
+		{
+			return (JsonElement) value;
+		}
+		if (value instanceof Number)
+		{
+			return new JsonPrimitive((Number) value);
+		}
+		if (value instanceof Boolean)
+		{
+			return new JsonPrimitive((Boolean) value);
+		}
+		if (value instanceof Enum)
+		{
+			return new JsonPrimitive(((Enum<?>) value).name());
+		}
+		if (value instanceof Map)
+		{
+			JsonObject o = new JsonObject();
+			for (Map.Entry<?, ?> e : ((Map<?, ?>) value).entrySet())
+			{
+				o.add(String.valueOf(e.getKey()), json(e.getValue(), depth + 1));
+			}
+			return o;
+		}
+		if (value instanceof Iterable)
+		{
+			JsonArray a = new JsonArray();
+			for (Object item : (Iterable<?>) value)
+			{
+				a.add(json(item, depth + 1));
+			}
+			return a;
+		}
+		if (value instanceof Object[])
+		{
+			JsonArray a = new JsonArray();
+			for (Object item : (Object[]) value)
+			{
+				a.add(json(item, depth + 1));
+			}
+			return a;
+		}
+		return new JsonPrimitive(String.valueOf(value));
 	}
 }
