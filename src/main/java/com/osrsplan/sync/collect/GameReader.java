@@ -70,6 +70,13 @@ public interface GameReader extends NameSource
 	/** The conversation open in the chatbox, or null when none is. */
 	Dialogue dialogue();
 
+	/**
+	 * Whether an NPC is really dying, by RuneLite's own rule ({@code NpcUtil.isDying}): false for one
+	 * at 0 hitpoints that waits to be finished off or that comes back as another form. False for
+	 * anything that is not an NPC.
+	 */
+	boolean isDying(Actor actor);
+
 	/** Every projectile in flight, with tiles in the top-level world view. */
 	List<ProjectileView> projectiles();
 

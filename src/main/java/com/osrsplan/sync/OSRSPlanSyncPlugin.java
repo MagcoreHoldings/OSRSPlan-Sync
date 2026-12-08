@@ -46,6 +46,7 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.RuneScapeProfileChanged;
+import net.runelite.client.game.NpcUtil;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import okhttp3.OkHttpClient;
@@ -79,6 +80,9 @@ public class OSRSPlanSyncPlugin extends Plugin
 	@Inject
 	private Gson gson;
 
+	@Inject
+	private NpcUtil npcUtil;
+
 	private ScheduledThreadPoolExecutor executor;
 	private ScheduledFuture<?> manifestTask;
 	private Uploader uploader;
@@ -109,7 +113,7 @@ public class OSRSPlanSyncPlugin extends Plugin
 			installId, System::currentTimeMillis, manifests::version, manifests::fetch);
 		Batcher batcher = new Batcher(uploader::enqueue, this::nextSeq, manifests::version, System::currentTimeMillis,
 			Protocol.BATCH_MAX_AGE_MS);
-		GameReader game = new ClientGameReader(client);
+		GameReader game = new ClientGameReader(client, npcUtil);
 		IdentityTracker identity = new IdentityTracker(game);
 		RecentNames recentNames = new RecentNames(System::currentTimeMillis);
 		SyncContext context = new SyncContext(game, batcher, manifests, identity, recentNames,

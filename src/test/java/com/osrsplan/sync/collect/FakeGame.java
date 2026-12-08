@@ -141,17 +141,38 @@ public class FakeGame implements GameReader
 		return loggedIn;
 	}
 
-	/** Tests hand collectors {@link ActorRef}s directly; client actors never reach the fake. */
+	/**
+	 * Tests hand collectors {@link ActorRef}s directly. Client actors reach the fake only through a
+	 * collector's event handler, and only when a test sets {@link #actors} to a reader over a mocked
+	 * client.
+	 */
+	public GameReader actors;
+
 	@Override
 	public ActorRef actor(Actor actor)
 	{
-		throw new UnsupportedOperationException("pass an ActorRef");
+		return actors().actor(actor);
 	}
 
 	@Override
 	public Tile tile(Actor actor)
 	{
-		throw new UnsupportedOperationException("pass a Tile");
+		return actors().tile(actor);
+	}
+
+	@Override
+	public boolean isDying(Actor actor)
+	{
+		return actors().isDying(actor);
+	}
+
+	private GameReader actors()
+	{
+		if (actors == null)
+		{
+			throw new UnsupportedOperationException("pass an ActorRef, or set actors");
+		}
+		return actors;
 	}
 
 	@Override

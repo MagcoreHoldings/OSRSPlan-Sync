@@ -32,6 +32,7 @@ import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetModelType;
 import net.runelite.client.config.RuneScapeProfileType;
+import net.runelite.client.game.NpcUtil;
 
 /**
  * {@link GameReader} on the RuneLite client. Client thread only.
@@ -39,10 +40,12 @@ import net.runelite.client.config.RuneScapeProfileType;
 public class ClientGameReader implements GameReader
 {
 	private final Client client;
+	private final NpcUtil npcUtil;
 
-	public ClientGameReader(Client client)
+	public ClientGameReader(Client client, NpcUtil npcUtil)
 	{
 		this.client = client;
+		this.npcUtil = npcUtil;
 	}
 
 	@Override
@@ -233,6 +236,12 @@ public class ClientGameReader implements GameReader
 	{
 		Player local = client.getLocalPlayer();
 		return local == null ? null : actor(local.getInteracting());
+	}
+
+	@Override
+	public boolean isDying(Actor actor)
+	{
+		return actor instanceof NPC && npcUtil.isDying((NPC) actor);
 	}
 
 	@Override
