@@ -107,7 +107,8 @@ more. Text read from the game passes the name scrub (below) before it is queued.
 | `gitem` | `ev`, `id`, `qty`, `tile` | `ItemSpawned` and `ItemDespawned`. Never who dropped it |
 | `ping` | `world`, `ms` | World ping where the client measures it |
 
-Values the plugin cannot read are omitted, never guessed.
+Values the plugin cannot read are omitted, never guessed. Inside a tuple (an array with fixed positions, such as a
+`fight` NPC row) such a value is `null`, so the later positions keep their place.
 
 ### The name scrub
 
