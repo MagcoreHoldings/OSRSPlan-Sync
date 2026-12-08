@@ -60,6 +60,17 @@ public final class Manifest
 	 */
 	public static Manifest parse(Gson gson, String json)
 	{
+		return parse(gson, json, null);
+	}
+
+	/**
+	 * Parses a manifest, returning {@code held} itself when the document has the same version, so each
+	 * version's patterns are compiled once. {@link #EMPTY} is never reused this way.
+	 *
+	 * @return as {@link #parse(Gson, String)}
+	 */
+	public static Manifest parse(Gson gson, String json, Manifest held)
+	{
 		try
 		{
 			JsonElement root = gson.fromJson(json, JsonElement.class);
@@ -72,6 +83,10 @@ public final class Manifest
 			if (version == null || version < 0)
 			{
 				return null;
+			}
+			if (held != null && held != EMPTY && held.version == version)
+			{
+				return held;
 			}
 			JsonObject exclude = o.has("exclude") && o.get("exclude").isJsonObject()
 				? o.getAsJsonObject("exclude") : new JsonObject();
