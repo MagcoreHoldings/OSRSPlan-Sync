@@ -121,9 +121,9 @@ The scrub, on each string:
    become `<` and `>`. The value arrives as plain text.
 2. Every occurrence of the name of a player the client knows of is replaced by `<player>`. Names compare ignoring
    case, with space, non-breaking space, underscore and hyphen alike and a run of them counting as one. An
-   occurrence counts only as a whole word: the characters on each side are neither letters, digits nor those
-   separators, and it is not part of a number written with `,` or `.` (in "kill count is: 1,234" a player named
-   `1` is not matched). So a clan member named `vork` does not turn "Vorkath" into "<player>ath".
+   occurrence counts only as a whole word: the character on each side is not a letter or digit (a space,
+   punctuation or the start or end of the text is fine), and it is not part of a number written with `,` or `.`
+   (in "kill count is: 1,234" a player named `1` is not matched). So a clan member named `vork` does not turn "Vorkath" into "<player>ath".
 
 Players the client knows of: players in the scene and those seen in the last 5 minutes, friends and their previous
 names, the friends chat, the clan and the group. The local player's own name, in any of those forms, is left as
