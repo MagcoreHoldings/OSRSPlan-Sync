@@ -109,7 +109,8 @@ Values the plugin cannot read are omitted, never guessed.
 
 ### The name scrub
 
-Before an event is queued, every string in it, at any depth, passes the scrub: values and object keys alike.
+Before an event is queued, every string in it, at any depth, passes the scrub: values, and the keys of objects
+nested inside it. The event's own field names (the ones this document defines) are not scrubbed.
 The only strings left alone are these fields at the top level of these kinds, which hold ids, enum names and
 fixed tokens: `k` (every kind); `session.state`; `loot.src`; `hit.to` and `hit.type`; `act.type`; `ge.state`;
 `npc.ev`, `obj.ev`, `obj.kind` and `gitem.ev`; the skill names in `stats.s` and `xp.s`.
