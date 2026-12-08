@@ -12,9 +12,10 @@ import net.runelite.client.eventbus.Subscribe;
  * log, boss kill log and personal bests, in the same interfaces as the local player's own.
  *
  * <p>From the moment either menu loads, this reports {@link #foreign()} until the next tick reads the
- * menu's title. A title that names the local player clears it; one that names anyone else keeps it.
- * The same two menus also serve other lists, so a menu with no adventure log title leaves the answer
- * as it was before the menu loaded. Once set, it stays set until the next scene load, world hop or
+ * menu's title. A title that names the local player clears it; one that names anyone else keeps it,
+ * and so does one whose fixed words ("The Exploits of") are there but whose owner cannot be read.
+ * The same two menus also serve other lists, so a menu without those words leaves the answer as it
+ * was before the menu loaded. Once set, it stays set until the next scene load, world hop or
  * login, since leaving the house is a scene load. Collectors that read screens read nothing while it
  * is set.
  */

@@ -153,9 +153,10 @@ public interface GameReader extends NameSource
 
 	/**
 	 * Whether the adventure log on screen is the local player's own: true when its title names them,
-	 * false when it names anyone else or the local player's name is unknown, and null when no menu on
-	 * screen carries an adventure log title (the same menus serve other lists). The name in the title
-	 * is never handed out.
+	 * false when it names anyone else, when the title's words are there but no name can be read after
+	 * them, or when the local player's name is unknown; and null when no menu on screen carries the
+	 * title's words "The Exploits of" (the same menus serve other lists). The name in the title is
+	 * never handed out.
 	 */
 	Boolean adventureLogIsOwn();
 }

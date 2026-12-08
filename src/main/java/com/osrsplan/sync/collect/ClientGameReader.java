@@ -493,15 +493,16 @@ public class ClientGameReader implements GameReader
 			{
 				continue;
 			}
-			addRow(rows, w);
+			addRow(rows, w, null);
 			Widget[] created = w.getDynamicChildren();
 			if (created != null)
 			{
-				for (Widget c : created)
+				for (int i = 0; i < created.length; i++)
 				{
+					Widget c = created[i];
 					if (c != null && !c.isHidden() && rows.size() < MAX_ROWS)
 					{
-						addRow(rows, c);
+						addRow(rows, c, i);
 					}
 				}
 			}
@@ -509,7 +510,8 @@ public class ClientGameReader implements GameReader
 		return rows;
 	}
 
-	private static void addRow(List<ScreenRow> rows, Widget w)
+	/** @param child the created child's index, or null for a static component */
+	private static void addRow(List<ScreenRow> rows, Widget w, Integer child)
 	{
 		String text = w.getText();
 		boolean hasText = text != null && !text.isEmpty();
@@ -518,7 +520,7 @@ public class ClientGameReader implements GameReader
 		if (hasText || hasItem)
 		{
 			rows.add(new ScreenRow(w.getId(), hasText ? text : null, hasItem ? item : null,
-				hasItem ? w.getItemQuantity() : null));
+				hasItem ? w.getItemQuantity() : null, child));
 		}
 	}
 
@@ -557,28 +559,28 @@ public class ClientGameReader implements GameReader
 		return new CollectionPage(page, obtained);
 	}
 
-	/** The adventure log's title; the name in it is its owner's. */
-	private static final Pattern ADVENTURE_LOG_TITLE = Pattern.compile("The Exploits of (.+)");
+	/**
+	 * The adventure log's title. Its fixed words mark the menu as an adventure log whoever owns it;
+	 * the name after them is the owner's, and may be missing or unreadable.
+	 */
+	private static final Pattern ADVENTURE_LOG_TITLE = Pattern.compile("The\\s+Exploits\\s+of\\b(.*)");
 
 	@Override
 	public Boolean adventureLogIsOwn()
 	{
-		String owner = adventureLogOwner(InterfaceID.MenuNew.TITLE);
-		if (owner == null)
-		{
-			owner = adventureLogOwner(InterfaceID.Menu.LJ_LAYER2);
-		}
+		String owner = better(adventureLogOwner(InterfaceID.MenuNew.TITLE), adventureLogOwner(InterfaceID.Menu.LJ_LAYER2));
 		if (owner == null)
 		{
 			return null;
 		}
 		String own = localName();
-		return own != null && foldName(owner).equals(foldName(own));
+		return !owner.isEmpty() && own != null && foldName(owner).equals(foldName(own));
 	}
 
 	/**
 	 * The name in the adventure log's title, read from the component or its children (the log opens
-	 * in one of two menus, with the title at a different place in each).
+	 * in one of two menus, with the title at a different place in each): null when nothing there
+	 * carries the title's words, and empty when the words are there but no name follows them.
 	 */
 	private String adventureLogOwner(int component)
 	{
@@ -589,18 +591,20 @@ public class ClientGameReader implements GameReader
 		}
 		String owner = titleOwner(w.getText());
 		Widget[] children = w.getChildren();
-		if (owner == null && children != null)
+		if (children != null)
 		{
 			for (Widget c : children)
 			{
-				owner = c == null ? null : titleOwner(c.getText());
-				if (owner != null)
-				{
-					break;
-				}
+				owner = better(owner, c == null ? null : titleOwner(c.getText()));
 			}
 		}
 		return owner;
+	}
+
+	/** Of two title reads, the one with a name, else the one with the title's words, else null. */
+	private static String better(String a, String b)
+	{
+		return a == null || (a.isEmpty() && b != null) ? b : a;
 	}
 
 	private static String titleOwner(String text)
@@ -610,7 +614,7 @@ public class ClientGameReader implements GameReader
 			return null;
 		}
 		Matcher m = ADVENTURE_LOG_TITLE.matcher(NameScrubber.stripTags(text));
-		return m.find() ? m.group(1) : null;
+		return m.find() ? m.group(1).trim() : null;
 	}
 
 	/** A name in lower case, with every run of spaces, non-breaking spaces, underscores and hyphens as one space. */

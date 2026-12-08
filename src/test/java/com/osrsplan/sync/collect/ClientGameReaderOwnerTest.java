@@ -324,6 +324,38 @@ public class ClientGameReaderOwnerTest
 	}
 
 	@Test
+	public void anAdventureLogWhoseOwnerCannotBeReadIsNotOurs()
+	{
+		Widget title = text(1, "<col=ff981f>The Exploits of</col>");
+		when(client.getWidget(InterfaceID.MenuNew.TITLE)).thenReturn(title);
+		assertEquals("the title's words with no name", Boolean.FALSE, reader.adventureLogIsOwn());
+		when(title.getText()).thenReturn("The Exploits of <img=2> ");
+		assertEquals("a name that is only markup", Boolean.FALSE, reader.adventureLogIsOwn());
+
+		Widget split = text(1, "");
+		Widget[] parts = {text(3, "The Exploits of"), text(4, "Zezima")};
+		when(split.getChildren()).thenReturn(parts);
+		when(client.getWidget(InterfaceID.MenuNew.TITLE)).thenReturn(split);
+		assertEquals("a name in a component of its own is not read as the owner", Boolean.FALSE,
+			reader.adventureLogIsOwn());
+	}
+
+	@Test
+	public void aNameInEitherMenuWinsOverAnUnreadableOne()
+	{
+		Widget unreadable = text(1, "The Exploits of");
+		when(client.getWidget(InterfaceID.MenuNew.TITLE)).thenReturn(unreadable);
+		Widget layer = text(2, "");
+		Widget[] children = {text(3, "The Exploits of"), text(4, "The Exploits of Zezima")};
+		when(layer.getChildren()).thenReturn(children);
+		when(client.getWidget(InterfaceID.Menu.LJ_LAYER2)).thenReturn(layer);
+		assertEquals(Boolean.TRUE, reader.adventureLogIsOwn());
+		Widget other = text(2, "Teleport options");
+		when(client.getWidget(InterfaceID.Menu.LJ_LAYER2)).thenReturn(other);
+		assertEquals(Boolean.FALSE, reader.adventureLogIsOwn());
+	}
+
+	@Test
 	public void aMenuWithNoAdventureLogTitleSaysNothing()
 	{
 		Widget title = text(1, "Teleport options");
@@ -376,17 +408,20 @@ public class ClientGameReaderOwnerTest
 		Widget hidden = text((383 << 16) | 1, "secret");
 		when(hidden.isHidden()).thenReturn(true);
 		Widget list = text((383 << 16) | 2, "");
-		Widget[] created = {item((383 << 16) | 2, 4151, 1, 0), text((383 << 16) | 2, ""), text((383 << 16) | 2, "Bought")};
+		Widget hiddenChild = text((383 << 16) | 2, "Bob Smith");
+		when(hiddenChild.isHidden()).thenReturn(true);
+		Widget[] created = {item((383 << 16) | 2, 4151, 1, 0), text((383 << 16) | 2, ""), hiddenChild, null,
+			text((383 << 16) | 2, "Bought")};
 		when(list.getDynamicChildren()).thenReturn(created);
 		when(client.getWidget(383, 0)).thenReturn(root);
 		when(client.getWidget(383, 1)).thenReturn(hidden);
 		when(client.getWidget(383, 2)).thenReturn(list);
 
 		List<ScreenRow> rows = reader.screen(383);
-		assertEquals(Arrays.asList(
-			new ScreenRow(25100288, "Grand Exchange", null, null),
-			new ScreenRow(25100290, null, 4151, 1),
-			new ScreenRow(25100290, "Bought", null, null)), rows);
+		assertEquals("a hidden created child is skipped like a hidden component", Arrays.asList(
+			new ScreenRow(25100288, "Grand Exchange", null, null, null),
+			new ScreenRow(25100290, null, 4151, 1, 0),
+			new ScreenRow(25100290, "Bought", null, null, 4)), rows);
 	}
 
 	@Test
