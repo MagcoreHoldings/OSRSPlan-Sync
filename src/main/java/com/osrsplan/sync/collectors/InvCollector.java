@@ -45,6 +45,10 @@ public class InvCollector implements Collector
 	@Subscribe
 	public void onItemContainerChanged(ItemContainerChanged e)
 	{
+		if ((e.getContainerId() & OTHER_PLAYER) != 0)
+		{
+			return;
+		}
 		ItemContainer c = e.getItemContainer();
 		Item[] items = c == null ? null : c.getItems();
 		changed(e.getContainerId(), items == null ? new Item[0] : items);
