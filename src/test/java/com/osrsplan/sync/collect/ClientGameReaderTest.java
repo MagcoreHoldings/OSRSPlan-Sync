@@ -267,6 +267,7 @@ public class ClientGameReaderTest
 	{
 		Player third = mock(Player.class);
 		when(local.getWorldView()).thenReturn(top);
+		doReturnViews(top);
 		doReturnPlayers(top, local, other, third);
 		assertEquals(2, reader.otherPlayers());
 		doReturnPlayers(top, local);
@@ -275,16 +276,38 @@ public class ClientGameReaderTest
 	}
 
 	@Test
-	public void onABoatThePlayersOwnViewCountsToo()
+	public void aPlayerOnABoatIsCountedFromTheTopLevel()
 	{
+		when(local.getWorldView()).thenReturn(top);
+		doReturnPlayers(top, local);
+		doReturnViews(top, boat);
+		doReturnPlayers(boat, other);
+		assertEquals("a stranger on their own boat", 1, reader.otherPlayers());
+		verifyNoInteractions(other);
+	}
+
+	@Test
+	public void fromThePlayersOwnBoatEveryOtherBoatCountsToo()
+	{
+		WorldView theirs = mock(WorldView.class);
 		Player crew = mock(Player.class);
 		when(local.getWorldView()).thenReturn(boat);
-		doReturnPlayers(top, other);
-		doReturnPlayers(boat, local, crew);
-		assertEquals(2, reader.otherPlayers());
 		doReturnPlayers(top);
-		assertEquals("a crewmate on the boat", 1, reader.otherPlayers());
+		doReturnViews(top, boat, theirs);
+		doReturnPlayers(boat, local, crew);
+		doReturnPlayers(theirs, other);
+		assertEquals(2, reader.otherPlayers());
+		doReturnPlayers(boat, local);
+		assertEquals("only the stranger on their own boat", 1, reader.otherPlayers());
 		verifyNoInteractions(other, crew);
+	}
+
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	private static void doReturnViews(WorldView view, WorldView... inside)
+	{
+		net.runelite.api.IndexedObjectSet<WorldView> set = mock(net.runelite.api.IndexedObjectSet.class);
+		when(set.iterator()).thenAnswer(i -> Arrays.asList(inside).iterator());
+		when((net.runelite.api.IndexedObjectSet) view.worldViews()).thenReturn(set);
 	}
 
 	@SuppressWarnings({"unchecked", "rawtypes"})

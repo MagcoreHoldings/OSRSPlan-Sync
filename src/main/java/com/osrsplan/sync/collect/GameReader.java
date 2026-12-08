@@ -85,8 +85,9 @@ public interface GameReader extends NameSource
 	boolean stillDead(Actor actor);
 
 	/**
-	 * How many players other than the local one are in the scene: the top-level world view and the
-	 * local player's own. A count only; nothing about them is read.
+	 * How many players other than the local one are in the scene: the top-level world view and every
+	 * world view inside it (every boat, the local player's own included), as the name scrub reads
+	 * them. A count only; nothing about them is read.
 	 */
 	int otherPlayers();
 

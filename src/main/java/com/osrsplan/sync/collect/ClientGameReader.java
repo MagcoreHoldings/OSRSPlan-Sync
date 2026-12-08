@@ -260,11 +260,14 @@ public class ClientGameReader implements GameReader
 	{
 		Player me = client.getLocalPlayer();
 		WorldView top = client.getTopLevelWorldView();
-		int n = countOthers(top, me);
-		WorldView own = me == null ? null : me.getWorldView();
-		if (own != null && own != top)
+		if (top == null)
 		{
-			n += countOthers(own, me);
+			return 0;
+		}
+		int n = countOthers(top, me);
+		for (WorldView sub : top.worldViews())
+		{
+			n += countOthers(sub, me);
 		}
 		return n;
 	}
