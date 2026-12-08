@@ -1,0 +1,137 @@
+# OSRSPlan Sync protocol, version 1
+
+How the plugin talks to osrsplan.com. The plugin and the server both code against this file. A change here
+is a contract change: it bumps `v` and both sides change together.
+
+## Endpoints
+
+The base URL is `https://osrsplan.com`. A development build reads the JVM system property
+`osrsplansync.baseUrl` instead (for example `-Dosrsplansync.baseUrl=http://localhost:8092`). It is not a
+user setting.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/plugin/manifest.json` | The lists the plugin works from (below). Fetched at startup, at login and every 20 minutes. |
+| `POST` | `/api/plugin/submit` | One batch of events. |
+
+### Submit
+
+- Request headers: `Content-Type: application/json`, `Content-Encoding: gzip`, `User-Agent: OSRSPlanSync/<plugin version>`.
+- The body is one gzip-compressed JSON object, the **batch** (below). At most 2 MB compressed and 32 MB uncompressed.
+- Responses:
+  - `200 {"ok":true,"manifest":<version>}`: stored. When `manifest` differs from the plugin's copy, it fetches the manifest again.
+  - `400`: malformed. The plugin drops the batch and does not retry it.
+  - `413`: too large. The plugin splits the batch in two and sends both halves.
+  - `429`: over the daily ceiling for this account or install. The plugin keeps the batch and retries after the `Retry-After` seconds.
+  - `5xx` or a network error: the plugin keeps the batch and retries with backoff (30 s, doubling to 30 min).
+- The plugin holds unsent batches in memory, up to 64 MB. Past that the oldest batch is dropped and the next batch carries `"dropped": <count of events lost>`.
+
+## When the plugin sends
+
+- Every 5 minutes while logged in, if there is anything to send.
+- At logout, at world hop and at plugin shutdown (best effort).
+- A batch never mixes two accounts or two profiles. A change of account or profile closes the open batch.
+
+## The batch
+
+```json
+{
+  "v": 1,
+  "plugin": "1.0.0",
+  "install": "3f2a...-random-uuid",
+  "seq": 418,
+  "account": "8402115936220170631",
+  "name": "Example Name",
+  "profile": "STANDARD",
+  "world": 302,
+  "worldTypes": ["MEMBERS"],
+  "manifest": 3,
+  "sentAt": 1765190000123,
+  "dropped": 0,
+  "events": [ { "k": "session", "t": 1765189700000, "tk": 0, "state": "login" } ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `v` | Protocol version, `1`. |
+| `plugin` | Plugin version. |
+| `install` | Random UUID made on first run, kept in the plugin's config. Not linked to the player's identity. |
+| `seq` | Per-install batch counter, starting at 1. Server de-duplication key with `install`. |
+| `account` | `client.getAccountHash()` as a decimal string. Batches are only sent when it is not `-1`. |
+| `name` | The local player's display name. |
+| `profile` | `RuneScapeProfileType` name: `STANDARD`, `BETA`, `SHATTERED_RELICS_LEAGUE`, `DEADMAN`, ... |
+| `world`, `worldTypes` | World number and `WorldType` names at the time the batch closed. |
+| `manifest` | Version of the manifest the batch was collected under. |
+| `sentAt` | Epoch ms when the batch was sent. |
+| `dropped` | Events lost to the memory ceiling since the last batch. |
+| `events` | The events, in the order they happened. |
+
+## Events
+
+Every event has `k` (kind), `t` (epoch ms, client clock) and `tk` (`client.getTickCount()`). Kinds are fixed
+here; the manifest can narrow or widen what a kind reads (screens, message patterns, exclusions) but cannot add
+a kind. A tile is `[x, y, plane]` in world coordinates. Inside an instance it is the template tile
+(`WorldPoint.fromLocalInstance`) and the event carries `"inst": true`.
+
+**Never sent, in any kind:** another player's name, gear, position or any other attribute; any chat typed by a
+player; friends, ignore or clan lists. Where an event refers to another player it says `"player"` and nothing
+more. Text read from the game passes the name scrub (below) before it is queued.
+
+| `k` | Fields | Source |
+|---|---|---|
+| `session` | `state`: `login`, `logout`, `hop`, `idle`, `active`, `shutdown`; `world` | `GameStateChanged`, world change, input idle over 5 minutes |
+| `vars` | `full`: `true` for the snapshot at login, then absent; `varp`: `[[id, value], ...]` | Snapshot: every varp from `client.getVarps()`. Then every `VarbitChanged` varp change |
+| `varc` | `int`: `[[id, value]]`, `str`: `[[id, value]]` | Client vars in the manifest's `varcInts` and `varcStrs` lists |
+| `stats` | `s`: `[[skill, xp, level, boosted], ...]`; `full` | Snapshot at login of all skills; then `StatChanged` where any of the three changed |
+| `xp` | `s` skill name, `xp` new total, `d` gain, `tile` | Every `StatChanged` with an XP gain |
+| `pos` | `tile` | Every tick the local player's tile differs from the last tick's |
+| `anim` | `id` | Local player animation changes (`AnimationChanged`) |
+| `act` | `opt`, `tgt`, `type`, `id`, `p0`, `p1`, `item` | Every `MenuOptionClicked`. `tgt` is blanked and `type` kept when the target is a player |
+| `inv` | `c` container id, `ch`: `[[slot, itemId, qty], ...]` for slots that changed, `full` on the first read | Every `ItemContainerChanged`: inventory, equipment, bank, looting bag, seed vault, group storage, POH storage, and any other container |
+| `loot` | `src`: `npc`, `server`, `event`, `pickpocket`, `player`, `other`; `id` NPC id where known; `name` source name (not for `player`); `lvl`; `items`: `[[id, qty], ...]`; `tile`; `meta` | `NpcLootReceived`, `ServerNpcLoot`, the Loot Tracker's `LootReceived`, `PlayerLootReceived` (items only) |
+| `kill` | `id`, `idx` NPC index, `tile`, `hits` mine, `dmg` mine | `ActorDeath` of an NPC the local player hit, sent whether or not loot follows |
+| `hit` | `to`: `self` or `npc`; `id`, `idx` (for `npc`); `amt`; `type` hitsplat type; `mine` | Every `HitsplatApplied` on the local player or on an NPC |
+| `fight` | `npc`: `[[idx, id, anim, gfx, tile], ...]` for NPCs the player is fighting or that target the player; `proj`: `[[id, srcTile, dstTile], ...]`; `prayers`: active prayer ids; `spec`: spec energy | One per tick while in combat (the player hit something, was hit, or is the target of an NPC in the last 10 ticks) |
+| `death` | `tile` | `ActorDeath` of the local player |
+| `ge` | `slot`, `item`, `price`, `qty`, `filled`, `spent`, `state` | Every `GrandExchangeOfferChanged` |
+| `msg` | `p` pattern id, `g` named groups, `text` | Game messages matching a manifest pattern (`messagePatterns`), of the message types the pattern lists |
+| `screen` | `group` interface id, `w`: `[[componentId, text, itemId, qty], ...]` | When an interface in the manifest's `screens` list loads, read two ticks later, and again when it changes |
+| `clog` | `obtained`: `[[itemId, count], ...]`; `page` | The collection log, read while open |
+| `npc` | `ev`: `spawn` or `gone`; `id`, `idx`, `tile` | Every `NpcSpawned` and `NpcDespawned` |
+| `obj` | `ev`, `id`, `tile`, `kind`: `game`, `wall`, `deco`, `ground` | Object spawns and despawns after the scene has loaded (scene-load spawns are skipped) |
+| `gitem` | `ev`, `id`, `qty`, `tile` | `ItemSpawned` and `ItemDespawned`. Never who dropped it |
+| `ping` | `world`, `ms` | World ping where the client measures it |
+
+Values the plugin cannot read are omitted, never guessed.
+
+### The name scrub
+
+Before any text from the game is queued (`msg.text`, `screen.w` text, `loot.name`, `act.tgt`), every
+substring equal to the name of a player the client knows of is replaced by `<player>`. That covers players in
+the scene, friends, the friends chat, the clan and the group. The local player's own name is left as it is.
+
+## The manifest
+
+```json
+{
+  "version": 3,
+  "varcInts": [ 171 ],
+  "varcStrs": [ ],
+  "screens": [ 621, 383 ],
+  "messagePatterns": [
+    { "id": "kc", "types": ["GAMEMESSAGE"], "re": "^Your (?<boss>.+?) (?:kill|chest|completion|success) count is: (?<count>[\\d,]+)\\.$" }
+  ],
+  "exclude": { "npcs": [], "objects": [], "groundItems": [] }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `version` | Increases on every change. |
+| `varcInts`, `varcStrs` | Client variable ids to read for `varc`. |
+| `screens` | Interface group ids read for `screen`. |
+| `messagePatterns` | Java regular expressions with named groups, each with the message types it applies to. |
+| `exclude` | NPC, object and ground item ids not to report (for noise only). |
+
+The manifest only holds ids, patterns and lists for the kinds above. It never contains code.
