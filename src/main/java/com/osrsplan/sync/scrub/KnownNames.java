@@ -14,8 +14,9 @@ import net.runelite.api.clan.ClanMember;
 import net.runelite.api.clan.ClanSettings;
 
 /**
- * Reads the names of every player the client knows of: players in the scene, friends, the
- * friends chat, the clan and guest clan, and the group. Client thread only.
+ * Reads the names of every player the client knows of: players in the scene, friends and
+ * friends chat members (with their previous names), the clan and guest clan, and the group.
+ * Players who have left the scene are kept by {@link RecentNames}. Client thread only.
  */
 public final class KnownNames
 {
@@ -77,6 +78,7 @@ public final class KnownNames
 			if (n != null)
 			{
 				add(names, n.getName());
+				add(names, n.getPrevName());
 			}
 		}
 	}
