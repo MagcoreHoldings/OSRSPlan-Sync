@@ -17,11 +17,11 @@ user setting.
 ### Submit
 
 - Request headers: `Content-Type: application/json`, `Content-Encoding: gzip`, `User-Agent: OSRSPlanSync/<plugin version>`.
-- The body is one gzip-compressed JSON object, the **batch** (below). At most 2 MB compressed and 32 MB uncompressed.
+- The body is one gzip-compressed JSON object, the **batch** (below). At most 2 MB compressed and 32 MB uncompressed. One event, serialized, is at most 4 MB and holds at most 100,000 arrays and objects (counted as `[` and `{` in its text, strings included), and `worldTypes` holds at most 32 names of at most 40 characters.
 - Responses:
   - `200 {"ok":true,"manifest":<version>}`: stored. When `manifest` differs from the plugin's copy, it fetches the manifest again.
   - `400`: malformed. The plugin drops the batch and does not retry it.
-  - `413`: too large. The plugin splits the batch in two and sends both halves.
+  - `413`: too large. The plugin splits the batch in two and sends both halves. A batch of one event that still gets `413` (an event over either per-event limit) is dropped and counted in `dropped`; the plugin also drops such an event itself before sending.
   - `429`: over the daily ceiling for this account or install. The plugin keeps the batch and retries after the `Retry-After` seconds.
   - `5xx` or a network error: the plugin keeps the batch and retries with backoff (30 s, doubling to 30 min).
 - The plugin holds unsent batches in memory, up to 64 MB. Past that the oldest batch is dropped and the next batch carries `"dropped": <count of events lost>`.
@@ -109,7 +109,8 @@ Values the plugin cannot read are omitted, never guessed.
 
 ### The name scrub
 
-Before an event is queued, every string in it, at any depth, passes the scrub: values and object keys alike.
+Before an event is queued, every string in it, at any depth, passes the scrub: values, and the keys of objects
+nested inside it. The event's own field names (the ones this document defines) are not scrubbed.
 The only strings left alone are these fields at the top level of these kinds, which hold ids, enum names and
 fixed tokens: `k` (every kind); `session.state`; `loot.src`; `hit.to` and `hit.type`; `act.type`; `ge.state`;
 `npc.ev`, `obj.ev`, `obj.kind` and `gitem.ev`; the skill names in `stats.s` and `xp.s`.
