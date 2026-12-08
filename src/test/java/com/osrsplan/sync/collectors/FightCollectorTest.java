@@ -238,14 +238,30 @@ public class FightCollectorTest
 			new ProjectileView(11, npc(5), ActorRef.self(-1), null, ME, 100));
 		h.tick();
 		assertEquals("[[1,[3225,3218,0],[3222,3218,0]],[2,[3222,3218,0],[3225,3218,0]],"
-			+ "[8,[3230,3230,0],[3225,3218,0]],[9,[3230,3230,0],[3222,3218,0]],"
+			+ "[7,[3225,3218,0],[3230,3230,0]],[9,[3230,3230,0],[3222,3218,0]],"
 			+ "[10,[3222,3218,0],[3230,3230,0]]]", last().get("proj").toString());
+	}
+
+	@Test
+	public void anotherPlayersThrallOrCannonIsNotLocated()
+	{
+		h.game.npc(5, 2042, -1, -1, NPC_TILE, true);
+		fight.interacting(npc(5), ActorRef.self(-1));
+		ActorRef thrall = ActorRef.npc(10886, 12);
+		h.game.projectiles = Arrays.asList(
+			new ProjectileView(1, thrall, npc(5), ELSEWHERE, NPC_TILE, 100),
+			new ProjectileView(2, null, npc(5), ELSEWHERE, NPC_TILE, 100),
+			new ProjectileView(3, npc(5), ActorRef.self(-1), NPC_TILE, ME, 100));
+		h.tick();
+		assertEquals("a thrall outside the fight and a sourceless shot at the NPC are dropped",
+			"[[3,[3225,3218,0],[3222,3218,0]]]", last().get("proj").toString());
 	}
 
 	@Test
 	public void eachProjectileIsSentOnceOnTheFirstTickItIsSeen()
 	{
-		fight.hitsplat(ActorRef.self(-1), false);
+		h.game.npc(5, 2042, -1, -1, NPC_TILE, true);
+		fight.interacting(npc(5), ActorRef.self(-1));
 		ProjectileView p = new ProjectileView(1, npc(5), ActorRef.self(-1), NPC_TILE, ME, 100);
 		h.game.projectiles = Arrays.asList(p);
 		h.tick();

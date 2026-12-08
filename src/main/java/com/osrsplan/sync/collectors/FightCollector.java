@@ -29,14 +29,16 @@ import net.runelite.client.eventbus.Subscribe;
  *
  * <p>Each event lists the NPCs the local player is interacting with or that are attacking the
  * local player ({@code [idx, id, anim, gfx, tile, wv]}: {@code gfx} every spot animation on the NPC,
- * {@code tile} null when unknown, {@code wv} -1 in the top-level world view); the projectiles aimed at the local player or at one of those NPCs, or fired by the
- * local player, each sent once, on the first tick it is seen ({@code [id, srcTile, dstTile]});
+ * {@code tile} null when unknown, {@code wv} -1 in the top-level world view); the projectiles fired
+ * by the local player or by one of those NPCs, or with no source and aimed at the local player, each
+ * sent once, on the first tick it is seen ({@code [id, srcTile, dstTile]});
  * the active prayers' varbit ids; and the special attack energy in tenths of a percent.
  *
  * <p>Nothing about another player: a projectile fired by or aimed at another player is never
- * listed, and hitsplats on other players are not signals. NPCs that target the local player are
- * learnt from {@code InteractingChanged} and dropped on despawn or once they stop, so no tick scans
- * the scene.
+ * listed, nor one from an NPC outside the fight (another player's thrall) or with no source aimed
+ * elsewhere (another player's cannon); and hitsplats on other players are not signals. NPCs that
+ * target the local player are learnt from {@code InteractingChanged} and dropped on despawn or once
+ * they stop, so no tick scans the scene.
  */
 public class FightCollector implements Collector
 {
@@ -199,7 +201,7 @@ public class FightCollector implements Collector
 
 	/**
 	 * A projectile is listed when neither end is another player, both tiles are known, and it is
-	 * aimed at the local player or a listed NPC, or fired by the local player.
+	 * fired by the local player or a listed NPC, or has no source and is aimed at the local player.
 	 */
 	static boolean listable(ProjectileView p, Set<Long> listed)
 	{
@@ -215,11 +217,11 @@ public class FightCollector implements Collector
 		{
 			return false;
 		}
-		if (src != null && src.isSelf())
+		if (src != null)
 		{
-			return true;
+			return src.isSelf() || (src.isNpc() && listed.contains(src.key()));
 		}
-		return dst != null && (dst.isSelf() || (dst.isNpc() && listed.contains(dst.key())));
+		return dst != null && dst.isSelf();
 	}
 
 	@Override
