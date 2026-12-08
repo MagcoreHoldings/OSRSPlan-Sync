@@ -20,7 +20,8 @@ import net.runelite.client.eventbus.Subscribe;
  * client itself holds for an empty slot, also when the container got shorter (the bank does). The
  * changes to one container within one tick go out as one event, at the end of the tick. Changes that
  * come before the account is known (as the game loads the containers at login) are held, as one net
- * change per container with the time of its first change, and sent once it is known.
+ * change per container with the time of its first change, and sent once it is known. Held changes
+ * are kept across the login or hop itself; only a logout drops them.
  *
  * <p>The other side of a trade (a container id with {@link #OTHER_PLAYER} set) is another player's
  * offer and is never read.
@@ -108,7 +109,7 @@ public class InvCollector implements Collector
 	@Override
 	public void onHop()
 	{
-		reset();
+		known.clear();
 	}
 
 	@Override

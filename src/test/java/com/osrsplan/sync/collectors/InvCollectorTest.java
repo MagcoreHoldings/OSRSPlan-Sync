@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.osrsplan.sync.collect.Harness;
 import java.util.ArrayList;
 import java.util.List;
+import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.gameval.InventoryID;
 import org.junit.Test;
@@ -175,6 +176,23 @@ public class InvCollectorTest
 		assertEquals("one net change per container", Harness.list("93:full:[[0,995,250]]", "94:full:[[0,1127,1]]"),
 			sent());
 		assertEquals("with the tick of its first change", first, h.events("inv").get(0).get("tk").getAsInt());
+	}
+
+	@Test
+	public void changesHeldDuringAHopSurviveIt()
+	{
+		h.session.onGameState(GameState.HOPPING);
+		h.game.accountHash = -1;
+		h.session.onIdentityChanged();
+		inv.changed(InventoryID.INV, items(995, 100));
+		h.game.world = 330;
+		h.session.onGameState(GameState.LOGGED_IN);
+		h.tick();
+		assertTrue(h.events("inv").isEmpty());
+
+		h.game.accountHash = 8402115936220170631L;
+		h.tick();
+		assertEquals(Harness.list("93:full:[[0,995,100]]"), sent());
 	}
 
 	@Test
