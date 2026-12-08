@@ -112,7 +112,7 @@ public class OSRSPlanSyncPlugin extends Plugin
 		GameReader game = new ClientGameReader(client);
 		IdentityTracker identity = new IdentityTracker(game);
 		RecentNames recentNames = new RecentNames(System::currentTimeMillis);
-		SyncContext context = new SyncContext(client, game, batcher, manifests, identity, recentNames,
+		SyncContext context = new SyncContext(game, batcher, manifests, identity, recentNames,
 			System::currentTimeMillis);
 
 		List<Collector> collectors = Arrays.asList(
