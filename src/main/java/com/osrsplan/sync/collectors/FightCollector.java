@@ -3,6 +3,7 @@ package com.osrsplan.sync.collectors;
 import com.google.gson.JsonArray;
 import com.osrsplan.sync.collect.ActorRef;
 import com.osrsplan.sync.collect.Collector;
+import com.osrsplan.sync.collect.Dialogue;
 import com.osrsplan.sync.collect.GameReader;
 import com.osrsplan.sync.collect.NpcView;
 import com.osrsplan.sync.collect.ProjectileView;
@@ -21,11 +22,14 @@ import net.runelite.client.eventbus.Subscribe;
 /**
  * {@code fight}: one event a tick while in combat, which is from a combat signal until
  * {@link #WINDOW} ticks after the last one. The signals: a hitsplat on the local player, one of the
- * local player's own hitsplats on an NPC, and an NPC whose interacting target is the local player.
+ * local player's own hitsplats on an NPC, and an NPC whose interacting target is the local player,
+ * unless a conversation with that NPC is open (its chat head is shown, or the local player is
+ * interacting with it while the chatbox shows a conversation): an NPC turns to face the player it
+ * talks to.
  *
- * <p>Each event lists the NPCs the local player is interacting with or that are interacting with
- * the local player ({@code [idx, id, anim, gfx, tile]}, {@code gfx} -1 when the NPC has no spot
- * animation); the projectiles aimed at the local player or at one of those NPCs, or fired by the
+ * <p>Each event lists the NPCs the local player is interacting with or that are attacking the
+ * local player ({@code [idx, id, anim, gfx, tile, wv]}: {@code gfx} every spot animation on the NPC,
+ * {@code tile} null when unknown, {@code wv} -1 in the top-level world view); the projectiles aimed at the local player or at one of those NPCs, or fired by the
  * local player, each sent once, on the first tick it is seen ({@code [id, srcTile, dstTile]});
  * the active prayers' varbit ids; and the special attack energy in tenths of a percent.
  *
@@ -129,11 +133,13 @@ public class FightCollector implements Collector
 		JsonArray npcs = new JsonArray();
 		Set<Long> listed = new HashSet<>();
 		boolean inst = false;
+		Dialogue dialogue = null;
+		boolean dialogueRead = false;
 		for (long key : keys)
 		{
 			NpcView v = game.npc(ActorRef.viewOf(key), ActorRef.idxOf(key));
-			boolean attacking = v != null && v.isTargetsLocal();
-			if (!attacking)
+			boolean targeting = v != null && v.isTargetsLocal();
+			if (!targeting)
 			{
 				attackers.remove(key);
 			}
@@ -141,13 +147,24 @@ public class FightCollector implements Collector
 			{
 				continue;
 			}
+			boolean isTarget = targetKey != null && key == targetKey;
+			boolean attacking = false;
+			if (targeting)
+			{
+				if (!dialogueRead)
+				{
+					dialogue = game.dialogue();
+					dialogueRead = true;
+				}
+				attacking = dialogue == null || !dialogue.isWith(v, isTarget);
+			}
 			if (attacking)
 			{
 				signal();
 			}
-			if (attacking || (targetKey != null && key == targetKey))
+			if (attacking || isTarget)
 			{
-				npcs.add(Events.fightNpc(v.getIdx(), v.getId(), v.getAnim(), v.getGfx(), v.getTile()));
+				npcs.add(Events.fightNpc(v.getIdx(), v.getId(), v.getAnim(), v.getGfx(), v.getTile(), v.getView()));
 				listed.add(key);
 				inst |= v.getTile() != null && v.getTile().isInst();
 			}

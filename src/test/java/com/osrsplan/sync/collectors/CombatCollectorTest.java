@@ -64,6 +64,30 @@ public class CombatCollectorTest
 	}
 
 	@Test
+	public void otherPlayersHitsplatsOnAnNpcAreNotSent()
+	{
+		combat.hit(goblin(41), HitsplatID.DAMAGE_OTHER, 9, false);
+		combat.hit(goblin(41), HitsplatID.BLOCK_OTHER, 0, false);
+		assertTrue(h.events("hit").isEmpty());
+		combat.hit(goblin(41), HitsplatID.DAMAGE_ME, 2, true);
+		assertEquals(1, h.events("hit").size());
+	}
+
+	@Test
+	public void anNpcOutsideTheTopLevelWorldCarriesItsWorldView()
+	{
+		ActorRef onBoat = ActorRef.npc(3029, 41, 7, "Goblin", 2, -1);
+		combat.hit(onBoat, HitsplatID.DAMAGE_ME, 5, true);
+		combat.died(onBoat, () -> NPC_TILE);
+		JsonObject hit = Harness.wire(h.events("hit").get(0));
+		assertEquals(Harness.sorted("k", "t", "tk", "to", "id", "idx", "wv", "amt", "type", "mine"), Harness.fields(hit));
+		assertEquals(7, hit.get("wv").getAsInt());
+		JsonObject kill = Harness.wire(h.events("kill").get(0));
+		assertEquals(Harness.sorted("k", "t", "tk", "id", "idx", "wv", "tile", "hits", "dmg"), Harness.fields(kill));
+		assertEquals(7, kill.get("wv").getAsInt());
+	}
+
+	@Test
 	public void aKillIsSentForAnNpcThePlayerHitWithTheirOwnHitsAndDamage()
 	{
 		combat.hit(goblin(41), HitsplatID.DAMAGE_ME, 4, true);

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.osrsplan.sync.collect.ActorRef;
+import com.osrsplan.sync.collect.Dialogue;
 import com.osrsplan.sync.collect.Harness;
 import com.osrsplan.sync.collect.ProjectileView;
 import com.osrsplan.sync.event.Tile;
@@ -50,6 +51,7 @@ public class FightCollectorTest
 	{
 		h.ticks(20);
 		assertTrue(h.events("fight").isEmpty());
+		assertEquals("the chatbox is read only for an NPC targeting the player", 0, h.game.dialogueReads);
 	}
 
 	@Test
@@ -98,7 +100,7 @@ public class FightCollectorTest
 		h.tick();
 		JsonObject e = last();
 		assertEquals(Harness.sorted("k", "t", "tk", "npc", "proj", "prayers", "spec"), Harness.fields(e));
-		assertEquals("[[5,2042,5069,1046,[3225,3218,0]]]", e.get("npc").toString());
+		assertEquals("[[5,2042,5069,[1046],[3225,3218,0],-1]]", e.get("npc").toString());
 	}
 
 	@Test
@@ -108,7 +110,7 @@ public class FightCollectorTest
 		h.game.localTarget = npc(7);
 		fight.hitsplat(npc(7), true);
 		h.tick();
-		assertEquals("gfx -1 when none", "[[7,3029,-1,-1,[3225,3218,0]]]", last().get("npc").toString());
+		assertEquals("gfx empty when none", "[[7,3029,-1,[],[3225,3218,0],-1]]", last().get("npc").toString());
 	}
 
 	@Test
@@ -150,6 +152,71 @@ public class FightCollectorTest
 		fight.interacting(ActorRef.player(), ActorRef.self(-1));
 		h.ticks(3);
 		assertTrue(h.events("fight").isEmpty());
+	}
+
+	@Test
+	public void everySpotAnimationAndTheWorldViewAreListed()
+	{
+		h.game.npc(7, 5, 2042, 5069, Arrays.asList(1046, 2141), null, true);
+		fight.interacting(ActorRef.npc(2042, 5, 7, null, -1, -1), ActorRef.self(-1));
+		h.tick();
+		assertEquals("an unknown tile is null, so wv keeps its place", "[[5,2042,5069,[1046,2141],null,7]]",
+			last().get("npc").toString());
+	}
+
+	@Test
+	public void anNpcTalkingToThePlayerOpensNoFight()
+	{
+		h.game.npc(5, 2042, -1, -1, NPC_TILE, true);
+		fight.interacting(npc(5), ActorRef.self(-1));
+		h.game.localTarget = npc(5);
+		h.game.dialogue = Dialogue.OPEN;
+		h.ticks(3);
+		assertTrue("the player is talking to it", h.events("fight").isEmpty());
+
+		h.game.localTarget = null;
+		h.game.dialogue = new Dialogue(2042, -1);
+		h.ticks(3);
+		assertTrue("its chat head is shown", h.events("fight").isEmpty());
+
+		h.game.dialogue = new Dialogue(-1, 5);
+		h.ticks(3);
+		assertTrue("its chat head is shown by index", h.events("fight").isEmpty());
+
+		h.game.dialogue = null;
+		h.tick();
+		assertEquals("still targeting the player once the conversation closes", 1, h.events("fight").size());
+	}
+
+	@Test
+	public void anNpcTalkingToThePlayerDoesNotExtendAFight()
+	{
+		fight.hitsplat(ActorRef.self(-1), false);
+		h.game.npc(5, 2042, -1, -1, NPC_TILE, true);
+		fight.interacting(npc(5), ActorRef.self(-1));
+		h.game.localTarget = npc(5);
+		h.game.dialogue = Dialogue.OPEN;
+		h.ticks(20);
+		assertEquals(FightCollector.WINDOW, h.events("fight").size());
+		assertEquals("listed as the player's target while the fight lasts", "[[5,2042,-1,[],[3225,3218,0],-1]]",
+			last().get("npc").toString());
+	}
+
+	@Test
+	public void anotherNpcAttackingDuringAConversationIsASignal()
+	{
+		h.game.npc(5, 2042, -1, -1, NPC_TILE, true);
+		h.game.npc(6, 3029, -1, -1, NPC_TILE, true);
+		fight.interacting(npc(5), ActorRef.self(-1));
+		fight.interacting(ActorRef.npc(3029, 6), ActorRef.self(-1));
+		h.game.localTarget = npc(5);
+		h.game.dialogue = new Dialogue(2042, -1);
+		h.tick();
+		assertEquals("[[5,2042,-1,[],[3225,3218,0],-1],[6,3029,-1,[],[3225,3218,0],-1]]",
+			last().get("npc").toString());
+		h.game.npc(6, 3029, -1, -1, NPC_TILE, false);
+		h.ticks(FightCollector.WINDOW + 3);
+		assertEquals(FightCollector.WINDOW + 1, h.events("fight").size());
 	}
 
 	@Test

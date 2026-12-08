@@ -67,6 +67,9 @@ public interface GameReader extends NameSource
 	/** The actor the local player is interacting with, or null. */
 	ActorRef localTarget();
 
+	/** The conversation open in the chatbox, or null when none is. */
+	Dialogue dialogue();
+
 	/** Every projectile in flight, with tiles in the top-level world view. */
 	List<ProjectileView> projectiles();
 

@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import net.runelite.api.Skill;
+import net.runelite.api.WorldView;
 
 /**
  * Builds events with the field names of the protocol. Every event has {@code k}, {@code t} and
@@ -340,11 +341,25 @@ public final class Events
 		return o;
 	}
 
-	public static JsonObject kill(long t, int tk, int id, int idx, Tile tile, int hits, int dmg)
+	/**
+	 * Writes an NPC reference: {@code id}, {@code idx}, and {@code wv} when the NPC is outside the
+	 * top-level world view ({@code idx} is only unique within its view). Every kind that names an
+	 * NPC by index uses this.
+	 */
+	public static void putNpc(JsonObject o, int id, int idx, int view)
 	{
-		JsonObject o = base(KILL, t, tk);
 		o.addProperty("id", id);
 		o.addProperty("idx", idx);
+		if (view != WorldView.TOPLEVEL)
+		{
+			o.addProperty("wv", view);
+		}
+	}
+
+	public static JsonObject kill(long t, int tk, int id, int idx, int view, Tile tile, int hits, int dmg)
+	{
+		JsonObject o = base(KILL, t, tk);
+		putNpc(o, id, idx, view);
 		putTile(o, "tile", tile);
 		o.addProperty("hits", hits);
 		o.addProperty("dmg", dmg);
@@ -363,30 +378,36 @@ public final class Events
 	}
 
 	/** A hitsplat on an NPC. */
-	public static JsonObject hitNpc(long t, int tk, int id, int idx, int amt, int type, boolean mine)
+	public static JsonObject hitNpc(long t, int tk, int id, int idx, int view, int amt, int type, boolean mine)
 	{
 		JsonObject o = base(HIT, t, tk);
 		o.addProperty("to", HIT_NPC);
-		o.addProperty("id", id);
-		o.addProperty("idx", idx);
+		putNpc(o, id, idx, view);
 		o.addProperty("amt", amt);
 		o.addProperty("type", type);
 		o.addProperty("mine", mine);
 		return o;
 	}
 
-	/** One {@code fight.npc} row: {@code [idx, id, anim, gfx, tile]}, the tile left off when unknown. */
-	public static JsonArray fightNpc(int idx, int id, int anim, int gfx, Tile tile)
+	/**
+	 * One {@code fight.npc} row: {@code [idx, id, anim, gfx, tile, wv]}. {@code gfx} lists every spot
+	 * animation on the NPC; {@code tile} is null when unknown, since {@code wv} follows it; {@code wv}
+	 * is -1 for the top-level world view.
+	 */
+	public static JsonArray fightNpc(int idx, int id, int anim, List<Integer> gfx, Tile tile, int view)
 	{
 		JsonArray a = new JsonArray();
 		a.add(idx);
 		a.add(id);
 		a.add(anim);
-		a.add(gfx);
-		if (tile != null)
+		JsonArray g = new JsonArray();
+		for (Integer s : gfx)
 		{
-			a.add(tile.toJson());
+			g.add(s);
 		}
+		a.add(g);
+		a.add(tile == null ? JsonNull.INSTANCE : tile.toJson());
+		a.add(view == WorldView.TOPLEVEL ? -1 : view);
 		return a;
 	}
 

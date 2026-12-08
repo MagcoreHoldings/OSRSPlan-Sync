@@ -39,6 +39,9 @@ public class FakeGame implements GameReader
 	public List<ProjectileView> projectiles = new ArrayList<>();
 	public List<Integer> prayers = new ArrayList<>();
 	public int spec = 1000;
+	/** The open conversation, or null. */
+	public Dialogue dialogue;
+	public int dialogueReads;
 
 	public FakeGame()
 	{
@@ -157,10 +160,17 @@ public class FakeGame implements GameReader
 		return npcs.get(ActorRef.key(view, idx));
 	}
 
-	/** Puts an NPC in the top-level view. */
+	/** Puts an NPC in the top-level view, with one spot animation, or none for -1. */
 	public NpcView npc(int idx, int id, int anim, int gfx, Tile tile, boolean targetsLocal)
 	{
-		NpcView v = new NpcView(idx, ActorRef.TOP_LEVEL, id, anim, gfx, tile, targetsLocal);
+		return npc(ActorRef.TOP_LEVEL, idx, id, anim, gfx == -1 ? new ArrayList<>() : Arrays.asList(gfx), tile,
+			targetsLocal);
+	}
+
+	/** Puts an NPC in a world view. */
+	public NpcView npc(int view, int idx, int id, int anim, List<Integer> gfx, Tile tile, boolean targetsLocal)
+	{
+		NpcView v = new NpcView(idx, view, id, anim, gfx, tile, targetsLocal);
 		npcs.put(v.key(), v);
 		return v;
 	}
@@ -169,6 +179,13 @@ public class FakeGame implements GameReader
 	public ActorRef localTarget()
 	{
 		return localTarget;
+	}
+
+	@Override
+	public Dialogue dialogue()
+	{
+		dialogueReads++;
+		return dialogue;
 	}
 
 	@Override

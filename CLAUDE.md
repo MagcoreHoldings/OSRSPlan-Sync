@@ -8,13 +8,15 @@
 - `OSRSPlanSyncPlugin`: wiring. Builds everything in `startUp`, tears it down in `shutDown`, forwards game events.
 - `OSRSPlanSyncConfig`: hidden values only (`installId`, `seq`). No visible settings.
 - `Protocol`: protocol constants, the plugin version (one place), the base URL (`-Dosrsplansync.baseUrl`).
-- `event/`: `Events` (one builder per event kind, the protocol's field names), `Tile`, `StatRow`.
+- `event/`: `Events` (one builder per event kind, the protocol's field names; `putNpc` writes `id`, `idx` and `wv`
+  for any kind that names an NPC), `Tile`, `StatRow`.
 - `collect/`: `Collector` (lifecycle hooks), `SyncContext` (what collectors use: `game`, `emit`, `localTile`,
   `manifest`, `accountLoaded`), `SyncSession` (login, hop, logout, shutdown; closes batches), `IdentityTracker`,
   `GameReader` (every client read collectors make; tests use a fake) with `ClientGameReader` on the client,
   the values it hands out (`ActorRef`: the local player, an NPC, or another player with nothing about them;
-  `NpcView`; `ProjectileView`), `SnapshotGate` (when a login snapshot is taken and checked), and the small
-  testable rules `SessionTracker`, `IdleTracker`, `StatTracker`, `TickGroup`.
+  `NpcView`; `ProjectileView`; `Dialogue`, the conversation open in the chatbox), `SnapshotGate` (when a login
+  snapshot is taken and checked), and the small testable rules `SessionTracker`, `IdleTracker`, `StatTracker`,
+  `TickGroup`.
 - `collectors/`: one class per kind: `SessionCollector`, `VarsCollector`, `StatsCollector` (`stats` and `xp`),
   `PosCollector`, `AnimCollector`, `ActCollector`, `InvCollector`, `LootCollector`, `CombatCollector` (`hit`,
   `kill`, `death`), `FightCollector`, `GeCollector`. Each subscribes to the client event and hands plain values
@@ -26,7 +28,8 @@
 - `net/`: `HttpTransport` (the HTTP seam tests replace), `OkHttpTransport`, `HttpResult`.
 - `manifest/`: `Manifest`, `MessagePattern`, `ManifestClient`.
 - `scrub/`: `NameScrubber` (markup removal, then names matched as whole words ignoring case and separators),
-  `KnownNames` (names the client knows now, read through `NameSource`, which `GameReader` extends),
+  `KnownNames` (names the client knows now, ignore list included, read through `NameSource`, which `GameReader`
+  extends),
   `RecentNames` (players who left the scene in the last five minutes).
 
 Adding an event kind: a builder in `event/Events`, a `Collector` in `collectors/`, one line in the plugin's

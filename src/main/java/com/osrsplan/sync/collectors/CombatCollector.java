@@ -19,8 +19,9 @@ import net.runelite.client.eventbus.Subscribe;
 /**
  * {@code hit}, {@code kill} and {@code death}.
  *
- * <p>{@code hit}: every hitsplat on the local player ({@code self}) or on an NPC ({@code npc}, with
- * its id and index). A hitsplat on another player is never sent.
+ * <p>{@code hit}: every hitsplat on the local player ({@code self}), and the local player's own
+ * hitsplats ({@code isMine}) on an NPC ({@code npc}, with its id, index and world view). Other
+ * players' hitsplats on NPCs, and any hitsplat on another player, are never sent.
  *
  * <p>{@code kill}: the death of an NPC that took at least one of the local player's own hitsplats
  * ({@code isMine}) since it spawned, with the number of those hitsplats and their damage. Counts are
@@ -81,13 +82,14 @@ public class CombatCollector implements Collector
 			ctx.emit(Events.hitSelf(now, tick, amount, type, isMine));
 			return;
 		}
-		ctx.emit(Events.hitNpc(now, tick, to.getId(), to.getIdx(), amount, type, isMine));
-		if (isMine)
+		if (!isMine)
 		{
-			int[] c = mine.computeIfAbsent(to.key(), k -> new int[2]);
-			c[0]++;
-			c[1] += amount;
+			return;
 		}
+		ctx.emit(Events.hitNpc(now, tick, to.getId(), to.getIdx(), to.getView(), amount, type, isMine));
+		int[] c = mine.computeIfAbsent(to.key(), k -> new int[2]);
+		c[0]++;
+		c[1] += amount;
 	}
 
 	/**
@@ -108,7 +110,8 @@ public class CombatCollector implements Collector
 			int[] c = mine.remove(who.key());
 			if (c != null)
 			{
-				ctx.emit(Events.kill(ctx.now(), ctx.tick(), who.getId(), who.getIdx(), tile.get(), c[0], c[1]));
+				ctx.emit(Events.kill(ctx.now(), ctx.tick(), who.getId(), who.getIdx(), who.getView(), tile.get(),
+					c[0], c[1]));
 			}
 		}
 	}

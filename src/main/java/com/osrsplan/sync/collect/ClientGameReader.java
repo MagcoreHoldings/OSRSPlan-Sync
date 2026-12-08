@@ -27,7 +27,10 @@ import net.runelite.api.clan.ClanMember;
 import net.runelite.api.clan.ClanSettings;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.api.widgets.Widget;
+import net.runelite.api.widgets.WidgetModelType;
 import net.runelite.client.config.RuneScapeProfileType;
 
 /**
@@ -170,7 +173,7 @@ public class ClientGameReader implements GameReader
 	private static int viewId(Actor actor)
 	{
 		WorldView view = actor.getWorldView();
-		return view == null ? ActorRef.TOP_LEVEL : view.getId();
+		return view == null || view.isTopLevel() ? ActorRef.TOP_LEVEL : view.getId();
 	}
 
 	@Override
@@ -192,7 +195,7 @@ public class ClientGameReader implements GameReader
 	@Override
 	public NpcView npc(int view, int idx)
 	{
-		WorldView wv = client.getWorldView(view);
+		WorldView wv = view == ActorRef.TOP_LEVEL ? client.getTopLevelWorldView() : client.getWorldView(view);
 		if (wv == null)
 		{
 			return null;
@@ -203,22 +206,26 @@ public class ClientGameReader implements GameReader
 			return null;
 		}
 		Player local = client.getLocalPlayer();
-		return new NpcView(idx, view, npc.getId(), npc.getAnimation(), spotAnim(npc), tile(npc),
+		return new NpcView(idx, view, npc.getId(), npc.getAnimation(), spotAnims(npc), tile(npc),
 			local != null && npc.getInteracting() == local);
 	}
 
-	/** One spot animation on the actor (the first the client lists), or -1. */
-	private static int spotAnim(Actor actor)
+	/** Every spot animation on the actor, in the order the client lists them. */
+	private static List<Integer> spotAnims(Actor actor)
 	{
+		List<Integer> ids = new ArrayList<>();
 		IterableHashTable<ActorSpotAnim> anims = actor.getSpotAnims();
 		if (anims != null)
 		{
 			for (ActorSpotAnim a : anims)
 			{
-				return a.getId();
+				if (a != null)
+				{
+					ids.add(a.getId());
+				}
 			}
 		}
-		return -1;
+		return ids;
 	}
 
 	@Override
@@ -226,6 +233,31 @@ public class ClientGameReader implements GameReader
 	{
 		Player local = client.getLocalPlayer();
 		return local == null ? null : actor(local.getInteracting());
+	}
+
+	@Override
+	public Dialogue dialogue()
+	{
+		Widget head = shown(InterfaceID.ChatLeft.HEAD);
+		if (head != null)
+		{
+			int type = head.getModelType();
+			return new Dialogue(type == WidgetModelType.NPC_CHATHEAD ? head.getModelId() : -1,
+				type == WidgetModelType.NPC_INDEX_CHATHEAD ? head.getModelId() : -1);
+		}
+		if (shown(InterfaceID.ChatLeft.UNIVERSE) != null || shown(InterfaceID.ChatRight.UNIVERSE) != null
+			|| shown(InterfaceID.Chatmenu.UNIVERSE) != null)
+		{
+			return Dialogue.OPEN;
+		}
+		return null;
+	}
+
+	/** The component, when it is loaded and not hidden. */
+	private Widget shown(int component)
+	{
+		Widget w = client.getWidget(component);
+		return w == null || w.isHidden() ? null : w;
 	}
 
 	@Override
