@@ -15,6 +15,7 @@ import java.util.List;
 import net.runelite.api.Client;
 import net.runelite.api.GameObject;
 import net.runelite.api.IndexedObjectSet;
+import net.runelite.api.ItemLayer;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.Player;
@@ -159,27 +160,107 @@ public class ClientGameReaderOwnerTest
 		assertTrue("an owner the client adds later", reader.othersItem(item));
 	}
 
-	@Test
-	public void anObjectHasATileOnlyInTheTopLevelWorld()
+	private static final Tile HERE = new Tile(3222, 3218, 0, false);
+
+	private GameObject object(WorldView view)
 	{
+		int viewId = view.getId();
 		GameObject o = mock(GameObject.class);
-		when(o.getWorldView()).thenReturn(top);
-		when(o.getLocalLocation()).thenReturn(new LocalPoint(6400, 6400, -1));
+		when(o.getWorldView()).thenReturn(view);
+		when(o.getLocalLocation()).thenReturn(new LocalPoint(6400, 6400, viewId));
 		when(o.getWorldLocation()).thenReturn(new WorldPoint(3222, 3218, 0));
-		assertEquals(new Tile(3222, 3218, 0, false), reader.objectTile(o));
-		when(o.getWorldView()).thenReturn(boat);
-		assertNull(reader.objectTile(o));
+		return o;
 	}
 
 	@Test
-	public void aGroundItemHasATileOnlyInTheTopLevelWorld()
+	public void anObjectInTheTopLevelWorldCarriesNoWorldView()
 	{
+		ScenePoint at = reader.objectPoint(object(top));
+		assertEquals(new ScenePoint(HERE, ActorRef.TOP_LEVEL), at);
+		assertTrue(at.isTopLevel());
+	}
+
+	@Test
+	public void anObjectOnOurOwnBoatOrNobodysCarriesTheBoatsView()
+	{
+		when(boatEntity.getOwnerType()).thenReturn(2);
+		assertEquals(new ScenePoint(HERE, 7), reader.objectPoint(object(boat)));
+		when(boatEntity.getOwnerType()).thenReturn(0);
+		assertEquals(new ScenePoint(HERE, 7), reader.objectPoint(object(boat)));
+	}
+
+	@Test
+	public void anObjectOnAnotherPlayersBoatIsNotPlaced()
+	{
+		when(boatEntity.getOwnerType()).thenReturn(1);
+		assertNull(reader.objectPoint(object(boat)));
+	}
+
+	@Test
+	public void anObjectOnABoatWhoseOwnerCannotBeReadIsNotPlaced()
+	{
+		when(boatEntity.getOwnerType()).thenReturn(2);
+		when(boat.getId()).thenReturn(8);
+		assertNull(reader.objectPoint(object(boat)));
+	}
+
+	private net.runelite.api.Tile ground(WorldView view, boolean layer)
+	{
+		int viewId = view.getId();
 		net.runelite.api.Tile t = mock(net.runelite.api.Tile.class);
-		when(t.getLocalLocation()).thenReturn(new LocalPoint(6400, 6400, 7));
+		when(t.getLocalLocation()).thenReturn(new LocalPoint(6400, 6400, viewId));
 		when(t.getWorldLocation()).thenReturn(new WorldPoint(3222, 3218, 0));
-		assertEquals(new Tile(3222, 3218, 0, false), reader.groundTile(t));
-		when(client.getWorldView(7)).thenReturn(boat);
-		assertNull(reader.groundTile(t));
+		if (layer)
+		{
+			ItemLayer items = mock(ItemLayer.class);
+			when(items.getWorldView()).thenReturn(view);
+			when(t.getItemLayer()).thenReturn(items);
+		}
+		else
+		{
+			when(client.getWorldView(viewId)).thenReturn(view);
+		}
+		return t;
+	}
+
+	@Test
+	public void aGroundItemInTheTopLevelWorldCarriesNoWorldView()
+	{
+		assertEquals(new ScenePoint(HERE, ActorRef.TOP_LEVEL), reader.groundPoint(ground(top, true)));
+		assertEquals(new ScenePoint(HERE, ActorRef.TOP_LEVEL), reader.groundPoint(ground(top, false)));
+	}
+
+	@Test
+	public void aGroundItemOnOurOwnBoatCarriesTheBoatsView()
+	{
+		when(boatEntity.getOwnerType()).thenReturn(2);
+		assertEquals("from the item layer", new ScenePoint(HERE, 7), reader.groundPoint(ground(boat, true)));
+		assertEquals("from the tile's local point", new ScenePoint(HERE, 7), reader.groundPoint(ground(boat, false)));
+	}
+
+	@Test
+	public void aGroundItemOnAnotherPlayersBoatIsNotPlaced()
+	{
+		when(boatEntity.getOwnerType()).thenReturn(1);
+		assertNull(reader.groundPoint(ground(boat, true)));
+		assertNull(reader.groundPoint(ground(boat, false)));
+	}
+
+	@Test
+	public void aGroundItemOnABoatWhoseOwnerCannotBeReadIsNotPlaced()
+	{
+		when(boatEntity.getOwnerType()).thenReturn(2);
+		when(boat.getId()).thenReturn(8);
+		assertNull(reader.groundPoint(ground(boat, true)));
+		assertNull(reader.groundPoint(ground(boat, false)));
+	}
+
+	@Test
+	public void aGroundItemWhoseWorldViewIsUnknownIsNotPlaced()
+	{
+		net.runelite.api.Tile t = ground(boat, false);
+		when(client.getWorldView(7)).thenReturn(null);
+		assertNull(reader.groundPoint(t));
 	}
 
 	private Widget text(int id, String text)

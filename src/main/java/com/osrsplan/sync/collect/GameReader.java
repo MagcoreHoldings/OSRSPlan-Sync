@@ -118,16 +118,17 @@ public interface GameReader extends NameSource
 	Tile ownCannon();
 
 	/**
-	 * A scene object's tile (the template tile inside an instance), or null when the object is not
-	 * in the top-level world view.
+	 * Where a scene object is, in any world view: its tile (the template tile inside an instance)
+	 * and view. Null when it is on a boat another player owns (or whose owner cannot be read), or
+	 * when its view or tile is unknown.
 	 */
-	Tile objectTile(TileObject object);
+	ScenePoint objectPoint(TileObject object);
 
 	/**
-	 * A ground item's tile (the template tile inside an instance), or null when the tile is not in
-	 * the top-level world view.
+	 * Where a ground item's tile is, in any world view, on the same terms as
+	 * {@link #objectPoint}.
 	 */
-	Tile groundTile(net.runelite.api.Tile tile);
+	ScenePoint groundPoint(net.runelite.api.Tile tile);
 
 	/**
 	 * Whether a ground item is marked as anything but unowned or the local player's own (another

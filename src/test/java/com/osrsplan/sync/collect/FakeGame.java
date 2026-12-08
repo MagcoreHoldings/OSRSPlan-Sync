@@ -286,15 +286,15 @@ public class FakeGame implements GameReader
 	}
 
 	@Override
-	public Tile objectTile(TileObject object)
+	public ScenePoint objectPoint(TileObject object)
 	{
-		return actors().objectTile(object);
+		return actors().objectPoint(object);
 	}
 
 	@Override
-	public Tile groundTile(net.runelite.api.Tile tile)
+	public ScenePoint groundPoint(net.runelite.api.Tile tile)
 	{
-		return actors().groundTile(tile);
+		return actors().groundPoint(tile);
 	}
 
 	@Override

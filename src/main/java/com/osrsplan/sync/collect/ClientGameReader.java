@@ -14,6 +14,7 @@ import net.runelite.api.Actor;
 import net.runelite.api.ActorSpotAnim;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.ItemLayer;
 import net.runelite.api.IterableHashTable;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
@@ -421,27 +422,31 @@ public class ClientGameReader implements GameReader
 	}
 
 	@Override
-	public Tile objectTile(TileObject object)
+	public ScenePoint objectPoint(TileObject object)
 	{
 		WorldView view = object.getWorldView();
-		LocalPoint lp = object.getLocalLocation();
-		if (view == null || !view.isTopLevel() || lp == null)
-		{
-			return null;
-		}
-		return tile(view, () -> WorldPoint.fromLocalInstance(client, lp), object::getWorldLocation);
+		return ownedByAnotherPlayer(view) ? null : point(view, object.getLocalLocation(), object::getWorldLocation);
 	}
 
 	@Override
-	public Tile groundTile(net.runelite.api.Tile tile)
+	public ScenePoint groundPoint(net.runelite.api.Tile tile)
 	{
 		LocalPoint lp = tile.getLocalLocation();
-		WorldView view = lp == null ? null : client.getWorldView(lp.getWorldView());
-		if (view == null || !view.isTopLevel())
+		ItemLayer layer = tile.getItemLayer();
+		WorldView view = layer != null ? layer.getWorldView()
+			: lp == null ? null : client.getWorldView(lp.getWorldView());
+		return ownedByAnotherPlayer(view) ? null : point(view, lp, tile::getWorldLocation);
+	}
+
+	/** A point in {@code view}, or null when the view or point is unknown. */
+	private ScenePoint point(WorldView view, LocalPoint lp, Supplier<WorldPoint> world)
+	{
+		if (view == null || lp == null)
 		{
 			return null;
 		}
-		return tile(view, () -> WorldPoint.fromLocalInstance(client, lp), tile::getWorldLocation);
+		Tile t = tile(view, () -> WorldPoint.fromLocalInstance(client, lp), world);
+		return t == null ? null : new ScenePoint(t, view.isTopLevel() ? ActorRef.TOP_LEVEL : view.getId());
 	}
 
 	@Override

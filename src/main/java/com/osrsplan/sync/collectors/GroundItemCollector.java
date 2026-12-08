@@ -1,21 +1,22 @@
 package com.osrsplan.sync.collectors;
 
 import com.osrsplan.sync.collect.Collector;
+import com.osrsplan.sync.collect.ScenePoint;
 import com.osrsplan.sync.collect.SyncContext;
 import com.osrsplan.sync.event.Events;
-import com.osrsplan.sync.event.Tile;
 import net.runelite.api.TileItem;
 import net.runelite.api.events.ItemDespawned;
 import net.runelite.api.events.ItemSpawned;
 import net.runelite.client.eventbus.Subscribe;
 
 /**
- * {@code gitem}: ground items that appear or go in the top-level world view, with id, quantity and
- * tile. Who dropped an item is never sent.
+ * {@code gitem}: ground items that appear or go, in every world view, with id, quantity, tile and
+ * {@code wv} off the top level. Who dropped an item is never sent.
  *
  * <p>An item the client marks as another player's, or as their group's, is never sent, since it lies
  * where that player dropped it or killed something: only items with no owner and the local player's own
- * are. Items on a boat are left out too: the event carries no world view to place them.
+ * are. Nothing on a boat another player owns is sent, nor on a boat whose owner cannot be read
+ * ({@code GameReader.groundPoint} returns null for both).
  */
 public class GroundItemCollector implements Collector
 {
@@ -44,18 +45,18 @@ public class GroundItemCollector implements Collector
 		{
 			return;
 		}
-		seen(ev, item.getId(), item.getQuantity(), ctx.game().groundTile(at));
+		seen(ev, item.getId(), item.getQuantity(), ctx.game().groundPoint(at));
 	}
 
 	/**
-	 * @param tile null when the item is outside the top-level world view
+	 * @param at null when the item is on another player's boat or cannot be placed
 	 */
-	void seen(String ev, int id, int qty, Tile tile)
+	void seen(String ev, int id, int qty, ScenePoint at)
 	{
-		if (tile == null || ctx.manifest().getExcludeGroundItems().contains(id))
+		if (at == null || ctx.manifest().getExcludeGroundItems().contains(id))
 		{
 			return;
 		}
-		ctx.emit(Events.gitem(ctx.now(), ctx.tick(), ev, id, qty, tile));
+		ctx.emit(Events.gitem(ctx.now(), ctx.tick(), ev, id, qty, at.getTile(), at.getView()));
 	}
 }

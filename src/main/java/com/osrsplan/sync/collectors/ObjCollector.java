@@ -1,17 +1,23 @@
 package com.osrsplan.sync.collectors;
 
+import com.osrsplan.sync.collect.ActorRef;
 import com.osrsplan.sync.collect.Collector;
+import com.osrsplan.sync.collect.ScenePoint;
 import com.osrsplan.sync.collect.SyncContext;
 import com.osrsplan.sync.event.Events;
 import com.osrsplan.sync.event.Tile;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import net.runelite.api.TileObject;
+import net.runelite.api.WorldEntity;
+import net.runelite.api.WorldView;
 import net.runelite.api.events.DecorativeObjectDespawned;
 import net.runelite.api.events.DecorativeObjectSpawned;
 import net.runelite.api.events.GameObjectDespawned;
@@ -21,25 +27,34 @@ import net.runelite.api.events.GroundObjectSpawned;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WallObjectDespawned;
 import net.runelite.api.events.WallObjectSpawned;
+import net.runelite.api.events.WorldEntityDespawned;
+import net.runelite.api.events.WorldEntitySpawned;
+import net.runelite.api.events.WorldViewLoaded;
+import net.runelite.api.events.WorldViewUnloaded;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.client.eventbus.Subscribe;
 
 /**
  * {@code obj}: game, wall, decorative and ground objects that appear or go once the scene has
- * loaded, with id, tile and kind.
+ * loaded, in every world view, with id, tile, kind and {@code wv} off the top level.
  *
- * <p>A scene load builds the whole scene while the game state is {@code LOADING}, firing a spawn for
- * every object in it; those, and anything else while not {@code LOGGED_IN}, are skipped. Only the
- * top-level world view is read: the event carries no world view, and every other view is a boat.
+ * <p>Scene loads are skipped. The top-level scene is built while the game state is {@code LOADING},
+ * firing a spawn for every object in it; those, and anything else while not {@code LOGGED_IN}, are
+ * skipped. A boat's world view is built while logged in, when the boat comes into view, and torn down
+ * when it leaves: from its world entity's spawn or despawn, or its view's load or unload, until the end
+ * of the next tick ({@link #SETTLE_TICKS}), nothing in that view is sent.
  *
- * <p>An object a player put down marks where that player stood, so these are never sent:
+ * <p>Nothing on a boat another player owns is sent, nor on a boat whose owner cannot be read
+ * ({@code GameReader.objectPoint} returns null for both). An object a player put down marks where
+ * that player stood, so these are never sent either:
  * <ul>
  * <li>every object in {@link #PLAYER_PLACED}, whose owner the client does not tell apart;</li>
  * <li>a dwarf multicannon ({@link #CANNON}) unless it is the local player's own: it stands in the
  * area the cannon varps give, on the world where those varps were set while this plugin watched.
  * The answer waits for the end of the tick, so a varp that arrives just after its object counts. A
- * cannon leaving is sent only when its arrival was.</li>
+ * cannon leaving is sent only when its arrival was. The varps give a tile in the top-level world, so
+ * a cannon part in any other view is never sent.</li>
  * </ul>
  */
 public class ObjCollector implements Collector
@@ -110,8 +125,12 @@ public class ObjCollector implements Collector
 	static final int CANNON_SIZE = 3;
 	/** Ticks after the account loads before a cannon varp change counts as this world's cannon. */
 	static final int LOGIN_SETTLE_TICKS = 5;
+	/** Ticks after the one a boat's view loads or unloads in, during which nothing in it is sent. */
+	static final int SETTLE_TICKS = 1;
 
 	private final SyncContext ctx;
+	/** Boat views being built or torn down, with the last tick nothing in them is sent. */
+	private final Map<Integer, Integer> settling = new HashMap<>();
 	private final List<Seen> pendingCannon = new ArrayList<>();
 	/** Cannon parts whose arrival was sent. */
 	private final Set<Seen> sentCannon = new HashSet<>();
@@ -176,8 +195,54 @@ public class ObjCollector implements Collector
 	{
 		if (o != null && ctx.game().loggedIn())
 		{
-			seen(ev, kind, o.getId(), ctx.game().objectTile(o));
+			seen(ev, kind, o.getId(), ctx.game().objectPoint(o));
 		}
+	}
+
+	@Subscribe
+	public void onWorldEntitySpawned(WorldEntitySpawned e)
+	{
+		settle(e.getWorldEntity());
+	}
+
+	@Subscribe
+	public void onWorldEntityDespawned(WorldEntityDespawned e)
+	{
+		settle(e.getWorldEntity());
+	}
+
+	@Subscribe
+	public void onWorldViewLoaded(WorldViewLoaded e)
+	{
+		settle(e.getWorldView());
+	}
+
+	@Subscribe
+	public void onWorldViewUnloaded(WorldViewUnloaded e)
+	{
+		settle(e.getWorldView());
+	}
+
+	private void settle(WorldEntity entity)
+	{
+		if (entity != null)
+		{
+			settle(entity.getWorldView());
+		}
+	}
+
+	private void settle(WorldView view)
+	{
+		if (view != null && !view.isTopLevel())
+		{
+			settling(view.getId());
+		}
+	}
+
+	/** A boat's view is being built or torn down: nothing in it is sent until the end of the next tick. */
+	private void settling(int view)
+	{
+		settling.put(view, ctx.tick() + SETTLE_TICKS);
 	}
 
 	@Subscribe
@@ -203,21 +268,30 @@ public class ObjCollector implements Collector
 	}
 
 	/**
-	 * @param tile null when the object is outside the top-level world view
+	 * @param at null when the object is on another player's boat or cannot be placed
 	 */
-	void seen(String ev, String kind, int id, Tile tile)
+	void seen(String ev, String kind, int id, ScenePoint at)
 	{
-		if (tile == null || !ctx.game().loggedIn() || PLAYER_PLACED.contains(id)
+		if (at == null || !ctx.game().loggedIn() || isSettling(at.getView()) || PLAYER_PLACED.contains(id)
 			|| ctx.manifest().getExcludeObjects().contains(id))
 		{
 			return;
 		}
 		if (CANNON.contains(id))
 		{
-			cannon(new Seen(ev, kind, id, tile, ctx.now(), ctx.tick()));
+			if (at.isTopLevel())
+			{
+				cannon(new Seen(ev, kind, id, at.getTile(), ctx.now(), ctx.tick()));
+			}
 			return;
 		}
-		ctx.emit(Events.obj(ctx.now(), ctx.tick(), ev, id, tile, kind));
+		ctx.emit(Events.obj(ctx.now(), ctx.tick(), ev, id, at.getTile(), at.getView(), kind));
+	}
+
+	private boolean isSettling(int view)
+	{
+		Integer until = settling.get(view);
+		return until != null && ctx.tick() <= until;
 	}
 
 	private void cannon(Seen s)
@@ -228,7 +302,7 @@ public class ObjCollector implements Collector
 		}
 		else if (sentCannon.remove(s.part()))
 		{
-			ctx.emit(Events.obj(s.t, s.tk, s.ev, s.id, s.tile, s.kind));
+			ctx.emit(Events.obj(s.t, s.tk, s.ev, s.id, s.tile, ActorRef.TOP_LEVEL, s.kind));
 		}
 	}
 
@@ -239,6 +313,8 @@ public class ObjCollector implements Collector
 		{
 			loadedTicks++;
 		}
+		int tick = ctx.tick();
+		settling.values().removeIf(until -> until < tick);
 		if (pendingCannon.isEmpty())
 		{
 			return;
@@ -250,7 +326,7 @@ public class ObjCollector implements Collector
 			if (here && within(own, s.tile))
 			{
 				sentCannon.add(s.part());
-				ctx.emit(Events.obj(s.t, s.tk, s.ev, s.id, s.tile, s.kind));
+				ctx.emit(Events.obj(s.t, s.tk, s.ev, s.id, s.tile, ActorRef.TOP_LEVEL, s.kind));
 			}
 		}
 		pendingCannon.clear();
@@ -286,6 +362,7 @@ public class ObjCollector implements Collector
 	{
 		pendingCannon.clear();
 		sentCannon.clear();
+		settling.clear();
 		cannonWorld = -1;
 		loadedTicks = 0;
 	}

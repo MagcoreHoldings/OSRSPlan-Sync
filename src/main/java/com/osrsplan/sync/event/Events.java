@@ -367,10 +367,7 @@ public final class Events
 	{
 		o.addProperty("id", id);
 		o.addProperty("idx", idx);
-		if (view != WorldView.TOPLEVEL)
-		{
-			o.addProperty("wv", view);
-		}
+		putView(o, view);
 	}
 
 	public static JsonObject kill(long t, int tk, int id, int idx, int view, Tile tile, int hits, int dmg)
@@ -549,25 +546,36 @@ public final class Events
 	 * @param ev {@link #EV_SPAWN} or {@link #EV_GONE}
 	 * @param kind {@link #OBJ_GAME}, {@link #OBJ_WALL}, {@link #OBJ_DECO} or {@link #OBJ_GROUND}
 	 */
-	public static JsonObject obj(long t, int tk, String ev, int id, Tile tile, String kind)
+	public static JsonObject obj(long t, int tk, String ev, int id, Tile tile, int view, String kind)
 	{
 		JsonObject o = base(OBJ, t, tk);
 		o.addProperty("ev", ev);
 		o.addProperty("id", id);
 		putTile(o, "tile", tile);
+		putView(o, view);
 		o.addProperty("kind", kind);
 		return o;
 	}
 
 	/** @param ev {@link #EV_SPAWN} or {@link #EV_GONE} */
-	public static JsonObject gitem(long t, int tk, String ev, int id, int qty, Tile tile)
+	public static JsonObject gitem(long t, int tk, String ev, int id, int qty, Tile tile, int view)
 	{
 		JsonObject o = base(GITEM, t, tk);
 		o.addProperty("ev", ev);
 		o.addProperty("id", id);
 		o.addProperty("qty", qty);
 		putTile(o, "tile", tile);
+		putView(o, view);
 		return o;
+	}
+
+	/** Writes {@code wv} for a world view other than the top-level one, where it is absent. */
+	public static void putView(JsonObject o, int view)
+	{
+		if (view != WorldView.TOPLEVEL)
+		{
+			o.addProperty("wv", view);
+		}
 	}
 
 	/**

@@ -7,8 +7,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.google.gson.JsonObject;
+import com.osrsplan.sync.collect.ActorRef;
 import com.osrsplan.sync.collect.ClientGameReader;
 import com.osrsplan.sync.collect.Harness;
+import com.osrsplan.sync.collect.ScenePoint;
 import com.osrsplan.sync.event.Tile;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,8 +18,10 @@ import net.runelite.api.Client;
 import net.runelite.api.DecorativeObject;
 import net.runelite.api.GameObject;
 import net.runelite.api.GroundObject;
+import net.runelite.api.IndexedObjectSet;
 import net.runelite.api.TileObject;
 import net.runelite.api.WallObject;
+import net.runelite.api.WorldEntity;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
@@ -27,6 +31,10 @@ import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GroundObjectSpawned;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WallObjectSpawned;
+import net.runelite.api.events.WorldEntityDespawned;
+import net.runelite.api.events.WorldEntitySpawned;
+import net.runelite.api.events.WorldViewLoaded;
+import net.runelite.api.events.WorldViewUnloaded;
 import net.runelite.client.game.NpcUtil;
 import org.junit.Before;
 import org.junit.Test;
@@ -39,17 +47,33 @@ public class ObjCollectorTest
 
 	private final Client client = mock(Client.class);
 	private final WorldView top = mock(WorldView.class);
+	private final WorldView boat = mock(WorldView.class);
+	private final WorldEntity boatEntity = mock(WorldEntity.class);
 	private final Harness h = new Harness().with(ObjCollector::new);
 	private ObjCollector objs;
 
 	@Before
+	@SuppressWarnings({"unchecked", "rawtypes"})
 	public void setUp()
 	{
 		objs = h.get(ObjCollector.class);
 		h.game.actors = new ClientGameReader(client, mock(NpcUtil.class));
 		when(client.getWorldView(anyInt())).thenReturn(top);
+		when(client.getTopLevelWorldView()).thenReturn(top);
 		when(top.isTopLevel()).thenReturn(true);
+		when(top.getId()).thenReturn(-1);
+		when(boat.getId()).thenReturn(7);
+		when(boatEntity.getWorldView()).thenReturn(boat);
+		when(boatEntity.getOwnerType()).thenReturn(2);
+		IndexedObjectSet<WorldEntity> entities = mock(IndexedObjectSet.class);
+		when(entities.byIndex(7)).thenReturn(boatEntity);
+		when((IndexedObjectSet) top.worldEntities()).thenReturn(entities);
 		h.login();
+	}
+
+	private static ScenePoint top(Tile tile)
+	{
+		return new ScenePoint(tile, ActorRef.TOP_LEVEL);
 	}
 
 	private List<String> sent()
@@ -58,7 +82,7 @@ public class ObjCollectorTest
 		for (JsonObject e : h.events("obj"))
 		{
 			out.add(e.get("ev").getAsString() + " " + e.get("id") + " " + e.get("kind").getAsString() + " "
-				+ e.get("tile"));
+				+ e.get("tile") + (e.has("wv") ? " wv" + e.get("wv") : ""));
 		}
 		return out;
 	}
@@ -83,19 +107,33 @@ public class ObjCollectorTest
 
 	private <T extends TileObject> T at(T o, int id, int x, int y)
 	{
+		return in(top, o, id, x, y);
+	}
+
+	private <T extends TileObject> T in(WorldView view, T o, int id, int x, int y)
+	{
+		int viewId = view.getId();
 		when(o.getId()).thenReturn(id);
-		when(o.getWorldView()).thenReturn(top);
-		when(o.getLocalLocation()).thenReturn(new LocalPoint(6400, 6400, -1));
+		when(o.getWorldView()).thenReturn(view);
+		when(o.getLocalLocation()).thenReturn(new LocalPoint(6400, 6400, viewId));
 		when(o.getWorldLocation()).thenReturn(new WorldPoint(x, y, 0));
 		return o;
+	}
+
+	private void spawnOnBoat(int id)
+	{
+		GameObjectSpawned g = new GameObjectSpawned();
+		g.setGameObject(in(boat, mock(GameObject.class), id, 3190, 3240));
+		objs.onGameObjectSpawned(g);
 	}
 
 	@Test
 	public void theEventIsTheProtocolRow()
 	{
-		objs.seen("spawn", "game", 1276, TREE);
+		objs.seen("spawn", "game", 1276, top(TREE));
 		JsonObject e = Harness.wire(h.events("obj").get(0));
-		assertEquals(Harness.sorted("k", "t", "tk", "ev", "id", "tile", "kind"), Harness.fields(e));
+		assertEquals("no wv in the top-level world", Harness.sorted("k", "t", "tk", "ev", "id", "tile", "kind"),
+			Harness.fields(e));
 		assertEquals(Harness.list("spawn 1276 game [3190,3240,0]"), sent());
 	}
 
@@ -128,7 +166,7 @@ public class ObjCollectorTest
 		GameObjectSpawned g = new GameObjectSpawned();
 		g.setGameObject(at(mock(GameObject.class), 1276, 3190, 3240));
 		objs.onGameObjectSpawned(g);
-		objs.seen("spawn", "game", 1276, TREE);
+		objs.seen("spawn", "game", 1276, top(TREE));
 		assertTrue(sent().isEmpty());
 		h.game.loggedIn = true;
 		objs.onGameObjectSpawned(g);
@@ -136,22 +174,79 @@ public class ObjCollectorTest
 	}
 
 	@Test
-	public void anObjectOnABoatIsSkipped()
+	public void anObjectOnOurOwnBoatCarriesTheBoatsWorldView()
 	{
-		WorldView boat = mock(WorldView.class);
-		GameObjectSpawned g = new GameObjectSpawned();
-		g.setGameObject(at(mock(GameObject.class), 1276, 3190, 3240));
-		when(g.getGameObject().getWorldView()).thenReturn(boat);
-		objs.onGameObjectSpawned(g);
+		spawnOnBoat(1276);
+		JsonObject e = Harness.wire(h.events("obj").get(0));
+		assertEquals(Harness.sorted("k", "t", "tk", "ev", "id", "tile", "kind", "wv"), Harness.fields(e));
+		assertEquals(Harness.list("spawn 1276 game [3190,3240,0] wv7"), sent());
+	}
+
+	@Test
+	public void anObjectOnAnotherPlayersBoatIsSkipped()
+	{
+		when(boatEntity.getOwnerType()).thenReturn(1);
+		spawnOnBoat(1276);
+		GameObjectDespawned gone = new GameObjectDespawned();
+		gone.setGameObject(in(boat, mock(GameObject.class), 1276, 3190, 3240));
+		objs.onGameObjectDespawned(gone);
 		assertTrue(sent().isEmpty());
+	}
+
+	@Test
+	public void anObjectOnABoatWhoseOwnerCannotBeReadIsSkipped()
+	{
+		when(boat.getId()).thenReturn(8);
+		spawnOnBoat(1276);
+		assertTrue(sent().isEmpty());
+	}
+
+	@Test
+	public void aBoatComingIntoViewIsASceneLoadUntilTheNextTickEnds()
+	{
+		objs.onWorldEntitySpawned(new WorldEntitySpawned(boatEntity));
+		spawnOnBoat(1276);
+		objs.seen("spawn", "game", 1278, top(TREE));
+		h.tick();
+		spawnOnBoat(1276);
+		assertEquals("the top-level world is not held", Harness.list("spawn 1278 game [3190,3240,0]"), sent());
+		h.tick();
+		spawnOnBoat(1277);
+		assertEquals(Harness.list("spawn 1278 game [3190,3240,0]", "spawn 1277 game [3190,3240,0] wv7"), sent());
+	}
+
+	@Test
+	public void eachWayABoatsViewLoadsOrGoesHoldsItsObjects()
+	{
+		objs.onWorldViewLoaded(new WorldViewLoaded(boat));
+		spawnOnBoat(1);
+		h.ticks(2);
+		objs.onWorldViewUnloaded(new WorldViewUnloaded(boat));
+		spawnOnBoat(2);
+		h.ticks(2);
+		objs.onWorldEntityDespawned(new WorldEntityDespawned(boatEntity));
+		spawnOnBoat(3);
+		h.ticks(2);
+		spawnOnBoat(4);
+		assertEquals(Harness.list("spawn 4 game [3190,3240,0] wv7"), sent());
+	}
+
+	@Test
+	public void aBoatLoadingDoesNotHoldAnotherBoat()
+	{
+		WorldView other = mock(WorldView.class);
+		when(other.getId()).thenReturn(9);
+		objs.onWorldViewLoaded(new WorldViewLoaded(other));
+		spawnOnBoat(1276);
+		assertEquals(1, sent().size());
 	}
 
 	@Test
 	public void excludedIdsAreSkipped()
 	{
 		h.manifest("{\"version\":1,\"exclude\":{\"objects\":[1276]}}");
-		objs.seen("spawn", "game", 1276, TREE);
-		objs.seen("spawn", "game", 1278, TREE);
+		objs.seen("spawn", "game", 1276, top(TREE));
+		objs.seen("spawn", "game", 1278, top(TREE));
 		assertEquals(Harness.list("spawn 1278 game [3190,3240,0]"), sent());
 	}
 
@@ -161,17 +256,26 @@ public class ObjCollectorTest
 		for (int id : new int[]{9380, 9385, 721, 9343, 9345, 19217, 19333, 28827, 26185, 26186, 20001, 2980, 2988,
 			1276})
 		{
-			objs.seen("spawn", "game", id, TREE);
+			objs.seen("spawn", "game", id, top(TREE));
 		}
 		h.tick();
 		assertEquals("only the control, which nobody puts down", Harness.list("spawn 1276 game [3190,3240,0]"), sent());
 	}
 
 	@Test
+	public void objectsPlayersPutDownOnOurBoatAreNeverSent()
+	{
+		spawnOnBoat(9380);
+		spawnOnBoat(26185);
+		spawnOnBoat(1276);
+		assertEquals(Harness.list("spawn 1276 game [3190,3240,0] wv7"), sent());
+	}
+
+	@Test
 	public void anotherPlayersCannonIsNotSentWhenWeHaveNone()
 	{
 		h.ticks(6);
-		objs.seen("spawn", "game", 6, new Tile(3201, 3202, 0, false));
+		objs.seen("spawn", "game", 6, top(new Tile(3201, 3202, 0, false)));
 		h.tick();
 		assertTrue(sent().isEmpty());
 	}
@@ -180,18 +284,30 @@ public class ObjCollectorTest
 	public void ourOwnCannonIsSentAtTheEndOfTheTick()
 	{
 		setUpOwnCannon();
-		objs.seen("spawn", "game", 7, new Tile(3201, 3202, 0, false));
+		objs.seen("spawn", "game", 7, top(new Tile(3201, 3202, 0, false)));
 		assertTrue("held until the tick ends", sent().isEmpty());
 		h.tick();
-		objs.seen("gone", "game", 7, new Tile(3201, 3202, 0, false));
+		objs.seen("gone", "game", 7, top(new Tile(3201, 3202, 0, false)));
 		assertEquals(Harness.list("spawn 7 game [3201,3202,0]", "gone 7 game [3201,3202,0]"), sent());
+	}
+
+	@Test
+	public void aCannonOnABoatIsNeverSentEvenAtOurCannonsTile()
+	{
+		setUpOwnCannon();
+		objs.seen("spawn", "game", 7, new ScenePoint(new Tile(3201, 3202, 0, false), 7));
+		h.tick();
+		objs.seen("gone", "game", 7, new ScenePoint(new Tile(3201, 3202, 0, false), 7));
+		objs.seen("spawn", "game", 7, top(new Tile(3201, 3202, 0, false)));
+		h.tick();
+		assertEquals("only the control in the top-level world", Harness.list("spawn 7 game [3201,3202,0]"), sent());
 	}
 
 	@Test
 	public void aCannonWhoseVarpsArriveJustAfterItIsStillOurs()
 	{
 		h.ticks(6);
-		objs.seen("spawn", "game", 6, new Tile(3200, 3201, 0, false));
+		objs.seen("spawn", "game", 6, top(new Tile(3200, 3201, 0, false)));
 		h.game.ownCannon = OWN;
 		varp(2, 4);
 		h.tick();
@@ -202,13 +318,13 @@ public class ObjCollectorTest
 	public void anotherPlayersCannonBesideOursIsNotSent()
 	{
 		setUpOwnCannon();
-		objs.seen("spawn", "game", 6, new Tile(3203, 3201, 0, false));
-		objs.seen("spawn", "game", 6, new Tile(3200, 3204, 0, false));
-		objs.seen("spawn", "game", 6, new Tile(3199, 3201, 0, false));
-		objs.seen("spawn", "game", 6, new Tile(3201, 3202, 1, false));
+		objs.seen("spawn", "game", 6, top(new Tile(3203, 3201, 0, false)));
+		objs.seen("spawn", "game", 6, top(new Tile(3200, 3204, 0, false)));
+		objs.seen("spawn", "game", 6, top(new Tile(3199, 3201, 0, false)));
+		objs.seen("spawn", "game", 6, top(new Tile(3201, 3202, 1, false)));
 		h.tick();
 		assertTrue(sent().isEmpty());
-		objs.seen("spawn", "game", 6, new Tile(3202, 3203, 0, false));
+		objs.seen("spawn", "game", 6, top(new Tile(3202, 3203, 0, false)));
 		h.tick();
 		assertEquals("the far corner of our own area", 1, sent().size());
 	}
@@ -219,7 +335,7 @@ public class ObjCollectorTest
 		setUpOwnCannon();
 		h.hop(303);
 		h.ticks(6);
-		objs.seen("spawn", "game", 6, new Tile(3201, 3202, 0, false));
+		objs.seen("spawn", "game", 6, top(new Tile(3201, 3202, 0, false)));
 		h.tick();
 		assertTrue(sent().isEmpty());
 	}
@@ -230,7 +346,7 @@ public class ObjCollectorTest
 		h.game.ownCannon = OWN;
 		varp(2, 4);
 		h.ticks(6);
-		objs.seen("spawn", "game", 6, new Tile(3201, 3202, 0, false));
+		objs.seen("spawn", "game", 6, top(new Tile(3201, 3202, 0, false)));
 		h.tick();
 		assertTrue(sent().isEmpty());
 	}
@@ -239,11 +355,11 @@ public class ObjCollectorTest
 	public void aCannonLeavingIsSentOnlyWhenItsArrivalWas()
 	{
 		setUpOwnCannon();
-		objs.seen("gone", "game", 6, new Tile(3201, 3202, 0, false));
+		objs.seen("gone", "game", 6, top(new Tile(3201, 3202, 0, false)));
 		h.game.ownCannon = null;
-		objs.seen("spawn", "game", 6, new Tile(3203, 3203, 0, false));
+		objs.seen("spawn", "game", 6, top(new Tile(3203, 3203, 0, false)));
 		h.tick();
-		objs.seen("gone", "game", 6, new Tile(3203, 3203, 0, false));
+		objs.seen("gone", "game", 6, top(new Tile(3203, 3203, 0, false)));
 		assertTrue(sent().isEmpty());
 	}
 
@@ -253,7 +369,7 @@ public class ObjCollectorTest
 		setUpOwnCannon();
 		varp(2, 0);
 		h.game.ownCannon = OWN;
-		objs.seen("spawn", "game", 6, new Tile(3201, 3202, 0, false));
+		objs.seen("spawn", "game", 6, top(new Tile(3201, 3202, 0, false)));
 		h.tick();
 		assertTrue(sent().isEmpty());
 	}
