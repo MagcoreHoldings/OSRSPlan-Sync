@@ -91,9 +91,9 @@ more. Text read from the game passes the name scrub (below) before it is queued.
 | `xp` | `s` skill name, `xp` new total, `d` gain, `tile` | Every `StatChanged` with an XP gain |
 | `pos` | `tile` | Every tick the local player's tile differs from the last tick's |
 | `anim` | `id` | Local player animation changes (`AnimationChanged`) |
-| `act` | `opt`, `tgt`, `type`, `id`, `p0`, `p1`, `item` | Every `MenuOptionClicked`. `tgt` is blanked and `type` kept when the target is a player |
+| `act` | `opt`, `tgt`, `type`, `id`, `p0`, `p1`, `item` | Every `MenuOptionClicked`. `tgt` is kept only where it cannot name a player: an NPC, object or ground-item entry, or an entry on an interface in the plugin's fixed list of interfaces that never list players (inventory, equipment, bank, spellbooks, prayers, skills and the like). Everywhere else, including every entry another plugin adds, `tgt` is `""`. When the target is a player, `id` is also left out (it is the player's index). Clicks on the other side of a trade carry no `item` and no `tgt` |
 | `inv` | `c` container id, `ch`: `[[slot, itemId, qty], ...]` for slots that changed, `full` on the first read | Every `ItemContainerChanged`: inventory, equipment, bank, looting bag, seed vault, group storage, POH storage, and any other container |
-| `loot` | `src`: `npc`, `server`, `event`, `pickpocket`, `player`, `other`; `id` NPC id where known; `name` source name (not for `player`); `lvl`; `items`: `[[id, qty], ...]`; `amount` how many kills or openings the record covers, present only when not 1 (the items are already its totals); `tile`; `meta` | `NpcLootReceived`, `ServerNpcLoot`, the Loot Tracker's `LootReceived`, `PlayerLootReceived` (items only). One kill can produce both an `npc` and a `server` record; both are sent and `src` tells them apart |
+| `loot` | `src`: `npc`, `server`, `event`, `pickpocket`, `player`, `other`; `id` NPC id where known; `name` source name (not for `player`); `lvl`; `items`: `[[id, qty], ...]`; `amount` how many kills or openings the record covers, present only when not 1 (the items are already its totals); `tile`; `meta` | `NpcLootReceived`, `ServerNpcLoot`, the Loot Tracker's `LootReceived`, `PlayerLootReceived` (items only: what the local player received, nothing about the player it came from). One kill can produce both an `npc` and a `server` record; both are sent and `src` tells them apart |
 | `kill` | `id`, `idx` NPC index, `wv`, `tile`, `hits` mine, `dmg` mine | `ActorDeath` of an NPC the local player hit, sent whether or not loot follows |
 | `hit` | `to`: `self` or `npc`; `id`, `idx`, `wv` (for `npc`); `amt`; `type` hitsplat type; `mine` | Every `HitsplatApplied` on the local player, and every one on an NPC that is the local player's own (`Hitsplat.isMine()`). Other players' hitsplats on NPCs are not sent |
 | `fight` | `npc`: `[[idx, id, anim, gfx, tile, wv], ...]` for NPCs the player is fighting or that target the player, `gfx` a list of every spot animation the NPC shows, `wv` -1 for the top-level world; `proj`: `[[id, srcTile, dstTile], ...]`; `prayers`: active prayer ids; `spec`: spec energy | One per tick while in combat (the player hit something, was hit, or is the target of an NPC in the last 10 ticks). An NPC that targets the player only while talking to them (a dialogue is open with it) does not count |
@@ -107,7 +107,8 @@ more. Text read from the game passes the name scrub (below) before it is queued.
 | `gitem` | `ev`, `id`, `qty`, `tile` | `ItemSpawned` and `ItemDespawned`. Never who dropped it |
 | `ping` | `world`, `ms` | World ping where the client measures it |
 
-Values the plugin cannot read are omitted, never guessed.
+Values the plugin cannot read are omitted, never guessed. Inside a tuple (an array with fixed positions, such as a
+`fight` NPC row) such a value is `null`, so the later positions keep their place.
 
 ### The name scrub
 
