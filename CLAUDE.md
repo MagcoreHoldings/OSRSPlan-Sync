@@ -9,9 +9,11 @@
 - `OSRSPlanSyncConfig`: hidden values only (`installId`, `seq`). No visible settings.
 - `Protocol`: protocol constants, the plugin version (one place), the base URL (`-Dosrsplansync.baseUrl`).
 - `event/`: `Events` (one builder per event kind, the protocol's field names), `Tile`, `StatRow`.
-- `collect/`: `Collector` (lifecycle hooks), `SyncContext` (what collectors use: `emit`, `scrub`, `localTile`,
-  `manifest`), `SyncSession` (login, hop, logout, shutdown; closes batches), `IdentityTracker`, and the small
-  testable rules `SessionTracker`, `IdleTracker`, `StatTracker`, `TickGroup`.
+- `collect/`: `Collector` (lifecycle hooks), `SyncContext` (what collectors use: `game`, `emit`, `localTile`,
+  `manifest`, `accountLoaded`), `SyncSession` (login, hop, logout, shutdown; closes batches), `IdentityTracker`,
+  `GameReader` (every client read collectors make; tests use a fake) with `ClientGameReader` on the client,
+  `SnapshotGate` (when a login snapshot is taken and checked), and the small testable rules `SessionTracker`,
+  `IdleTracker`, `StatTracker`, `TickGroup`.
 - `collectors/`: one class per kind: `SessionCollector`, `VarsCollector`, `StatsCollector` (`stats` and `xp`),
   `PosCollector`.
 - `batch/`: `Batcher` (the open batch), `Identity`, `ClosedBatch`.
@@ -19,11 +21,17 @@
   `Scheduler`.
 - `net/`: `HttpTransport` (the HTTP seam tests replace), `OkHttpTransport`, `HttpResult`.
 - `manifest/`: `Manifest`, `MessagePattern`, `ManifestClient`.
-- `scrub/`: `NameScrubber`, `KnownNames`.
+- `scrub/`: `NameScrubber`, `KnownNames` (names the client knows now), `RecentNames` (players who left the scene
+  in the last five minutes).
 
 Adding an event kind: a builder in `event/Events`, a `Collector` in `collectors/`, one line in the plugin's
-collector list. The batcher and uploader never change for a new kind. Any text read from the game goes through
-`SyncContext.scrub` before it is queued.
+collector list. The batcher and uploader never change for a new kind. A kind that carries text read from the game
+lists those fields in `Events.TEXT_FIELDS`; `SyncContext.emit` scrubs them, so collectors never call the scrub
+themselves. Client reads a collector needs go through `GameReader` so the collector can be tested.
+
+Threading: collectors and the session layer run on the client thread only. The uploader runs on the plugin's
+single executor; the client thread only hands it closed batches through a lock-free queue. Serialization, gzip
+and HTTP callbacks all run on the executor.
 
 ## Build and test
 
