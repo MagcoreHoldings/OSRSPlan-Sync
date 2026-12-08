@@ -13,7 +13,8 @@ import net.runelite.client.eventbus.Subscribe;
  *
  * <p>From the moment either menu loads, this reports {@link #foreign()} until the next tick reads the
  * menu's title. A title that names the local player clears it; one that names anyone else keeps it,
- * and so does one whose fixed words ("The Exploits of") are there but whose owner cannot be read.
+ * and so does one whose fixed words ("The Exploits of") are there but whose owner cannot be read,
+ * anywhere in either menu, even beside a read that names the local player.
  * The same two menus also serve other lists, so a menu without those words leaves the answer as it
  * was before the menu loaded. Once set, it stays set until the next scene load, world hop or
  * login, since leaving the house is a scene load. Collectors that read screens read nothing while it

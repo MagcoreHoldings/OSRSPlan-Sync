@@ -341,18 +341,32 @@ public class ClientGameReaderOwnerTest
 	}
 
 	@Test
-	public void aNameInEitherMenuWinsOverAnUnreadableOne()
+	public void anUnreadableTitleAnywhereMakesTheLogAnotherPlayersEvenBesideOurName()
 	{
-		Widget unreadable = text(1, "The Exploits of");
-		when(client.getWidget(InterfaceID.MenuNew.TITLE)).thenReturn(unreadable);
+		Widget ours = text(1, "The Exploits of Zezima");
+		when(client.getWidget(InterfaceID.MenuNew.TITLE)).thenReturn(ours);
 		Widget layer = text(2, "");
-		Widget[] children = {text(3, "The Exploits of"), text(4, "The Exploits of Zezima")};
+		Widget[] children = {text(3, "The Exploits of Zezima"), text(4, "Teleport options")};
 		when(layer.getChildren()).thenReturn(children);
 		when(client.getWidget(InterfaceID.Menu.LJ_LAYER2)).thenReturn(layer);
-		assertEquals(Boolean.TRUE, reader.adventureLogIsOwn());
-		Widget other = text(2, "Teleport options");
-		when(client.getWidget(InterfaceID.Menu.LJ_LAYER2)).thenReturn(other);
-		assertEquals(Boolean.FALSE, reader.adventureLogIsOwn());
+		assertEquals("our name in both menus", Boolean.TRUE, reader.adventureLogIsOwn());
+
+		Widget[] withUnreadableChild = {text(3, "The Exploits of Zezima"), text(4, "The Exploits of")};
+		when(layer.getChildren()).thenReturn(withUnreadableChild);
+		assertEquals("an unreadable child beside our name", Boolean.FALSE, reader.adventureLogIsOwn());
+
+		when(layer.getChildren()).thenReturn(children);
+		when(ours.getText()).thenReturn("The Exploits of");
+		assertEquals("an unreadable title in the other menu", Boolean.FALSE, reader.adventureLogIsOwn());
+
+		when(ours.getText()).thenReturn("The Exploits of Zezima");
+		when(layer.getText()).thenReturn("The Exploits of <img=2>");
+		assertEquals("an unreadable container above our name", Boolean.FALSE, reader.adventureLogIsOwn());
+
+		when(layer.getText()).thenReturn("");
+		Widget[] withAnotherName = {text(3, "The Exploits of Zezima"), text(4, "The Exploits of Lynx Titan")};
+		when(layer.getChildren()).thenReturn(withAnotherName);
+		assertEquals("another name beside ours", Boolean.FALSE, reader.adventureLogIsOwn());
 	}
 
 	@Test

@@ -565,46 +565,69 @@ public class ClientGameReader implements GameReader
 	 */
 	private static final Pattern ADVENTURE_LOG_TITLE = Pattern.compile("The\\s+Exploits\\s+of\\b(.*)");
 
+	/**
+	 * Null when no title's words are on show in either menu. Otherwise the log is the player's own
+	 * only when every read that carries the words names the local player: a read with the words and
+	 * no readable name after them, or with any other name, makes it another player's, whatever the
+	 * other reads say.
+	 */
 	@Override
 	public Boolean adventureLogIsOwn()
 	{
-		String owner = better(adventureLogOwner(InterfaceID.MenuNew.TITLE), adventureLogOwner(InterfaceID.Menu.LJ_LAYER2));
-		if (owner == null)
+		List<String> owners = new ArrayList<>();
+		adventureLogOwners(InterfaceID.MenuNew.TITLE, owners);
+		adventureLogOwners(InterfaceID.Menu.LJ_LAYER2, owners);
+		if (owners.isEmpty())
 		{
 			return null;
 		}
 		String own = localName();
-		return !owner.isEmpty() && own != null && foldName(owner).equals(foldName(own));
+		if (own == null)
+		{
+			return false;
+		}
+		for (String owner : owners)
+		{
+			if (owner.isEmpty() || !foldName(owner).equals(foldName(own)))
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
-	 * The name in the adventure log's title, read from the component or its children (the log opens
-	 * in one of two menus, with the title at a different place in each): null when nothing there
-	 * carries the title's words, and empty when the words are there but no name follows them.
+	 * Adds every name in the adventure log's title read from the component and its children (the log
+	 * opens in one of two menus, with the title at a different place in each): one entry per text that
+	 * carries the title's words, empty when no name follows them.
 	 */
-	private String adventureLogOwner(int component)
+	private void adventureLogOwners(int component, List<String> owners)
 	{
 		Widget w = client.getWidget(component);
 		if (w == null)
 		{
-			return null;
+			return;
 		}
-		String owner = titleOwner(w.getText());
+		addOwner(owners, titleOwner(w.getText()));
 		Widget[] children = w.getChildren();
 		if (children != null)
 		{
 			for (Widget c : children)
 			{
-				owner = better(owner, c == null ? null : titleOwner(c.getText()));
+				if (c != null)
+				{
+					addOwner(owners, titleOwner(c.getText()));
+				}
 			}
 		}
-		return owner;
 	}
 
-	/** Of two title reads, the one with a name, else the one with the title's words, else null. */
-	private static String better(String a, String b)
+	private static void addOwner(List<String> owners, String owner)
 	{
-		return a == null || (a.isEmpty() && b != null) ? b : a;
+		if (owner != null)
+		{
+			owners.add(owner);
+		}
 	}
 
 	private static String titleOwner(String text)
