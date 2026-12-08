@@ -85,7 +85,7 @@ public final class NameScrubber
 	 * {@code <} and what follows it up to the next space or the end; then {@code <lt>} and
 	 * {@code <gt>} become {@code <} and {@code >}.
 	 */
-	static String stripTags(String text)
+	public static String stripTags(String text)
 	{
 		if (text.indexOf('<') < 0)
 		{
