@@ -38,6 +38,7 @@ import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetModelType;
 import net.runelite.client.config.RuneScapeProfileType;
@@ -413,7 +414,7 @@ public class ClientGameReader implements GameReader
 	@Override
 	public Tile ownCannon()
 	{
-		if (client.getVarpValue(VarPlayerID.DROPCANNON) == 0)
+		if (client.getVarpValue(VarPlayerID.DROPCANNON) == 0 || client.getVarbitValue(VarbitID.MCANNON_DECAYED) == 1)
 		{
 			return null;
 		}

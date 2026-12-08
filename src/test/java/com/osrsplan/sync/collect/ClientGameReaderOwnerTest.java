@@ -26,6 +26,7 @@ import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.NpcUtil;
 import org.junit.Before;
@@ -142,6 +143,17 @@ public class ClientGameReaderOwnerTest
 		when(client.getVarpValue(VarPlayerID.DROPCANNON)).thenReturn(4);
 		when(client.getVarpValue(VarPlayerID.OWNEDMCANNON)).thenReturn(0);
 		assertNull(reader.ownCannon());
+	}
+
+	@Test
+	public void aDecayedCannonIsNoCannon()
+	{
+		when(client.getVarpValue(VarPlayerID.DROPCANNON)).thenReturn(4);
+		when(client.getVarpValue(VarPlayerID.OWNEDMCANNON)).thenReturn((3200 << 14) | 3201);
+		when(client.getVarbitValue(VarbitID.MCANNON_DECAYED)).thenReturn(1);
+		assertNull("the build stage stays at 4 after decay", reader.ownCannon());
+		when(client.getVarbitValue(VarbitID.MCANNON_DECAYED)).thenReturn(0);
+		assertEquals(new Tile(3200, 3201, 0, false), reader.ownCannon());
 	}
 
 	@Test

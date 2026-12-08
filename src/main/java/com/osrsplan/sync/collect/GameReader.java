@@ -113,7 +113,8 @@ public interface GameReader extends NameSource
 
 	/**
 	 * Where the local player's own dwarf multicannon stands, from the cannon varps: the south-west
-	 * tile of its 3 by 3 area, or null when the varps say none is placed.
+	 * tile of its 3 by 3 area, or null when the varps say none is placed or the placed one has decayed
+	 * (the build stage stays set after decay; RuneLite's cannon plugin reads the same decay varbit).
 	 */
 	Tile ownCannon();
 
