@@ -312,6 +312,44 @@ public class UploaderTest
 	}
 
 	@Test
+	public void theFinalPassMovesOnAfterARejectedOrTooLargeBatch()
+	{
+		uploader.enqueue(Fakes.batch(1, 1, 0));
+		transport.last().respond(503);
+		uploader.enqueue(Fakes.batch(2, 1, 0));
+		uploader.enqueue(Fakes.batch(3, 1, 0));
+		uploader.stop();
+
+		transport.last().respond(400);
+		assertEquals("a 400 moves on", 3, transport.posts.size());
+		assertEquals(2, transport.last().json().get("seq").getAsInt());
+		transport.last().respond(413);
+		assertEquals("a 413 moves on", 4, transport.posts.size());
+		assertEquals(3, transport.last().json().get("seq").getAsInt());
+	}
+
+	@Test
+	public void aResponseArrivingAfterStopChangesNothing()
+	{
+		String[][] responses = {{"200", "{\"ok\":true,\"manifest\":9}", null}, {"503", null, null},
+			{"429", null, "30"}, {"413", null, null}};
+		for (String[] r : responses)
+		{
+			setUp();
+			uploader.enqueue(Fakes.batch(1, 4, 0));
+			uploader.enqueue(Fakes.batch(2, 1, 0));
+			Fakes.Post inFlight = transport.last();
+			uploader.stop();
+			int posts = transport.posts.size();
+
+			inFlight.respond(Integer.parseInt(r[0]), r[1], r[2]);
+			assertEquals(r[0] + ": no manifest refetch", 0, refetches.get());
+			assertTrue(r[0] + ": no retry", scheduler.scheduled.isEmpty());
+			assertEquals(r[0] + ": no new request", posts, transport.posts.size());
+		}
+	}
+
+	@Test
 	public void handOffIsQueuedForTheSchedulerAndTakesNoLock()
 	{
 		Fakes.DeferredScheduler deferred = new Fakes.DeferredScheduler();
