@@ -16,11 +16,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import net.runelite.api.GameState;
 import net.runelite.api.TileObject;
 import net.runelite.api.WorldEntity;
 import net.runelite.api.WorldView;
 import net.runelite.api.events.DecorativeObjectDespawned;
 import net.runelite.api.events.DecorativeObjectSpawned;
+import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameObjectDespawned;
 import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GroundObjectDespawned;
@@ -42,7 +44,8 @@ import net.runelite.client.eventbus.Subscribe;
  *
  * <p>Scene loads are skipped. The top-level scene is built while the game state is {@code LOADING},
  * firing a spawn for every object in it; those, and anything else while not {@code LOGGED_IN}, are
- * skipped. A boat's world view is built while logged in, when the boat comes into view, and torn down
+ * skipped, and so is everything in it until {@link #REGION_SETTLE_TICKS} ticks after the tick it is
+ * back to {@code LOGGED_IN}, after a login, a hop or a region crossing alike. A boat's world view is built while logged in, when the boat comes into view, and torn down
  * when it leaves: from its world entity's spawn or despawn, or its view's load or unload, until the end
  * of the next tick ({@link #SETTLE_TICKS}), nothing in that view is sent.
  *
@@ -196,6 +199,15 @@ public class ObjCollector implements Collector
 	static final int LOGIN_SETTLE_TICKS = 5;
 	/** Ticks after the one a boat's view loads or unloads in, during which nothing in it is sent. */
 	static final int SETTLE_TICKS = 1;
+	/**
+	 * Ticks after the one the top-level scene finishes loading in (each {@code LOADING} to
+	 * {@code LOGGED_IN}: a login, a hop or a region crossing), during which nothing in it is sent. The
+	 * scene is rebuilt from the map alone; the objects the server has changed in the new area (opened
+	 * doors, felled trees, depleted rocks) are sent again as zone updates, and those are read once the
+	 * client is back to {@code LOGGED_IN}: in the rest of the rebuild's tick, and in the next tick when
+	 * the load ran past it. Each would otherwise read as a spawn.
+	 */
+	static final int REGION_SETTLE_TICKS = 2;
 
 	private final SyncContext ctx;
 	/** Boat views being built or torn down, with the last tick nothing in them is sent. */
@@ -315,6 +327,21 @@ public class ObjCollector implements Collector
 	}
 
 	@Subscribe
+	public void onGameStateChanged(GameStateChanged e)
+	{
+		if (e.getGameState() == GameState.LOGGED_IN)
+		{
+			sceneLoaded();
+		}
+	}
+
+	/** The top-level scene has finished loading: nothing in it is sent for {@link #REGION_SETTLE_TICKS}. */
+	void sceneLoaded()
+	{
+		settling.put(ActorRef.TOP_LEVEL, ctx.tick() + REGION_SETTLE_TICKS);
+	}
+
+	@Subscribe
 	public void onVarbitChanged(VarbitChanged e)
 	{
 		if (e.getVarbitId() == -1 && (e.getVarpId() == VarPlayerID.DROPCANNON || e.getVarpId() == VarPlayerID.OWNEDMCANNON))
@@ -419,12 +446,14 @@ public class ObjCollector implements Collector
 	public void onLogin()
 	{
 		reset();
+		sceneLoaded();
 	}
 
 	@Override
 	public void onHop()
 	{
 		reset();
+		sceneLoaded();
 	}
 
 	private void reset()

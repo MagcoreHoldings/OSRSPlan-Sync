@@ -17,6 +17,7 @@ import java.util.List;
 import net.runelite.api.Client;
 import net.runelite.api.DecorativeObject;
 import net.runelite.api.GameObject;
+import net.runelite.api.GameState;
 import net.runelite.api.GroundObject;
 import net.runelite.api.IndexedObjectSet;
 import net.runelite.api.TileObject;
@@ -28,6 +29,7 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.DecorativeObjectSpawned;
 import net.runelite.api.events.GameObjectDespawned;
 import net.runelite.api.events.GameObjectSpawned;
+import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GroundObjectSpawned;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WallObjectSpawned;
@@ -69,6 +71,14 @@ public class ObjCollectorTest
 		when(entities.byIndex(7)).thenReturn(boatEntity);
 		when((IndexedObjectSet) top.worldEntities()).thenReturn(entities);
 		h.login();
+		h.ticks(3);
+	}
+
+	private void state(GameState s)
+	{
+		GameStateChanged e = new GameStateChanged();
+		e.setGameState(s);
+		objs.onGameStateChanged(e);
 	}
 
 	private static ScenePoint top(Tile tile)
@@ -171,6 +181,45 @@ public class ObjCollectorTest
 		h.game.loggedIn = true;
 		objs.onGameObjectSpawned(g);
 		assertEquals(1, sent().size());
+	}
+
+	@Test
+	public void aRegionCrossingHoldsTheTopLevelSceneToTheEndOfTheSecondTickAfter()
+	{
+		state(GameState.LOADING);
+		objs.seen("spawn", "game", 101, top(TREE));
+		state(GameState.LOGGED_IN);
+		objs.seen("spawn", "game", 102, top(TREE));
+		objs.seen("gone", "game", 103, top(TREE));
+		spawnOnBoat(104);
+		h.tick();
+		objs.seen("spawn", "game", 105, top(TREE));
+		h.tick();
+		objs.seen("spawn", "game", 106, top(TREE));
+		h.tick();
+		objs.seen("spawn", "game", 107, top(TREE));
+		assertEquals("loading alone holds nothing, and a boat is not held",
+			Harness.list("spawn 101 game [3190,3240,0]", "spawn 104 game [3190,3240,0] wv7", "spawn 107 game [3190,3240,0]"),
+			sent());
+	}
+
+	@Test
+	public void aLoginOrAHopHoldsTheTopLevelSceneToo()
+	{
+		h.hop(303);
+		objs.seen("spawn", "game", 101, top(TREE));
+		h.ticks(2);
+		objs.seen("spawn", "game", 102, top(TREE));
+		h.tick();
+		objs.seen("spawn", "game", 103, top(TREE));
+		h.logout();
+		h.game.accountHash = 8402115936220170631L;
+		h.game.loggedIn = true;
+		h.login();
+		objs.seen("spawn", "game", 104, top(TREE));
+		h.ticks(3);
+		objs.seen("spawn", "game", 105, top(TREE));
+		assertEquals(Harness.list("spawn 103 game [3190,3240,0]", "spawn 105 game [3190,3240,0]"), sent());
 	}
 
 	@Test
