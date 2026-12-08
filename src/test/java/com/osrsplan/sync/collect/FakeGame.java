@@ -1,5 +1,6 @@
 package com.osrsplan.sync.collect;
 
+import com.osrsplan.sync.event.ScreenRow;
 import com.osrsplan.sync.event.Tile;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -12,6 +13,8 @@ import java.util.Set;
 import net.runelite.api.Actor;
 import net.runelite.api.Nameable;
 import net.runelite.api.Skill;
+import net.runelite.api.TileItem;
+import net.runelite.api.TileObject;
 
 /** A {@link GameReader} with plain fields a test sets. */
 public class FakeGame implements GameReader
@@ -265,6 +268,90 @@ public class FakeGame implements GameReader
 	public List<String> clanMemberNames()
 	{
 		return new ArrayList<>(clan);
+	}
+
+	@Override
+	public boolean othersNpc(Actor npc)
+	{
+		return actors().othersNpc(npc);
+	}
+
+	/** The south-west tile of the local player's cannon area, or null for none. */
+	public Tile ownCannon;
+
+	@Override
+	public Tile ownCannon()
+	{
+		return ownCannon;
+	}
+
+	@Override
+	public Tile objectTile(TileObject object)
+	{
+		return actors().objectTile(object);
+	}
+
+	@Override
+	public Tile groundTile(net.runelite.api.Tile tile)
+	{
+		return actors().groundTile(tile);
+	}
+
+	@Override
+	public boolean othersItem(TileItem item)
+	{
+		return actors().othersItem(item);
+	}
+
+	public final Map<Integer, Integer> varcInts = new HashMap<>();
+	public final Map<Integer, String> varcStrs = new HashMap<>();
+	/** Every client string var read, by id. */
+	public final List<Integer> varcStrReads = new ArrayList<>();
+
+	@Override
+	public int varcInt(int id)
+	{
+		return varcInts.getOrDefault(id, 0);
+	}
+
+	@Override
+	public String varcStr(int id)
+	{
+		varcStrReads.add(id);
+		return varcStrs.get(id);
+	}
+
+	/** Open interfaces and their rows, by group. */
+	public final Map<Integer, List<ScreenRow>> screens = new HashMap<>();
+	/** Every interface read, by group. */
+	public final List<Integer> screenReads = new ArrayList<>();
+
+	@Override
+	public List<ScreenRow> screen(int group)
+	{
+		screenReads.add(group);
+		List<ScreenRow> rows = screens.get(group);
+		return rows == null ? null : new ArrayList<>(rows);
+	}
+
+	/** The collection log page on screen, or null. */
+	public CollectionPage collectionLog;
+	public int collectionLogReads;
+
+	@Override
+	public CollectionPage collectionLog()
+	{
+		collectionLogReads++;
+		return collectionLog;
+	}
+
+	/** What the adventure log's title says: see {@link GameReader#adventureLogIsOwn()}. */
+	public Boolean adventureLogIsOwn;
+
+	@Override
+	public Boolean adventureLogIsOwn()
+	{
+		return adventureLogIsOwn;
 	}
 
 	/** A friend or friends chat member. */

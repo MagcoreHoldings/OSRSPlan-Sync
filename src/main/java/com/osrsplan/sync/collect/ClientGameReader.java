@@ -1,23 +1,31 @@
 package com.osrsplan.sync.collect;
 
+import com.osrsplan.sync.event.ScreenRow;
 import com.osrsplan.sync.event.Tile;
+import com.osrsplan.sync.scrub.NameScrubber;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import net.runelite.api.Actor;
 import net.runelite.api.ActorSpotAnim;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.IterableHashTable;
 import net.runelite.api.NPC;
+import net.runelite.api.NPCComposition;
 import net.runelite.api.Nameable;
 import net.runelite.api.NameableContainer;
 import net.runelite.api.Player;
 import net.runelite.api.Prayer;
 import net.runelite.api.Projectile;
 import net.runelite.api.Skill;
+import net.runelite.api.TileItem;
+import net.runelite.api.TileObject;
+import net.runelite.api.WorldEntity;
 import net.runelite.api.WorldType;
 import net.runelite.api.WorldView;
 import net.runelite.api.clan.ClanChannel;
@@ -363,6 +371,262 @@ public class ClientGameReader implements GameReader
 	public int specEnergy()
 	{
 		return client.getVarpValue(VarPlayerID.SA_ENERGY);
+	}
+
+	@Override
+	public boolean othersNpc(Actor actor)
+	{
+		if (!(actor instanceof NPC))
+		{
+			return true;
+		}
+		NPC npc = (NPC) actor;
+		if (ownedByAnotherPlayer(npc.getWorldView()))
+		{
+			return true;
+		}
+		NPCComposition c = npc.getComposition();
+		if (c != null && c.isFollower() && npc != client.getFollower())
+		{
+			return true;
+		}
+		Actor target = npc.getInteracting();
+		return target instanceof Player && target != client.getLocalPlayer();
+	}
+
+	/**
+	 * Whether a world view belongs to another player's boat. The top-level view never does; a view
+	 * whose owner cannot be read counts as another player's.
+	 */
+	private boolean ownedByAnotherPlayer(WorldView view)
+	{
+		if (view == null || view.isTopLevel())
+		{
+			return false;
+		}
+		WorldView top = client.getTopLevelWorldView();
+		WorldEntity entity = top == null ? null : top.worldEntities().byIndex(view.getId());
+		return entity == null || entity.getOwnerType() == WorldEntity.OWNER_TYPE_OTHER_PLAYER;
+	}
+
+	@Override
+	public Tile ownCannon()
+	{
+		if (client.getVarpValue(VarPlayerID.DROPCANNON) == 0)
+		{
+			return null;
+		}
+		int coord = client.getVarpValue(VarPlayerID.OWNEDMCANNON);
+		return coord == 0 ? null : Tile.of(WorldPoint.fromCoord(coord), false);
+	}
+
+	@Override
+	public Tile objectTile(TileObject object)
+	{
+		WorldView view = object.getWorldView();
+		LocalPoint lp = object.getLocalLocation();
+		if (view == null || !view.isTopLevel() || lp == null)
+		{
+			return null;
+		}
+		return tile(view, () -> WorldPoint.fromLocalInstance(client, lp), object::getWorldLocation);
+	}
+
+	@Override
+	public Tile groundTile(net.runelite.api.Tile tile)
+	{
+		LocalPoint lp = tile.getLocalLocation();
+		WorldView view = lp == null ? null : client.getWorldView(lp.getWorldView());
+		if (view == null || !view.isTopLevel())
+		{
+			return null;
+		}
+		return tile(view, () -> WorldPoint.fromLocalInstance(client, lp), tile::getWorldLocation);
+	}
+
+	@Override
+	public boolean othersItem(TileItem item)
+	{
+		int owner = item.getOwnership();
+		return owner != TileItem.OWNERSHIP_NONE && owner != TileItem.OWNERSHIP_SELF;
+	}
+
+	@Override
+	public int varcInt(int id)
+	{
+		return client.getVarcIntValue(id);
+	}
+
+	@Override
+	public String varcStr(int id)
+	{
+		return client.getVarcStrValue(id);
+	}
+
+	/** More components than any interface has; a bound on one read. */
+	static final int MAX_COMPONENTS = 4096;
+	/** A bound on the rows one read returns. */
+	static final int MAX_ROWS = 4096;
+
+	@Override
+	public List<ScreenRow> screen(int group)
+	{
+		if (client.getWidget(group, 0) == null)
+		{
+			return null;
+		}
+		List<ScreenRow> rows = new ArrayList<>();
+		for (int child = 0; child < MAX_COMPONENTS && rows.size() < MAX_ROWS; child++)
+		{
+			Widget w = client.getWidget(group, child);
+			if (w == null)
+			{
+				break;
+			}
+			if (w.isHidden())
+			{
+				continue;
+			}
+			addRow(rows, w);
+			Widget[] created = w.getDynamicChildren();
+			if (created != null)
+			{
+				for (Widget c : created)
+				{
+					if (c != null && !c.isHidden() && rows.size() < MAX_ROWS)
+					{
+						addRow(rows, c);
+					}
+				}
+			}
+		}
+		return rows;
+	}
+
+	private static void addRow(List<ScreenRow> rows, Widget w)
+	{
+		String text = w.getText();
+		boolean hasText = text != null && !text.isEmpty();
+		int item = w.getItemId();
+		boolean hasItem = item >= 0;
+		if (hasText || hasItem)
+		{
+			rows.add(new ScreenRow(w.getId(), hasText ? text : null, hasItem ? item : null,
+				hasItem ? w.getItemQuantity() : null));
+		}
+	}
+
+	/** The collection log draws an obtained item fully opaque and a missing one faded. */
+	static final int OBTAINED_OPACITY = 0;
+	/** The page title is the first child of the header. */
+	static final int PAGE_TITLE_CHILD = 0;
+
+	@Override
+	public CollectionPage collectionLog()
+	{
+		Widget items = client.getWidget(InterfaceID.Collection.ITEMS_CONTENTS);
+		if (items == null || items.isHidden())
+		{
+			return null;
+		}
+		String page = null;
+		Widget header = client.getWidget(InterfaceID.Collection.HEADER_TEXT);
+		Widget title = header == null ? null : header.getChild(PAGE_TITLE_CHILD);
+		if (title != null)
+		{
+			page = title.getText();
+		}
+		List<int[]> obtained = new ArrayList<>();
+		Widget[] children = items.getChildren();
+		if (children != null)
+		{
+			for (Widget c : children)
+			{
+				if (c != null && c.getItemId() >= 0 && c.getOpacity() == OBTAINED_OPACITY)
+				{
+					obtained.add(new int[]{c.getItemId(), c.getItemQuantity()});
+				}
+			}
+		}
+		return new CollectionPage(page, obtained);
+	}
+
+	/** The adventure log's title; the name in it is its owner's. */
+	private static final Pattern ADVENTURE_LOG_TITLE = Pattern.compile("The Exploits of (.+)");
+
+	@Override
+	public Boolean adventureLogIsOwn()
+	{
+		String owner = adventureLogOwner(InterfaceID.MenuNew.TITLE);
+		if (owner == null)
+		{
+			owner = adventureLogOwner(InterfaceID.Menu.LJ_LAYER2);
+		}
+		if (owner == null)
+		{
+			return null;
+		}
+		String own = localName();
+		return own != null && foldName(owner).equals(foldName(own));
+	}
+
+	/**
+	 * The name in the adventure log's title, read from the component or its children (the log opens
+	 * in one of two menus, with the title at a different place in each).
+	 */
+	private String adventureLogOwner(int component)
+	{
+		Widget w = client.getWidget(component);
+		if (w == null)
+		{
+			return null;
+		}
+		String owner = titleOwner(w.getText());
+		Widget[] children = w.getChildren();
+		if (owner == null && children != null)
+		{
+			for (Widget c : children)
+			{
+				owner = c == null ? null : titleOwner(c.getText());
+				if (owner != null)
+				{
+					break;
+				}
+			}
+		}
+		return owner;
+	}
+
+	private static String titleOwner(String text)
+	{
+		if (text == null)
+		{
+			return null;
+		}
+		Matcher m = ADVENTURE_LOG_TITLE.matcher(NameScrubber.stripTags(text));
+		return m.find() ? m.group(1) : null;
+	}
+
+	/** A name in lower case, with every run of spaces, non-breaking spaces, underscores and hyphens as one space. */
+	static String foldName(String name)
+	{
+		StringBuilder out = new StringBuilder();
+		boolean gap = false;
+		for (char c : name.trim().toCharArray())
+		{
+			if (c == ' ' || c == ' ' || c == '_' || c == '-')
+			{
+				gap = true;
+				continue;
+			}
+			if (gap && out.length() > 0)
+			{
+				out.append(' ');
+			}
+			gap = false;
+			out.append(Character.toLowerCase(c));
+		}
+		return out.toString();
 	}
 
 	/**

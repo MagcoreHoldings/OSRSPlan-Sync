@@ -1,10 +1,13 @@
 package com.osrsplan.sync.collect;
 
+import com.osrsplan.sync.event.ScreenRow;
 import com.osrsplan.sync.event.Tile;
 import com.osrsplan.sync.scrub.NameSource;
 import java.util.List;
 import net.runelite.api.Actor;
 import net.runelite.api.Skill;
+import net.runelite.api.TileItem;
+import net.runelite.api.TileObject;
 
 /**
  * The client reads the collectors, the session layer and the name scrub make.
@@ -99,4 +102,58 @@ public interface GameReader extends NameSource
 
 	/** Special attack energy as the client holds it: varp {@code SA_ENERGY}, tenths of a percent (0 to 1000). */
 	int specEnergy();
+
+	/**
+	 * Whether an NPC belongs to another player, so it marks where they are: it is in a world view
+	 * (a boat) another player owns, or it is a follower that is not the local player's, or it is
+	 * interacting with a player other than the local one. Nothing about that player is read; the
+	 * answer only leaves the NPC out. True for anything that is not an NPC.
+	 */
+	boolean othersNpc(Actor npc);
+
+	/**
+	 * Where the local player's own dwarf multicannon stands, from the cannon varps: the south-west
+	 * tile of its 3 by 3 area, or null when the varps say none is placed.
+	 */
+	Tile ownCannon();
+
+	/**
+	 * A scene object's tile (the template tile inside an instance), or null when the object is not
+	 * in the top-level world view.
+	 */
+	Tile objectTile(TileObject object);
+
+	/**
+	 * A ground item's tile (the template tile inside an instance), or null when the tile is not in
+	 * the top-level world view.
+	 */
+	Tile groundTile(net.runelite.api.Tile tile);
+
+	/**
+	 * Whether a ground item is marked as anything but unowned or the local player's own (another
+	 * player's or their group's). The flag is read only to leave the item out.
+	 */
+	boolean othersItem(TileItem item);
+
+	int varcInt(int id);
+
+	String varcStr(int id);
+
+	/**
+	 * The shown components of an interface group that hold text or an item, and the shown children
+	 * the game created inside them, in order; null when the group is not loaded. Interfaces mounted
+	 * inside the group are other groups and are not read.
+	 */
+	List<ScreenRow> screen(int group);
+
+	/** The collection log page on screen, or null when the log's item list is not shown. */
+	CollectionPage collectionLog();
+
+	/**
+	 * Whether the adventure log on screen is the local player's own: true when its title names them,
+	 * false when it names anyone else or the local player's name is unknown, and null when no menu on
+	 * screen carries an adventure log title (the same menus serve other lists). The name in the title
+	 * is never handed out.
+	 */
+	Boolean adventureLogIsOwn();
 }
