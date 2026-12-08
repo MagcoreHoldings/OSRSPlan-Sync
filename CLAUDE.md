@@ -1,1 +1,47 @@
 @AGENTS.md
+@PROTOCOL.md
+
+## Structure
+
+`src/main/java/com/osrsplan/sync/`:
+
+- `OSRSPlanSyncPlugin`: wiring. Builds everything in `startUp`, tears it down in `shutDown`, forwards game events.
+- `OSRSPlanSyncConfig`: hidden values only (`installId`, `seq`). No visible settings.
+- `Protocol`: protocol constants, the plugin version (one place), the base URL (`-Dosrsplansync.baseUrl`).
+- `event/`: `Events` (one builder per event kind, the protocol's field names), `Tile`, `StatRow`.
+- `collect/`: `Collector` (lifecycle hooks), `SyncContext` (what collectors use: `game`, `emit`, `localTile`,
+  `manifest`, `accountLoaded`), `SyncSession` (login, hop, logout, shutdown; closes batches), `IdentityTracker`,
+  `GameReader` (every client read collectors make; tests use a fake) with `ClientGameReader` on the client,
+  `SnapshotGate` (when a login snapshot is taken and checked), and the small testable rules `SessionTracker`,
+  `IdleTracker`, `StatTracker`, `TickGroup`.
+- `collectors/`: one class per kind: `SessionCollector`, `VarsCollector`, `StatsCollector` (`stats` and `xp`),
+  `PosCollector`.
+- `batch/`: `Batcher` (the open batch), `Identity`, `ClosedBatch`.
+- `upload/`: `Uploader` (queue, memory ceiling, splits, retries), `QueuedBatch` (serialized events, gzip body),
+  `Scheduler`.
+- `net/`: `HttpTransport` (the HTTP seam tests replace), `OkHttpTransport`, `HttpResult`.
+- `manifest/`: `Manifest`, `MessagePattern`, `ManifestClient`.
+- `scrub/`: `NameScrubber` (markup removal, then names matched as whole words ignoring case and separators),
+  `KnownNames` (names the client knows now, read through `NameSource`, which `GameReader` extends),
+  `RecentNames` (players who left the scene in the last five minutes).
+
+Adding an event kind: a builder in `event/Events`, a `Collector` in `collectors/`, one line in the plugin's
+collector list. The batcher and uploader never change for a new kind. `SyncContext.emit` scrubs every string in
+every event, values and nested object keys, except `k` and the kind's id and enum fields in
+`Events.UNSCRUBBED_FIELDS` (the protocol's list), so collectors never call the scrub themselves. That list
+changes only with the protocol. Client reads a collector needs go through `GameReader` so the collector can be
+tested.
+
+Threading: collectors and the session layer run on the client thread only. The uploader runs on the plugin's
+single executor; the client thread only hands it closed batches through a lock-free queue. Serialization, gzip
+and HTTP callbacks all run on the executor.
+
+## Build and test
+
+Java 11, in Docker (`build` runs the tests):
+
+```
+docker run --rm -v "$(pwd):/w" -v osrsplan-sync-gradle:/root/.gradle -w /w eclipse-temurin:11-jdk ./gradlew --no-daemon build
+```
+
+From Git Bash on Windows, prefix it with `MSYS_NO_PATHCONV=1`.
