@@ -40,10 +40,12 @@
 
 Adding an event kind: a builder in `event/Events`, a `Collector` in `collectors/`, one line in the plugin's
 collector list. The batcher and uploader never change for a new kind. `SyncContext.emit` scrubs every string in
-every event, values and nested object keys, except `k` and the kind's id and enum fields in
-`Events.UNSCRUBBED_FIELDS` (the protocol's list), so collectors never call the scrub themselves. That list
-changes only with the protocol. Client reads a collector needs go through `GameReader` so the collector can be
-tested.
+every event, values and nested object keys, except `k`, the kind's id and enum fields in
+`Events.UNSCRUBBED_FIELDS` and the manifest-named keys in `Events.UNSCRUBBED_KEYS` (`msg.g`'s group names), the
+protocol's lists, so collectors never call the scrub themselves. The one exception is `MsgCollector`, which runs
+its patterns on `SyncContext.scrub`'s output; emit still scrubs its strings, and a second pass keeps every
+`<player>`. Those lists change only with the protocol. Client reads a collector needs go through `GameReader` so the
+collector can be tested.
 
 Other players: `GameReader.actor()` turns any player but the local one into `ActorRef.player()`, which carries
 nothing, and `tile()` returns null for them; every collector relies on those two. `otherPlayers()` is a count
@@ -56,12 +58,15 @@ adds with no option either. An interface joins that list only with a reason writ
 Fixed privacy lists, each entry with its reason beside it; the manifest can only narrow them: `MsgCollector.GAME_TYPES`
 (the only message types read), `ScreenCollector.NEVER_READ` (interfaces that list players), `VarcCollector.READABLE_STRINGS`
 (string vars that may be read; empty), `NpcCollector.neverSent` (thralls, random events, graves) and
-`ObjCollector.PLAYER_PLACED` (traps, fires, flowers). Whose an NPC or ground item is comes from `GameReader.othersNpc` and
-`othersItem`, which count anything they cannot read as another player's; `GameReader.objectPoint` and `groundPoint`
+`ObjCollector.PLAYER_PLACED` (traps, fires, flowers). Each is pinned id by id in a test (`NeverSentListsTest`,
+`ScreenCollectorTest`, `MsgCollectorTest`): a change to a list changes its test. Whose an NPC or ground item is comes
+from `GameReader.othersNpc` and `othersItem`, which count anything they cannot read as another player's; `npc` holds
+each arrival to the end of the next tick and reads `othersNpc` then, since a summoned NPC's target can arrive a tick
+late. `obj` skips the top-level scene for `ObjCollector.REGION_SETTLE_TICKS` after every load. `GameReader.objectPoint` and `groundPoint`
 return null for anything on another player's boat or a boat whose owner cannot be read, so `obj` and `gitem` cover
 every world view the way `npc` does. A cannon is sent only when `ObjCollector` places it in the local player's own
-cannon area, which is in the top-level world. `screen` and `clog` read nothing while
-`AdventureLogGuard.foreign()` is set.
+cannon area, which is in the top-level world, and while the cannon has not decayed. `screen` and `clog` read nothing
+while `AdventureLogGuard.foreign()` is set, which includes an adventure log whose owner cannot be read.
 
 Threading: collectors and the session layer run on the client thread only. The uploader runs on the plugin's
 single executor; the client thread only hands it closed batches through a lock-free queue. Serialization, gzip
