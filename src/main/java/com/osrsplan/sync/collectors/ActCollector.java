@@ -141,7 +141,7 @@ public class ActCollector implements Collector
 		{
 			return true;
 		}
-		return isWidget(type) && !TRADE_PARTNER.contains(p1) && ITEM_INTERFACES.contains(p1 >>> 16);
+		return isWidget(type) && ITEM_INTERFACES.contains(p1 >>> 16);
 	}
 
 	private static boolean isWidget(MenuAction type)
