@@ -79,6 +79,42 @@ public class EventsTest
 	}
 
 	@Test
+	public void theTextOfMessagesScreensTheCollectionLogAndClientVarsIsScrubbed()
+	{
+		Map<String, String> groups = new LinkedHashMap<>();
+		groups.put("Bob", "Bob");
+		groups.put("none", null);
+		JsonObject msg = Events.msg(1, 2, "Bob", groups, "Bob");
+		Events.scrubStrings(msg, s -> s.replace("Bob", "<player>"));
+		assertEquals("{\"k\":\"msg\",\"t\":1,\"tk\":2,\"p\":\"<player>\",\"g\":{\"<player>\":\"<player>\"},\"text\":\"<player>\"}",
+			msg.toString());
+
+		JsonObject screen = Events.screen(1, 2, 383, Arrays.asList(new ScreenRow(25100288, "Bob", null, null),
+			new ScreenRow(25100289, null, 4151, 2)));
+		Events.scrubStrings(screen, s -> s.replace("Bob", "<player>"));
+		assertEquals("{\"k\":\"screen\",\"t\":1,\"tk\":2,\"group\":383,\"w\":[[25100288,\"<player>\",null,null],"
+			+ "[25100289,null,4151,2]]}", screen.toString());
+
+		JsonObject clog = Events.clog(1, 2, "Bob", Collections.singletonList(new int[]{11286, 1}));
+		Events.scrubStrings(clog, s -> s.replace("Bob", "<player>"));
+		assertEquals("{\"k\":\"clog\",\"t\":1,\"tk\":2,\"obtained\":[[11286,1]],\"page\":\"<player>\"}", clog.toString());
+
+		JsonObject varc = Events.varc(1, 2, Collections.singletonList(new int[]{171, 3}),
+			Collections.singletonList(new java.util.AbstractMap.SimpleEntry<>(335, "Bob")));
+		Events.scrubStrings(varc, s -> s.replace("Bob", "<player>"));
+		assertEquals("{\"k\":\"varc\",\"t\":1,\"tk\":2,\"int\":[[171,3]],\"str\":[[335,\"<player>\"]]}", varc.toString());
+	}
+
+	@Test
+	public void aCollectionPageWithNoTitleAndClientVarsWithNoStringsLeaveThoseFieldsOut()
+	{
+		assertEquals("{\"k\":\"clog\",\"t\":1,\"tk\":2,\"obtained\":[]}",
+			Events.clog(1, 2, null, Collections.emptyList()).toString());
+		assertEquals("{\"k\":\"varc\",\"t\":1,\"tk\":2,\"int\":[[171,3]]}",
+			Events.varc(1, 2, Collections.singletonList(new int[]{171, 3}), Collections.emptyList()).toString());
+	}
+
+	@Test
 	public void aTileInsideAnInstanceMarksTheEvent()
 	{
 		assertEquals("{\"k\":\"pos\",\"t\":5,\"tk\":6,\"tile\":[1,2,3],\"inst\":true}",

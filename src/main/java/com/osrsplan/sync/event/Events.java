@@ -41,6 +41,23 @@ public final class Events
 	public static final String FIGHT = "fight";
 	public static final String DEATH = "death";
 	public static final String GE = "ge";
+	public static final String MSG = "msg";
+	public static final String SCREEN = "screen";
+	public static final String CLOG = "clog";
+	public static final String NPC = "npc";
+	public static final String OBJ = "obj";
+	public static final String GITEM = "gitem";
+	public static final String VARC = "varc";
+
+	/** {@code ev} of {@code npc}, {@code obj} and {@code gitem}. */
+	public static final String EV_SPAWN = "spawn";
+	public static final String EV_GONE = "gone";
+
+	/** {@code obj.kind}. */
+	public static final String OBJ_GAME = "game";
+	public static final String OBJ_WALL = "wall";
+	public static final String OBJ_DECO = "deco";
+	public static final String OBJ_GROUND = "ground";
 
 	public static final String LOOT_NPC = "npc";
 	public static final String LOOT_SERVER = "server";
@@ -86,9 +103,9 @@ public final class Events
 		m.put(HIT, set("to", "type"));
 		m.put(ACT, set("type"));
 		m.put(GE, set("state"));
-		m.put("npc", set("ev"));
-		m.put("obj", set("ev", "kind"));
-		m.put("gitem", set("ev"));
+		m.put(NPC, set("ev"));
+		m.put(OBJ, set("ev", "kind"));
+		m.put(GITEM, set("ev"));
 		return Collections.unmodifiableMap(m);
 	}
 
@@ -464,6 +481,117 @@ public final class Events
 		if (state != null)
 		{
 			o.addProperty("state", state);
+		}
+		return o;
+	}
+
+	/**
+	 * @param pattern the manifest pattern's id
+	 * @param groups the named groups that took part in the match, by name, in the pattern's order
+	 * @param text the message as the game sent it; the scrub removes its markup
+	 */
+	public static JsonObject msg(long t, int tk, String pattern, Map<String, String> groups, String text)
+	{
+		JsonObject o = base(MSG, t, tk);
+		o.addProperty("p", pattern);
+		JsonObject g = new JsonObject();
+		for (Map.Entry<String, String> e : groups.entrySet())
+		{
+			if (e.getValue() != null)
+			{
+				g.addProperty(e.getKey(), e.getValue());
+			}
+		}
+		o.add("g", g);
+		o.addProperty("text", text);
+		return o;
+	}
+
+	public static JsonObject screen(long t, int tk, int group, List<ScreenRow> rows)
+	{
+		JsonObject o = base(SCREEN, t, tk);
+		o.addProperty("group", group);
+		JsonArray w = new JsonArray();
+		for (ScreenRow r : rows)
+		{
+			w.add(r.toJson());
+		}
+		o.add("w", w);
+		return o;
+	}
+
+	/**
+	 * @param page the page title, or null when it cannot be read
+	 * @param obtained {@code [itemId, count]} rows
+	 */
+	public static JsonObject clog(long t, int tk, String page, List<int[]> obtained)
+	{
+		JsonObject o = base(CLOG, t, tk);
+		o.add("obtained", rows(obtained));
+		if (page != null)
+		{
+			o.addProperty("page", page);
+		}
+		return o;
+	}
+
+	/** @param ev {@link #EV_SPAWN} or {@link #EV_GONE} */
+	public static JsonObject npc(long t, int tk, String ev, int id, int idx, int view, Tile tile)
+	{
+		JsonObject o = base(NPC, t, tk);
+		o.addProperty("ev", ev);
+		putNpc(o, id, idx, view);
+		putTile(o, "tile", tile);
+		return o;
+	}
+
+	/**
+	 * @param ev {@link #EV_SPAWN} or {@link #EV_GONE}
+	 * @param kind {@link #OBJ_GAME}, {@link #OBJ_WALL}, {@link #OBJ_DECO} or {@link #OBJ_GROUND}
+	 */
+	public static JsonObject obj(long t, int tk, String ev, int id, Tile tile, String kind)
+	{
+		JsonObject o = base(OBJ, t, tk);
+		o.addProperty("ev", ev);
+		o.addProperty("id", id);
+		putTile(o, "tile", tile);
+		o.addProperty("kind", kind);
+		return o;
+	}
+
+	/** @param ev {@link #EV_SPAWN} or {@link #EV_GONE} */
+	public static JsonObject gitem(long t, int tk, String ev, int id, int qty, Tile tile)
+	{
+		JsonObject o = base(GITEM, t, tk);
+		o.addProperty("ev", ev);
+		o.addProperty("id", id);
+		o.addProperty("qty", qty);
+		putTile(o, "tile", tile);
+		return o;
+	}
+
+	/**
+	 * @param ints {@code [id, value]} client int changes, in order; left out when empty
+	 * @param strs {@code [id, value]} client string changes, in order; left out when empty
+	 */
+	public static JsonObject varc(long t, int tk, List<int[]> ints, List<Map.Entry<Integer, String>> strs)
+	{
+		JsonObject o = base(VARC, t, tk);
+		if (!ints.isEmpty())
+		{
+			o.add("int", rows(ints));
+		}
+		if (!strs.isEmpty())
+		{
+			JsonArray a = new JsonArray();
+			for (Map.Entry<Integer, String> e : strs)
+			{
+				JsonArray pair = new JsonArray();
+				pair.add(e.getKey());
+				pair.add(e.getValue());
+				a.add(pair);
+			}
+			o.add("str", a);
 		}
 		return o;
 	}
