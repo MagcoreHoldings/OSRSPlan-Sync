@@ -13,7 +13,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
-import net.runelite.api.MessageNode;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.client.eventbus.Subscribe;
 
@@ -85,20 +84,11 @@ public class MsgCollector implements Collector
 		this.ctx = ctx;
 	}
 
-	/**
-	 * A message that RuneLite's chat message manager formatted ({@code getRuneLiteFormatMessage()} is set)
-	 * was added by a plugin, not the game, whatever its type, and is skipped.
-	 */
 	@Subscribe
 	public void onChatMessage(ChatMessage e)
 	{
 		ChatMessageType type = e.getType();
 		if (type == null || !GAME_TYPES.contains(type))
-		{
-			return;
-		}
-		MessageNode node = e.getMessageNode();
-		if (node != null && node.getRuneLiteFormatMessage() != null)
 		{
 			return;
 		}
