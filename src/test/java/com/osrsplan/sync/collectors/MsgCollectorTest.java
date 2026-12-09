@@ -1,6 +1,7 @@
 package com.osrsplan.sync.collectors;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -321,16 +322,20 @@ public class MsgCollectorTest
 	}
 
 	@Test
-	public void aTargetGroupIsSentOnlyWhenItNamesAnNpcInTheScene()
+	public void aTargetGroupAndTheTextAreSentOnlyWhenTheGroupNamesAnNpcInTheScene()
 	{
-		h.manifest(manifest(1, "pp", "^You pick (?:the )?(?<target>[\\\\p{L} ]{1,30}?)'s pocket\\\\.$",
-			Harness.list("GAMEMESSAGE")));
+		h.manifest(manifest(1, "pp", "^You (?<result>pick|fail to pick) (?:the )?(?<target>[\\\\p{L} ]{1,30}?)'s "
+			+ "pocket\\\\.$", Harness.list("GAMEMESSAGE")));
 		msg.message(ChatMessageType.GAMEMESSAGE, "You pick the man's pocket.");
 		h.game.sceneNpcs.add("Man");
-		msg.message(ChatMessageType.GAMEMESSAGE, "You pick the man's pocket.");
+		msg.message(ChatMessageType.GAMEMESSAGE, "You fail to pick the man's pocket.");
 		List<JsonObject> sent = h.events("msg");
-		assertEquals(1, sent.size());
-		assertEquals("{\"target\":\"man\"}", sent.get(0).get("g").toString());
+		assertEquals(2, sent.size());
+		assertEquals("pp", sent.get(0).get("p").getAsString());
+		assertEquals("no NPC of that name: the result only", "{\"result\":\"pick\"}", sent.get(0).get("g").toString());
+		assertFalse(sent.get(0).has("text"));
+		assertEquals("{\"result\":\"fail to pick\",\"target\":\"man\"}", sent.get(1).get("g").toString());
+		assertEquals("You fail to pick the man's pocket.", sent.get(1).get("text").getAsString());
 	}
 
 	@Test

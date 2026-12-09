@@ -396,16 +396,26 @@ public class UnknownNamesTest
 	}
 
 	@Test
-	public void aPickpocketMessageNamingNoNpcInTheSceneIsNotSent()
+	public void aPickpocketMessageNamingNoNpcInTheSceneGoesWithoutItsTargetOrText()
 	{
 		MsgCollector msg = h.get(MsgCollector.class);
 		msg.onChatMessage(new ChatMessage(null, ChatMessageType.GAMEMESSAGE, "", "You pick " + NAME + "'s pocket.", "", 0));
 		msg.onChatMessage(new ChatMessage(null, ChatMessageType.SPAM, "", "You fail to pick the " + NAME + "' pocket.", "",
 			0));
 		assertFalse(sent(), sent().contains(NAME));
-		assertTrue(h.events("msg").isEmpty());
+		List<JsonObject> rows = h.events("msg");
+		assertEquals("the success and the failure still go", 2, rows.size());
+		assertEquals("{\"result\":\"pick\"}", rows.get(0).get("g").toString());
+		assertEquals("{\"result\":\"fail to pick\"}", rows.get(1).get("g").toString());
+		for (JsonObject e : rows)
+		{
+			assertEquals("pickpocket", e.get("p").getAsString());
+			assertFalse(e.toString(), e.has("text"));
+		}
 		msg.onChatMessage(new ChatMessage(null, ChatMessageType.GAMEMESSAGE, "", "You pick the goblin's pocket.", "", 0));
-		assertEquals("an NPC in the scene still goes", 1, h.events("msg").size());
+		assertEquals("an NPC in the scene keeps both", "goblin", h.events("msg").get(2).get("g").getAsJsonObject()
+			.get("target").getAsString());
+		assertTrue(h.events("msg").get(2).has("text"));
 	}
 
 	@Test

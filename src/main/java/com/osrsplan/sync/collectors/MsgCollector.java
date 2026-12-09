@@ -64,11 +64,11 @@ public class MsgCollector implements Collector
 		ChatMessageType.DIALOG));
 
 	/**
-	 * Group names that hold the name of an NPC beside the player, fixed here and in the protocol: a
-	 * message is sent only when each of these groups it captured equals, ignoring case, the name of an
-	 * NPC in the scene. {@code target} is the NPC a pickpocket message names ("You pick the man's
-	 * pocket."); the game only lets a player pickpocket an NPC, so a message naming anyone else did not
-	 * come from the game.
+	 * Group names that hold the name of an NPC beside the player, fixed here and in the protocol: such a
+	 * group, and the message's text, are sent only when the group equals, ignoring case, the name of an
+	 * NPC in the scene; otherwise the message goes without both. {@code target} is the NPC a pickpocket
+	 * message names ("You pick the man's pocket."), which the scene may not match when the message names
+	 * the NPC differently from its definition.
 	 */
 	static final Set<String> NPC_GROUPS = Collections.singleton("target");
 
@@ -118,28 +118,32 @@ public class MsgCollector implements Collector
 				continue;
 			}
 			Map<String, String> groups = match(p, text);
-			if (groups != null && namesSceneNpcs(groups))
+			if (groups != null)
 			{
-				ctx.emit(Events.msg(ctx.now(), ctx.tick(), p.getId(), groups, message));
+				boolean named = keepSceneNpcs(groups);
+				ctx.emit(Events.msg(ctx.now(), ctx.tick(), p.getId(), groups, named ? message : null));
 			}
 		}
 	}
 
 	/**
-	 * Whether every group in {@link #NPC_GROUPS} that took part in the match names an NPC in the scene.
-	 * A message that fails is not sent at all, since its text holds the same words.
+	 * Removes each group in {@link #NPC_GROUPS} that took part in the match but names no NPC in the scene,
+	 * and says whether none was removed. When one was, the message still goes with its pattern and its other
+	 * groups (a pickpocket's result), but without its text, which holds the same words.
 	 */
-	private boolean namesSceneNpcs(Map<String, String> groups)
+	private boolean keepSceneNpcs(Map<String, String> groups)
 	{
+		boolean all = true;
 		for (String name : NPC_GROUPS)
 		{
 			String value = groups.get(name);
 			if (value != null && ctx.game().sceneNpcName(value) == null)
 			{
-				return false;
+				groups.remove(name);
+				all = false;
 			}
 		}
-		return true;
+		return all;
 	}
 
 	/** The named groups of the first match, or null when the pattern does not match or runs out of budget. */
