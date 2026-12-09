@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -304,14 +305,14 @@ public class ClientGameReader implements GameReader
 	}
 
 	@Override
-	public String selectedName()
+	public String selectedName(Set<Integer> interfaces)
 	{
 		if (!client.isWidgetSelected())
 		{
 			return null;
 		}
 		Widget w = client.getSelectedWidget();
-		if (w == null)
+		if (w == null || !interfaces.contains(w.getId() >>> 16))
 		{
 			return null;
 		}

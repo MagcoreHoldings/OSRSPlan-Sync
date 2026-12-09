@@ -8,6 +8,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.ObjectComposition;
@@ -97,26 +100,58 @@ public class ClientGameReaderDefinitionsTest
 		assertNull("no such component", reader.widgetDefinition(InterfaceID.Bankmain.ITEMS, -1));
 	}
 
+	/** The interfaces the selection tests allow, standing in for the act collector's fixed list. */
+	private static final Set<Integer> LISTED = new HashSet<>(Arrays.asList(InterfaceID.INVENTORY,
+		InterfaceID.MAGIC_SPELLBOOK));
+
 	@Test
 	public void theSelectionIsNamedByItsItemDefinitionOrItsSpellsComponent()
 	{
-		assertNull("nothing selected", reader.selectedName());
+		assertNull("nothing selected", reader.selectedName(LISTED));
 
 		Widget item = scene.widget(InterfaceID.Inventory.ITEMS, "<col=ff9040>Vexmoor's bones");
 		when(item.getItemId()).thenReturn(526);
 		scene.item(526, "Bones", "Bury");
 		scene.select(item);
-		assertEquals("the item's own name, not the widget's text", "Bones", reader.selectedName());
+		assertEquals("the item's own name, not the widget's text", "Bones", reader.selectedName(LISTED));
 
 		Widget spell = scene.widget(InterfaceID.MagicSpellbook.HIGH_ALCHEMY, "<col=00ff00>High Level Alchemy</col>");
 		scene.select(spell);
-		assertEquals("<col=00ff00>High Level Alchemy</col>", reader.selectedName());
+		assertEquals("<col=00ff00>High Level Alchemy</col>", reader.selectedName(LISTED));
 
 		when(scene.client.isWidgetSelected()).thenReturn(false);
-		assertNull("a widget left over from an earlier selection", reader.selectedName());
+		assertNull("a widget left over from an earlier selection", reader.selectedName(LISTED));
 		when(scene.client.isWidgetSelected()).thenReturn(true);
 		when(scene.client.getSelectedWidget()).thenReturn(null);
-		assertNull(reader.selectedName());
+		assertNull(reader.selectedName(LISTED));
+	}
+
+	@Test
+	public void aSelectedSpellIsNamedByItsComponentNameNeverItsText()
+	{
+		Widget spell = scene.widget(InterfaceID.MagicSpellbook.HIGH_ALCHEMY, "High Level Alchemy");
+		when(spell.getText()).thenReturn("Vexmoor");
+		scene.select(spell);
+		assertEquals("High Level Alchemy", reader.selectedName(LISTED));
+		verify(spell, never()).getText();
+	}
+
+	@Test
+	public void aSelectionOnAnInterfaceOffTheListHasNoName()
+	{
+		Widget offered = scene.widget(InterfaceID.Trademain.OTHER_OFFER, "Vexmoor's whip");
+		when(offered.getItemId()).thenReturn(4151);
+		scene.item(4151, "Abyssal whip", "Wield");
+		scene.select(offered);
+		assertNull(reader.selectedName(LISTED));
+		verify(scene.client, never()).getItemDefinition(4151);
+		verify(offered, never()).getName();
+
+		Widget prayer = scene.widget(InterfaceID.PRAYERBOOK << 16 | 9, "Thick Skin");
+		scene.select(prayer);
+		assertNull("off the list given", reader.selectedName(LISTED));
+		assertEquals("as a control, on the list given", "Thick Skin",
+			reader.selectedName(Collections.singleton(InterfaceID.PRAYERBOOK)));
 	}
 
 	@Test

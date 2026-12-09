@@ -222,7 +222,7 @@ public class ActCollector implements Collector
 		}
 		if (def != null && USE_ON.contains(type))
 		{
-			String selected = game.selectedName();
+			String selected = game.selectedName(ITEM_INTERFACES);
 			if (selected != null && def.getName() != null)
 			{
 				def = def.named(selected + " -> " + def.getName());

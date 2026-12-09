@@ -115,14 +115,17 @@ public final class MockScene
 	public Widget widget(int component, String name, String... actions)
 	{
 		Widget w = widget(name, actions);
+		when(w.getId()).thenReturn(component);
 		when(client.getWidget(component)).thenReturn(w);
 		return w;
 	}
 
-	/** A created child of {@code parent} at {@code index}. */
+	/** A created child of {@code parent} at {@code index}; it carries its parent's component id. */
 	public Widget child(Widget parent, int index, String name, String... actions)
 	{
 		Widget w = widget(name, actions);
+		int id = parent.getId();
+		when(w.getId()).thenReturn(id);
 		when(parent.getChild(index)).thenReturn(w);
 		return w;
 	}

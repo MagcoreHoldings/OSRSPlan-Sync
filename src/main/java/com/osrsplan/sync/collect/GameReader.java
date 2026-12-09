@@ -4,6 +4,7 @@ import com.osrsplan.sync.event.ScreenRow;
 import com.osrsplan.sync.event.Tile;
 import com.osrsplan.sync.scrub.NameSource;
 import java.util.List;
+import java.util.Set;
 import net.runelite.api.Actor;
 import net.runelite.api.Skill;
 import net.runelite.api.TileItem;
@@ -95,9 +96,10 @@ public interface GameReader extends NameSource
 
 	/**
 	 * The name of the item or spell the player has selected to use on something, from the item's
-	 * definition or the spell component's own name; null when nothing is selected or it cannot be read.
+	 * definition or the spell component's own name (never its text); null when nothing is selected, it
+	 * cannot be read, or the selected component is on an interface outside {@code interfaces}.
 	 */
-	String selectedName();
+	String selectedName(Set<Integer> interfaces);
 
 	/**
 	 * The definition name of an NPC in the scene (the top-level world view and every world view in it)

@@ -274,10 +274,11 @@ public class FakeGame implements GameReader
 			: widgetDefs.get(((long) component << 32) | ((child < 0 ? -1 : child) & 0xffffffffL));
 	}
 
+	/** Without {@link #actors}: {@link #selected}, whatever the interface; the client reader applies the list. */
 	@Override
-	public String selectedName()
+	public String selectedName(Set<Integer> interfaces)
 	{
-		return actors != null ? actors.selectedName() : selected;
+		return actors != null ? actors.selectedName(interfaces) : selected;
 	}
 
 	/**

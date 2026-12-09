@@ -320,4 +320,31 @@ public class UnknownNamesTest
 			"You pick " + NAME + "'s pocket.", "", 0));
 		assertTrue(sent(), sent().contains(NAME));
 	}
+
+	@Test
+	public void aSelectionOffTheFixedInterfacesIsNotNamedInAUseOnTarget()
+	{
+		Widget offered = scene.widget(InterfaceID.Trademain.OTHER_OFFER, NAME + "'s whip");
+		when(offered.getItemId()).thenReturn(4151);
+		scene.item(4151, NAME, "Wield");
+		scene.select(offered);
+		MenuEntry e = entry("Use", "x", MenuAction.WIDGET_TARGET_ON_NPC, 41, 0, 0, -1);
+		when(e.getActor()).thenReturn(goblin);
+		click(e);
+		assertFalse(sent(), sent().contains(NAME));
+		assertEquals("Goblin", h.events("act").get(0).get("tgt").getAsString());
+	}
+
+	@Test
+	public void aSelectedSpellWhoseTextHoldsTheNameIsNamedByItsComponent()
+	{
+		Widget spell = scene.widget(InterfaceID.MagicSpellbook.HIGH_ALCHEMY, "High Level Alchemy");
+		when(spell.getText()).thenReturn(NAME);
+		scene.select(spell);
+		MenuEntry e = entry("Cast", "x", MenuAction.WIDGET_TARGET_ON_NPC, 41, 0, 0, -1);
+		when(e.getActor()).thenReturn(goblin);
+		click(e);
+		assertFalse(sent(), sent().contains(NAME));
+		assertEquals("High Level Alchemy -> Goblin", h.events("act").get(0).get("tgt").getAsString());
+	}
 }
