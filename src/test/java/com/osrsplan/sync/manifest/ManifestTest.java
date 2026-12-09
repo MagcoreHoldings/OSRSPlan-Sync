@@ -25,9 +25,9 @@ public class ManifestTest
 		+ "  \"version\": 3,\n"
 		+ "  \"varcInts\": [ 171 ],\n"
 		+ "  \"varcStrs\": [ ],\n"
-		+ "  \"screens\": [ 621, 383 ],\n"
+		+ "  \"screens\": [ 383 ],\n"
 		+ "  \"messagePatterns\": [\n"
-		+ "    { \"id\": \"kc\", \"types\": [\"GAMEMESSAGE\"], \"re\": \"^Your (?<boss>.+?) (?:kill|chest|completion|success) count is: (?<count>[\\\\d,]+)\\\\.$\" }\n"
+		+ "    { \"id\": \"kc\", \"types\": [\"GAMEMESSAGE\"], \"re\": \"^Your (?<boss>[\\\\p{L}\\\\p{N}' :().&,-]{1,50}?) (?:kill|chest|completion|success) count is: (?<count>[0-9,]{1,13})\\\\.$\" }\n"
 		+ "  ],\n"
 		+ "  \"exclude\": { \"npcs\": [], \"objects\": [], \"groundItems\": [] }\n"
 		+ "}";
@@ -40,7 +40,7 @@ public class ManifestTest
 		assertEquals(3, m.getVersion());
 		assertEquals(Collections.singleton(171), m.getVarcInts());
 		assertTrue(m.getVarcStrs().isEmpty());
-		assertEquals(Arrays.asList(621, 383), new ArrayList<>(m.getScreens()));
+		assertEquals(Arrays.asList(383), new ArrayList<>(m.getScreens()));
 		assertTrue(m.getExcludeNpcs().isEmpty());
 
 		assertEquals(1, m.getMessagePatterns().size());
@@ -52,6 +52,9 @@ public class ManifestTest
 		assertTrue(matcher.matches());
 		assertEquals("Zulrah", matcher.group("boss"));
 		assertEquals("1,234", matcher.group("count"));
+		Matcher raid = kc.getPattern().matcher("Your Theatre of Blood completion count is: 12.");
+		assertTrue(raid.matches());
+		assertEquals("Theatre of Blood", raid.group("boss"));
 	}
 
 	@Test
@@ -134,11 +137,20 @@ public class ManifestTest
 	}
 
 	@Test
+	public void aChangedDocumentAtTheSameVersionIsTaken()
+	{
+		Manifest first = Manifest.parse(GSON, "{\"version\":7,\"screens\":[383]}");
+		Manifest changed = Manifest.parse(GSON, "{\"version\":7,\"screens\":[384]}", first);
+		assertEquals(Collections.singleton(384), changed.getScreens());
+		assertSame(changed, Manifest.parse(GSON, "{\"version\":7,\"screens\":[384]}", changed));
+	}
+
+	@Test
 	public void theEmptyManifestIsNeverKeptForAVersionZeroDocument()
 	{
 		Manifest m = Manifest.parse(GSON, "{\"version\":0,\"screens\":[383]}", Manifest.EMPTY);
 		assertEquals(Collections.singleton(383), m.getScreens());
-		assertSame(m, Manifest.parse(GSON, "{\"version\":0}", m));
+		assertSame(m, Manifest.parse(GSON, "{\"version\":0,\"screens\":[383]}", m));
 		assertNull("a malformed document is still refused", Manifest.parse(GSON, "{\"version\":\"0\"}", m));
 	}
 
