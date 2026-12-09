@@ -100,7 +100,7 @@ public class ClientGameReaderDefinitionsTest
 	{
 		assertNull("nothing selected", reader.selectedName());
 
-		Widget item = scene.widget(InterfaceID.Inventory.ITEMS, "<col=ff9040>QaUnknownZulu's bones");
+		Widget item = scene.widget(InterfaceID.Inventory.ITEMS, "<col=ff9040>Vexmoor's bones");
 		when(item.getItemId()).thenReturn(526);
 		scene.item(526, "Bones", "Bury");
 		scene.select(item);
@@ -138,7 +138,7 @@ public class ClientGameReaderDefinitionsTest
 		assertEquals("its own name, whatever the case asked", "Master Farmer", reader.sceneNpcName("master farmer"));
 		assertNull(reader.sceneNpcName("Master Farmers"));
 		assertNull(reader.sceneNpcName("Farmer"));
-		assertNull(reader.sceneNpcName("QaUnknownZulu"));
+		assertNull(reader.sceneNpcName("Vexmoor"));
 		assertNull(reader.sceneNpcName(" (level-2)"));
 		assertNull(reader.sceneNpcName(null));
 	}
@@ -155,12 +155,12 @@ public class ClientGameReaderDefinitionsTest
 	public void playersAreNeverWhatASceneNpcNameMatches()
 	{
 		Player stranger = org.mockito.Mockito.mock(Player.class);
-		when(stranger.getName()).thenReturn("QaUnknownZulu");
+		when(stranger.getName()).thenReturn("Vexmoor");
 		scene.players(scene.top, stranger);
-		assertNull(reader.sceneNpcName("QaUnknownZulu"));
+		assertNull(reader.sceneNpcName("Vexmoor"));
 		org.mockito.Mockito.verifyNoInteractions(stranger);
-		scene.npc(scene.top, 9, "QaUnknownZulu", "Attack");
-		assertEquals("as a control, an NPC of that name is found", "QaUnknownZulu", reader.sceneNpcName("QaUnknownZulu"));
+		scene.npc(scene.top, 9, "Vexmoor", "Attack");
+		assertEquals("as a control, an NPC of that name is found", "Vexmoor", reader.sceneNpcName("Vexmoor"));
 	}
 
 	@Test

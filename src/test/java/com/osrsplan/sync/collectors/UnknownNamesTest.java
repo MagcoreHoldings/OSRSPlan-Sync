@@ -38,7 +38,7 @@ import org.junit.Test;
  */
 public class UnknownNamesTest
 {
-	private static final String NAME = "QaUnknownZulu";
+	private static final String NAME = "Vexmoor";
 	private static final List<ItemStack> ITEMS = Collections.singletonList(new ItemStack(995, 10));
 	private static final String PICKPOCKET = "^(?:@[a-z_]{1,20}@)?You (?<result>pick|fail to pick) (?:the )?"
 		+ "(?<target>[\\\\p{L}' -]{1,30}?)(?:'s|') pocket\\\\.$";
