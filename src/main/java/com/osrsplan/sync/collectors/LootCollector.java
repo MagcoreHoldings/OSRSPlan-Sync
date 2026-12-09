@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import com.osrsplan.sync.collect.ActorRef;
 import com.osrsplan.sync.collect.Collector;
+import com.osrsplan.sync.collect.Definition;
 import com.osrsplan.sync.collect.SyncContext;
 import com.osrsplan.sync.event.Events;
 import com.osrsplan.sync.event.Tile;
@@ -241,7 +242,8 @@ public class LootCollector implements Collector
 	private void send(String src, int id, String name, int level, Collection<ItemStack> items, Tile tile,
 		JsonElement meta, int amount)
 	{
-		ctx.emit(Events.loot(ctx.now(), ctx.tick(), src, id, name, level, rows(items), tile, meta, amount));
+		ctx.emit(Events.loot(ctx.now(), ctx.tick(), src, id, Definition.name(name), level, rows(items), tile, meta,
+			amount));
 	}
 
 	/** The names of {@code (name, what it is)} pairs. */

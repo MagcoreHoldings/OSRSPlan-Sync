@@ -53,7 +53,7 @@ public class ClientGameReaderDefinitionsTest
 	public void anObjectIsReadThroughItsImpostor()
 	{
 		ObjectComposition base = scene.object(26662, "null");
-		assertEquals("null", reader.objectDefinition(26662).getName());
+		assertNull("the game's \"null\" is no name", reader.objectDefinition(26662).getName());
 
 		ObjectComposition patch = MockScene.objectComposition("Herb patch", "Rake", "Inspect");
 		when(base.getImpostorIds()).thenReturn(new int[]{1, 2});
@@ -61,7 +61,9 @@ public class ClientGameReaderDefinitionsTest
 		assertEquals(new Definition("Herb patch", new String[]{"Rake", "Inspect"}), reader.objectDefinition(26662));
 
 		when(base.getImpostor()).thenReturn(null);
-		assertEquals("no current form: the base definition", "null", reader.objectDefinition(26662).getName());
+		assertEquals("no current form: the base definition", Arrays.asList(),
+			reader.objectDefinition(26662).getActions());
+		assertNull(reader.objectDefinition(26662).getName());
 		assertNull(reader.objectDefinition(1));
 	}
 
@@ -123,6 +125,8 @@ public class ClientGameReaderDefinitionsTest
 		scene.npc(scene.top, 5, "", "Attack");
 		assertNull(reader.sceneNpcName(" (level-2)"));
 		assertNull(reader.sceneNpcName("<col=ffff00></col>"));
+		scene.npc(scene.top, 7, "null", "Attack");
+		assertNull("the game's \"null\" names nothing", reader.sceneNpcName("null"));
 		when(scene.client.getTopLevelWorldView()).thenReturn(null);
 		scene.npc(scene.top, 6, "Man", "Talk-to");
 		assertNull(reader.sceneNpcName("Man"));

@@ -157,6 +157,41 @@ public class UnknownNamesTest
 	}
 
 	@Test
+	public void aDefinitionNamedNullIsSentWithNoName()
+	{
+		scene.object(26662, "null");
+		NPC nameless = scene.npc(scene.top, 46, "null", "Attack");
+		when(nameless.getWorldView()).thenReturn(scene.top);
+		MenuEntry e = entry("Attack", "x", MenuAction.NPC_FIRST_OPTION, 46, 0, 0, -1);
+		when(e.getActor()).thenReturn(nameless);
+		click(e);
+		click(entry("Inspect", "x", MenuAction.GAME_OBJECT_FIRST_OPTION, 26662, 50, 60, -1));
+		LootCollector loot = h.get(LootCollector.class);
+		loot.onLootReceived(new LootReceived("null", -1, LootRecordType.PICKPOCKET, ITEMS, 1, null));
+		loot.serverLoot(3029, "null", 2, ITEMS);
+		assertEquals(2, h.events("act").size());
+		assertEquals(2, h.events("loot").size());
+		for (JsonObject a : h.events("act"))
+		{
+			assertEquals(a.toString(), "", a.get("tgt").getAsString());
+		}
+		for (JsonObject l : h.events("loot"))
+		{
+			assertFalse(l.toString(), l.has("name"));
+		}
+	}
+
+	@Test
+	public void controlADefinitionWithANameIsSentWithIt()
+	{
+		scene.object(26662, "Herb patch", "Inspect");
+		click(entry("Inspect", "x", MenuAction.GAME_OBJECT_FIRST_OPTION, 26662, 50, 60, -1));
+		h.get(LootCollector.class).serverLoot(3029, "Goblin", 2, ITEMS);
+		assertEquals("Herb patch", h.events("act").get(0).get("tgt").getAsString());
+		assertEquals("Goblin", h.events("loot").get(0).get("name").getAsString());
+	}
+
+	@Test
 	public void controlAnItemOfThatNameIsSentAsTheTarget()
 	{
 		scene.item(526, NAME, "Bury");

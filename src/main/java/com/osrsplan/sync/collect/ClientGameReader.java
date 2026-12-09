@@ -369,7 +369,7 @@ public class ClientGameReader implements GameReader
 		for (NPC npc : view.npcs())
 		{
 			NPCComposition c = npc == null ? null : form(npc);
-			String name = c == null ? null : c.getName();
+			String name = c == null ? null : Definition.name(c.getName());
 			if (name != null && name.equalsIgnoreCase(wanted))
 			{
 				return name;
