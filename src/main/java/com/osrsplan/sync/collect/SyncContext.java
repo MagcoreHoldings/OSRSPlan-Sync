@@ -11,6 +11,7 @@ import com.osrsplan.sync.scrub.KnownNames;
 import com.osrsplan.sync.scrub.NameScrubber;
 import com.osrsplan.sync.scrub.RecentNames;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import net.runelite.api.Skill;
 
@@ -26,12 +27,17 @@ public class SyncContext
 	private final IdentityTracker identity;
 	private final RecentNames recentNames;
 	private final LongSupplier clock;
+	private final Consumer<Runnable> clientThread;
 
 	private Identity pinned;
 	private NameScrubber scrubber;
 
+	/**
+	 * @param clientThread runs a task on the client thread: at once when called there, later otherwise
+	 * (RuneLite's {@code ClientThread.invoke})
+	 */
 	public SyncContext(GameReader game, Batcher batcher, ManifestClient manifests,
-		IdentityTracker identity, RecentNames recentNames, LongSupplier clock)
+		IdentityTracker identity, RecentNames recentNames, LongSupplier clock, Consumer<Runnable> clientThread)
 	{
 		this.game = game;
 		this.batcher = batcher;
@@ -39,6 +45,16 @@ public class SyncContext
 		this.identity = identity;
 		this.recentNames = recentNames;
 		this.clock = clock;
+		this.clientThread = clientThread;
+	}
+
+	/**
+	 * Runs {@code task} on the client thread, at once when already there. For a handler of an event
+	 * another plugin can post from any thread.
+	 */
+	public void onClientThread(Runnable task)
+	{
+		clientThread.accept(task);
 	}
 
 	public GameReader game()

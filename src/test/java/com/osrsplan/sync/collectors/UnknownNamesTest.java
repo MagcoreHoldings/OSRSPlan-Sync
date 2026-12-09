@@ -4,9 +4,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.google.gson.JsonObject;
@@ -329,6 +331,28 @@ public class UnknownNamesTest
 		List<JsonObject> rows = h.events("loot");
 		assertEquals(NAME, rows.get(0).get("name").getAsString());
 		assertEquals(NAME + " bag", rows.get(1).get("name").getAsString());
+	}
+
+	@Test
+	public void aLootRecordPostedOffTheClientThreadIsCheckedOnIt()
+	{
+		NPC farmer = scene.npc(scene.top, 47, "Master Farmer", "Pickpocket");
+		when(farmer.getWorldView()).thenReturn(scene.top);
+		LootCollector loot = h.get(LootCollector.class);
+		h.offClientThread = true;
+		clearInvocations(scene.client, scene.top);
+		loot.onLootReceived(new LootReceived("Master Farmer", 34, LootRecordType.PICKPOCKET, ITEMS, 1, null));
+		loot.onLootReceived(new LootReceived("Dossier", -1, LootRecordType.EVENT, ITEMS, 1, null));
+		assertTrue("nothing is read or sent off the client thread", h.events("loot").isEmpty());
+		verifyNoInteractions(scene.client, scene.top);
+		h.runClientThread();
+		List<JsonObject> rows = h.events("loot");
+		assertEquals(2, rows.size());
+		assertEquals("Master Farmer", rows.get(0).get("name").getAsString());
+
+		h.offClientThread = false;
+		loot.onLootReceived(new LootReceived("Master Farmer", 34, LootRecordType.PICKPOCKET, ITEMS, 1, null));
+		assertEquals("on the client thread it is handled at once", 3, h.events("loot").size());
 	}
 
 	@Test

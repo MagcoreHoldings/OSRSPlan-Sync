@@ -236,10 +236,20 @@ public class LootCollector implements Collector
 		}
 	}
 
+	/**
+	 * Another plugin can post a {@code LootReceived} from any thread, and the name check reads item
+	 * definitions and the scene's NPCs, which belong to the client thread: the record is handled there.
+	 */
 	@Subscribe
 	public void onLootReceived(LootReceived e)
 	{
-		trackerLoot(e.getType(), e.getName(), e.getCombatLevel(), e.getItems(), e.getAmount(), e.getMetadata());
+		LootRecordType type = e.getType();
+		String name = e.getName();
+		int level = e.getCombatLevel();
+		Collection<ItemStack> items = e.getItems();
+		int amount = e.getAmount();
+		Object meta = e.getMetadata();
+		ctx.onClientThread(() -> trackerLoot(type, name, level, items, amount, meta));
 	}
 
 	@Subscribe

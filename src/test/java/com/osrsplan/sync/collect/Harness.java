@@ -32,7 +32,12 @@ public class Harness
 	public final RecentNames recentNames = new RecentNames(() -> now);
 	private final NoTransport transport = new NoTransport();
 	public final ManifestClient manifests = new ManifestClient(transport, new Gson(), "u");
-	public final SyncContext ctx = new SyncContext(game, batcher, manifests, identity, recentNames, () -> now);
+	/** While set, the test stands off the client thread: client-thread tasks wait in {@link #clientTasks}. */
+	public boolean offClientThread;
+	/** Tasks handed to the client thread while {@link #offClientThread} was set, in order. */
+	public final List<Runnable> clientTasks = new ArrayList<>();
+	public final SyncContext ctx = new SyncContext(game, batcher, manifests, identity, recentNames, () -> now,
+		this::toClientThread);
 	public SyncSession session;
 	private final List<Collector> collectors = new ArrayList<>();
 
@@ -48,6 +53,26 @@ public class Harness
 		{
 		});
 		return this;
+	}
+
+	private void toClientThread(Runnable task)
+	{
+		if (offClientThread)
+		{
+			clientTasks.add(task);
+		}
+		else
+		{
+			task.run();
+		}
+	}
+
+	/** Runs the tasks waiting for the client thread, as its next pass would. */
+	public void runClientThread()
+	{
+		List<Runnable> tasks = new ArrayList<>(clientTasks);
+		clientTasks.clear();
+		tasks.forEach(Runnable::run);
 	}
 
 	/** The collector of the given class. */
