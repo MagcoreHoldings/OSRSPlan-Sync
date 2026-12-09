@@ -83,11 +83,13 @@ public final class NameScrubber
 	/**
 	 * Removes game markup: complete tags, with {@code <br>} becoming a space; an unclosed
 	 * {@code <} and what follows it up to the next space or the end; then {@code <lt>} and
-	 * {@code <gt>} become {@code <} and {@code >}. {@link #PLACEHOLDER} is not game markup and is
-	 * kept, so text scrubbed a second time keeps its marks.
+	 * {@code <gt>} become {@code <} and {@code >}, and {@code <nbh>} becomes {@code -}. A
+	 * non-breaking space becomes a space. {@link #PLACEHOLDER} is not game markup and is kept, so
+	 * text scrubbed a second time keeps its marks.
 	 */
 	public static String stripTags(String text)
 	{
+		text = text.replace('\u00a0', ' ');
 		if (text.indexOf('<') < 0)
 		{
 			return text;
@@ -107,6 +109,9 @@ public final class NameScrubber
 					break;
 				case "<gt>":
 					replacement = ">";
+					break;
+				case "<nbh>":
+					replacement = "-";
 					break;
 				case PLACEHOLDER:
 					replacement = PLACEHOLDER;

@@ -30,6 +30,16 @@ public class NameScrubberTest
 	}
 
 	@Test
+	public void nonBreakingSpacesAndHyphensBecomePlain()
+	{
+		assertEquals("Your Kree'arra kill count is: 12.", NameScrubber.stripTags("Your\u00a0Kree'arra kill count is:\u00a012."));
+		assertEquals("Graceful hood - 5 x", NameScrubber.stripTags("<col=ff0000>Graceful hood</col>\u00a0<nbh> 5 x"));
+		assertEquals("Ahrim-the-Blighted", NameScrubber.stripTags("Ahrim<nbh>the<NBH>Blighted"));
+		NameScrubber s = NameScrubber.of(Arrays.asList("Lynx Titan"), "Zezima");
+		assertEquals("<player> has logged in.", s.scrub("Lynx\u00a0Titan has\u00a0logged in."));
+	}
+
+	@Test
 	public void ownNameIsKept()
 	{
 		NameScrubber s = NameScrubber.of(Arrays.asList("Woox", "Zezima"), "Zezima");
@@ -61,7 +71,7 @@ public class NameScrubberTest
 		assertEquals("Hi <player>", fromSpace.scrub("Hi Lynx" + NBSP + "Titan"));
 
 		NameScrubber own = NameScrubber.of(Collections.singletonList("Lynx"), "Lynx Titan");
-		assertEquals("own name in its non-breaking form is kept", "Lynx" + NBSP + "Titan", own.scrub("Lynx" + NBSP + "Titan"));
+		assertEquals("own name in its non-breaking form is kept, with a plain space", "Lynx Titan", own.scrub("Lynx" + NBSP + "Titan"));
 	}
 
 	@Test
@@ -145,7 +155,7 @@ public class NameScrubberTest
 		for (String form : new String[]{"Iron Man Btw", "IRON MAN BTW", "iron_man_btw", "Iron-Man-Btw",
 			"Iron" + NBSP + "Man" + NBSP + "Btw", "Iron<col=00ff00> Man Btw"})
 		{
-			String expected = form.replace("<col=00ff00>", "");
+			String expected = form.replace("<col=00ff00>", "").replace(NBSP, ' ');
 			assertEquals(form, expected + " and <player>", s.scrub(form + " and Iron Man"));
 		}
 	}
