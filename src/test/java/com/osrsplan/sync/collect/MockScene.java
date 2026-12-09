@@ -68,6 +68,15 @@ public final class MockScene
 		return n;
 	}
 
+	/** NPC type {@code id} as the client's cache holds it ({@code client.getNpcDefinition}). */
+	public NPCComposition npcType(int id, String name, String... actions)
+	{
+		NPCComposition c = npcComposition(name, actions);
+		when(c.getId()).thenReturn(id);
+		when(client.getNpcDefinition(id)).thenReturn(c);
+		return c;
+	}
+
 	public static NPCComposition npcComposition(String name, String... actions)
 	{
 		NPCComposition c = mock(NPCComposition.class);

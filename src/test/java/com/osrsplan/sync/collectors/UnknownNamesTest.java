@@ -26,12 +26,15 @@ import net.runelite.api.ItemComposition;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
+import net.runelite.api.NPCComposition;
 import net.runelite.api.Player;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.Widget;
+import net.runelite.client.events.NpcLootReceived;
+import net.runelite.client.events.ServerNpcLoot;
 import net.runelite.client.game.ItemStack;
 import net.runelite.client.plugins.loottracker.LootReceived;
 import net.runelite.http.api.loottracker.LootRecordType;
@@ -174,7 +177,8 @@ public class UnknownNamesTest
 		click(entry("Inspect", "x", MenuAction.GAME_OBJECT_FIRST_OPTION, 26662, 50, 60, -1));
 		LootCollector loot = h.get(LootCollector.class);
 		loot.onLootReceived(new LootReceived("null", -1, LootRecordType.PICKPOCKET, ITEMS, 1, null));
-		loot.serverLoot(3029, "null", 2, ITEMS);
+		scene.npcType(3029, "null");
+		loot.serverLoot(3029, 2, ITEMS);
 		assertEquals(2, h.events("act").size());
 		assertEquals(2, h.events("loot").size());
 		for (JsonObject a : h.events("act"))
@@ -192,7 +196,8 @@ public class UnknownNamesTest
 	{
 		scene.object(26662, "Herb patch", "Inspect");
 		click(entry("Inspect", "x", MenuAction.GAME_OBJECT_FIRST_OPTION, 26662, 50, 60, -1));
-		h.get(LootCollector.class).serverLoot(3029, "Goblin", 2, ITEMS);
+		scene.npcType(3029, "Goblin", "Attack");
+		h.get(LootCollector.class).serverLoot(3029, 2, ITEMS);
 		assertEquals("Herb patch", h.events("act").get(0).get("tgt").getAsString());
 		assertEquals("Goblin", h.events("loot").get(0).get("name").getAsString());
 	}
@@ -423,6 +428,65 @@ public class UnknownNamesTest
 		when(named.getWorldView()).thenReturn(scene.top);
 		h.get(LootCollector.class).onLootReceived(new LootReceived("<col=ffff00>" + NAME + "<col=ff00>  (level-2)", 2,
 			LootRecordType.PICKPOCKET, ITEMS, 1, null));
+		assertEquals(NAME, h.events("loot").get(0).get("name").getAsString());
+	}
+
+	@Test
+	public void aServerLootCompositionAnotherPluginPostsIsNamedByItsIdsDefinition()
+	{
+		scene.npcType(3029, "Goblin", "Attack");
+		NPCComposition posted = MockScene.npcComposition(NAME, "Attack");
+		when(posted.getId()).thenReturn(3029);
+		NPCComposition unknown = MockScene.npcComposition(NAME, "Attack");
+		when(unknown.getId()).thenReturn(99999);
+		LootCollector loot = h.get(LootCollector.class);
+		loot.onServerNpcLoot(new ServerNpcLoot(posted, ITEMS));
+		loot.onServerNpcLoot(new ServerNpcLoot(unknown, ITEMS));
+		assertFalse(sent(), sent().contains(NAME));
+		List<JsonObject> rows = h.events("loot");
+		assertEquals("Goblin", rows.get(0).get("name").getAsString());
+		assertFalse("an id the cache does not have gives no name", rows.get(1).has("name"));
+		verify(posted, never()).getName();
+	}
+
+	@Test
+	public void controlAServerLootNpcWhoseDefinitionHasThatNameKeepsIt()
+	{
+		scene.npcType(3030, NAME, "Attack");
+		NPCComposition posted = MockScene.npcComposition("Goblin", "Attack");
+		when(posted.getId()).thenReturn(3030);
+		h.get(LootCollector.class).onServerNpcLoot(new ServerNpcLoot(posted, ITEMS));
+		assertEquals(NAME, h.events("loot").get(0).get("name").getAsString());
+	}
+
+	@Test
+	public void anNpcLootNpcAnotherPluginPostsIsNamedByTheSceneNpcAtItsIndex()
+	{
+		NPC posted = mock(NPC.class);
+		when(posted.getName()).thenReturn(NAME);
+		when(posted.getId()).thenReturn(3029);
+		when(posted.getIndex()).thenReturn(41);
+		when(posted.getWorldView()).thenReturn(scene.top);
+		NPC elsewhere = mock(NPC.class);
+		when(elsewhere.getName()).thenReturn(NAME);
+		when(elsewhere.getIndex()).thenReturn(400);
+		when(elsewhere.getWorldView()).thenReturn(scene.top);
+		LootCollector loot = h.get(LootCollector.class);
+		loot.onNpcLootReceived(new NpcLootReceived(posted, ITEMS));
+		loot.onNpcLootReceived(new NpcLootReceived(elsewhere, ITEMS));
+		assertFalse(sent(), sent().contains(NAME));
+		List<JsonObject> rows = h.events("loot");
+		assertEquals("Goblin", rows.get(0).get("name").getAsString());
+		assertFalse("no NPC in the scene at that index gives no name", rows.get(1).has("name"));
+		verify(posted, never()).getName();
+	}
+
+	@Test
+	public void controlAnNpcLootNpcOfThatNameInTheSceneKeepsIt()
+	{
+		NPC named = scene.npc(scene.top, 42, NAME, "Attack");
+		when(named.getWorldView()).thenReturn(scene.top);
+		h.get(LootCollector.class).onNpcLootReceived(new NpcLootReceived(named, ITEMS));
 		assertEquals(NAME, h.events("loot").get(0).get("name").getAsString());
 	}
 

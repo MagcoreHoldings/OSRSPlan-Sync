@@ -46,7 +46,7 @@ public class ActCollectorTest
 	public void anNpcOnABoatIsLookedUpInItsOwnWorldView()
 	{
 		h.game.npcDef(7, 12, "Ship's cat", "Pet");
-		act.click("Pet", MenuAction.NPC_FIRST_OPTION, 12, 0, 0, -1, ActorRef.npc(9001, 12, 7, null, 0, -1));
+		act.click("Pet", MenuAction.NPC_FIRST_OPTION, 12, 0, 0, -1, ActorRef.npc(9001, 12, 7, 0, -1));
 		JsonObject e = only();
 		assertEquals("Ship's cat", e.get("tgt").getAsString());
 		assertEquals("Pet", e.get("opt").getAsString());

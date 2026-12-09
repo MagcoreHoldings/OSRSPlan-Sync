@@ -49,8 +49,10 @@ public class OtherPlayersTest
 		act.click("Use", MenuAction.WIDGET_TARGET_ON_PLAYER, 1, 0, 0, 526, null);
 
 		LootCollector loot = h.get(LootCollector.class);
-		loot.npcLoot(ActorRef.npc(1, 2, ActorRef.TOP_LEVEL, SCENE + " (pet)", 1, -1), null, ITEMS);
-		loot.serverLoot(1, FRIEND, 1, ITEMS);
+		h.game.npcDef(ActorRef.TOP_LEVEL, 2, SCENE + " (pet)");
+		loot.npcLoot(ActorRef.npc(1, 2, ActorRef.TOP_LEVEL, 1, -1), null, ITEMS);
+		h.game.npcTypeDef(1, FRIEND);
+		loot.serverLoot(1, 1, ITEMS);
 		Map<String, Object> meta = new HashMap<>();
 		meta.put(CLAN, Arrays.asList(SCENE, 3));
 		meta.put("by", FRIEND);

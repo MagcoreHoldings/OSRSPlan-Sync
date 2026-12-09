@@ -79,6 +79,12 @@ public interface GameReader extends NameSource
 	Definition npcDefinition(int view, int idx);
 
 	/**
+	 * NPC type {@code id}'s definition as the client's own cache holds it ({@code client.getNpcDefinition}),
+	 * or null when it cannot be read.
+	 */
+	Definition npcTypeDefinition(int id);
+
+	/**
 	 * Object {@code id}'s definition, through its impostor when it has one (the form the player sees),
 	 * or null when it cannot be read.
 	 */

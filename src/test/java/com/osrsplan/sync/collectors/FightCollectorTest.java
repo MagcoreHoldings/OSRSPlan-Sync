@@ -158,7 +158,7 @@ public class FightCollectorTest
 	public void everySpotAnimationAndTheWorldViewAreListed()
 	{
 		h.game.npc(7, 5, 2042, 5069, Arrays.asList(1046, 2141), null, true);
-		fight.interacting(ActorRef.npc(2042, 5, 7, null, -1, -1), ActorRef.self(-1));
+		fight.interacting(ActorRef.npc(2042, 5, 7, -1, -1), ActorRef.self(-1));
 		h.tick();
 		assertEquals("an unknown tile is null, so wv keeps its place", "[[5,2042,5069,[1046,2141],null,7]]",
 			last().get("npc").toString());

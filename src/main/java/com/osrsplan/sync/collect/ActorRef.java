@@ -24,7 +24,7 @@ public final class ActorRef
 		PLAYER
 	}
 
-	private static final ActorRef OTHER_PLAYER = new ActorRef(Kind.PLAYER, -1, -1, TOP_LEVEL, null, -1, -1);
+	private static final ActorRef OTHER_PLAYER = new ActorRef(Kind.PLAYER, -1, -1, TOP_LEVEL, -1, -1);
 
 	private final Kind kind;
 	/** NPC id, or -1. */
@@ -33,37 +33,38 @@ public final class ActorRef
 	private final int idx;
 	/** The world view the NPC is in. */
 	private final int view;
-	/** NPC name, or null. */
-	private final String name;
 	/** NPC combat level, or -1. */
 	private final int level;
 	/** Current animation id (-1 for none); -1 for another player. */
 	private final int anim;
 
-	private ActorRef(Kind kind, int id, int idx, int view, String name, int level, int anim)
+	private ActorRef(Kind kind, int id, int idx, int view, int level, int anim)
 	{
 		this.kind = kind;
 		this.id = id;
 		this.idx = idx;
 		this.view = view;
-		this.name = name;
 		this.level = level;
 		this.anim = anim;
 	}
 
 	public static ActorRef self(int anim)
 	{
-		return new ActorRef(Kind.SELF, -1, -1, TOP_LEVEL, null, -1, anim);
+		return new ActorRef(Kind.SELF, -1, -1, TOP_LEVEL, -1, anim);
 	}
 
-	public static ActorRef npc(int id, int idx, int view, String name, int level, int anim)
+	/**
+	 * An NPC, with no name: the actor in an event can be an object another plugin made, so a name is read
+	 * from the NPC the scene holds at {@code view} and {@code idx} ({@code GameReader.npcDefinition}).
+	 */
+	public static ActorRef npc(int id, int idx, int view, int level, int anim)
 	{
-		return new ActorRef(Kind.NPC, id, idx, view, name, level, anim);
+		return new ActorRef(Kind.NPC, id, idx, view, level, anim);
 	}
 
 	public static ActorRef npc(int id, int idx)
 	{
-		return npc(id, idx, TOP_LEVEL, null, -1, -1);
+		return npc(id, idx, TOP_LEVEL, -1, -1);
 	}
 
 	/** Any player other than the local one. */

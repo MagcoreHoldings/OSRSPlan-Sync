@@ -18,7 +18,7 @@ public class AnimCollectorTest
 	public void onlyTheLocalPlayersAnimationsAreSentIncludingTheirEnd()
 	{
 		anim.changed(ActorRef.self(829));
-		anim.changed(ActorRef.npc(3029, 12, ActorRef.TOP_LEVEL, "Goblin", 2, 6184));
+		anim.changed(ActorRef.npc(3029, 12, ActorRef.TOP_LEVEL, 2, 6184));
 		anim.changed(ActorRef.player());
 		anim.changed(null);
 		anim.changed(ActorRef.self(-1));

@@ -54,6 +54,16 @@ public class ClientGameReaderDefinitionsTest
 	}
 
 	@Test
+	public void anNpcTypeIsReadFromTheClientsCacheById()
+	{
+		scene.npcType(3029, "Goblin", null, "Attack");
+		assertEquals(new Definition("Goblin", new String[]{"Attack"}), reader.npcTypeDefinition(3029));
+		assertNull(reader.npcTypeDefinition(3030));
+		assertNull(reader.npcTypeDefinition(-1));
+		verify(scene.client, never()).getNpcDefinition(-1);
+	}
+
+	@Test
 	public void anObjectIsReadThroughItsImpostor()
 	{
 		ObjectComposition base = scene.object(26662, "null");

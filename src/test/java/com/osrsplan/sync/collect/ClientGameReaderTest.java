@@ -99,7 +99,6 @@ public class ClientGameReaderTest
 		ActorRef ref = reader.actor(other);
 		assertTrue(ref.isPlayer());
 		assertFalse(ref.isSelf());
-		assertNull(ref.getName());
 		assertEquals(-1, ref.getId());
 		assertEquals(-1, ref.getIdx());
 		assertEquals(-1, ref.getAnim());
@@ -123,7 +122,6 @@ public class ClientGameReaderTest
 		assertTrue(ref.isNpc());
 		assertEquals(3029, ref.getId());
 		assertEquals(41, ref.getIdx());
-		assertEquals("Goblin", ref.getName());
 		assertEquals(2, ref.getLevel());
 		assertEquals(ActorRef.TOP_LEVEL, ref.getView());
 

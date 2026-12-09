@@ -29,10 +29,10 @@ import net.runelite.http.api.loottracker.LootRecordType;
  * {@code loot}, from four sources, told apart by {@code src}:
  * <ul>
  * <li>{@code npc}: {@code NpcLootReceived}, the items the client saw land under an NPC that died,
- * with the NPC's id, name, combat level and tile.</li>
+ * with the NPC's id, combat level and tile, and the name of the NPC the scene holds at its index.</li>
  * <li>{@code server}: {@code ServerNpcLoot}, the loot list the game itself sends for a kill, with
- * the NPC's id, name and level. The client builds both from different signals (ground items and
- * the game's loot script), so one kill can produce both; both are sent.</li>
+ * the NPC's id and level, and the name its id's definition gives. The client builds both from different
+ * signals (ground items and the game's loot script), so one kill can produce both; both are sent.</li>
  * <li>{@code event}, {@code pickpocket}, {@code other}: the Loot Tracker's {@code LootReceived} of
  * those types, with its level, {@code amount} when the items add up more than one loot (opening
  * several caskets at once), its name only when {@link #trackerName} keeps it and its metadata as
@@ -232,7 +232,7 @@ public class LootCollector implements Collector
 		NPCComposition npc = e.getComposition();
 		if (npc != null)
 		{
-			serverLoot(npc.getId(), npc.getName(), npc.getCombatLevel(), e.getItems());
+			serverLoot(npc.getId(), npc.getCombatLevel(), e.getItems());
 		}
 	}
 
@@ -258,18 +258,28 @@ public class LootCollector implements Collector
 		playerLoot(e.getItems());
 	}
 
+	/**
+	 * The name is that of the NPC the scene holds at the posted NPC's world view and index, as for {@code act}:
+	 * any plugin can post this event with an NPC object of its own, whose name it chooses.
+	 */
 	void npcLoot(ActorRef npc, Tile tile, Collection<ItemStack> items)
 	{
 		if (npc == null || !npc.isNpc())
 		{
 			return;
 		}
-		send(Events.LOOT_NPC, npc.getId(), npc.getName(), npc.getLevel(), items, tile, null, 1);
+		Definition def = ctx.game().npcDefinition(npc.getView(), npc.getIdx());
+		send(Events.LOOT_NPC, npc.getId(), def == null ? null : def.getName(), npc.getLevel(), items, tile, null, 1);
 	}
 
-	void serverLoot(int id, String name, int level, Collection<ItemStack> items)
+	/**
+	 * The name is NPC {@code id}'s definition from the client's cache, which is where the client takes the
+	 * composition it posts; any plugin can post this event with a composition of its own, whose name it chooses.
+	 */
+	void serverLoot(int id, int level, Collection<ItemStack> items)
 	{
-		send(Events.LOOT_SERVER, id, name, level, items, ctx.localTile(), null, 1);
+		Definition def = ctx.game().npcTypeDefinition(id);
+		send(Events.LOOT_SERVER, id, def == null ? null : def.getName(), level, items, ctx.localTile(), null, 1);
 	}
 
 	void trackerLoot(LootRecordType type, String name, int level, Collection<ItemStack> items, int amount, Object meta)

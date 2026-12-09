@@ -223,6 +223,8 @@ public class FakeGame implements GameReader
 
 	/** NPC definitions by {@link ActorRef#key(int, int)}. */
 	public final Map<Long, Definition> npcDefs = new HashMap<>();
+	/** NPC type definitions by NPC id. */
+	public final Map<Integer, Definition> npcTypeDefs = new HashMap<>();
 	/** Object definitions by id. */
 	public final Map<Integer, Definition> objectDefs = new HashMap<>();
 	/** Item definitions by id. */
@@ -239,6 +241,11 @@ public class FakeGame implements GameReader
 		npcDefs.put(ActorRef.key(view, idx), new Definition(name, actions));
 	}
 
+	public void npcTypeDef(int id, String name, String... actions)
+	{
+		npcTypeDefs.put(id, new Definition(name, actions));
+	}
+
 	public void widgetDef(int component, int child, String name, String... actions)
 	{
 		widgetDefs.put(((long) component << 32) | (child & 0xffffffffL), new Definition(name, actions));
@@ -253,6 +260,12 @@ public class FakeGame implements GameReader
 	public Definition npcDefinition(int view, int idx)
 	{
 		return actors != null ? actors.npcDefinition(view, idx) : npcDefs.get(ActorRef.key(view, idx));
+	}
+
+	@Override
+	public Definition npcTypeDefinition(int id)
+	{
+		return actors != null ? actors.npcTypeDefinition(id) : npcTypeDefs.get(id);
 	}
 
 	@Override

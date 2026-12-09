@@ -183,8 +183,7 @@ public class ClientGameReader implements GameReader
 		if (actor instanceof NPC)
 		{
 			NPC npc = (NPC) actor;
-			return ActorRef.npc(npc.getId(), npc.getIndex(), viewId(npc), npc.getName(), npc.getCombatLevel(),
-				npc.getAnimation());
+			return ActorRef.npc(npc.getId(), npc.getIndex(), viewId(npc), npc.getCombatLevel(), npc.getAnimation());
 		}
 		return ActorRef.player();
 	}
@@ -260,6 +259,13 @@ public class ClientGameReader implements GameReader
 		WorldView wv = view == ActorRef.TOP_LEVEL ? client.getTopLevelWorldView() : client.getWorldView(view);
 		NPC npc = wv == null ? null : wv.npcs().byIndex(idx);
 		NPCComposition c = npc == null ? null : form(npc);
+		return c == null ? null : new Definition(c.getName(), c.getActions());
+	}
+
+	@Override
+	public Definition npcTypeDefinition(int id)
+	{
+		NPCComposition c = id < 0 ? null : client.getNpcDefinition(id);
 		return c == null ? null : new Definition(c.getName(), c.getActions());
 	}
 

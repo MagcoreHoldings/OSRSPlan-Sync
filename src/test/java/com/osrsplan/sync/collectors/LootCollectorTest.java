@@ -39,7 +39,8 @@ public class LootCollectorTest
 	@Test
 	public void npcLootCarriesTheNpcAndItsTile()
 	{
-		loot.npcLoot(ActorRef.npc(3029, 41, ActorRef.TOP_LEVEL, "Goblin", 2, -1), new Tile(3250, 3240, 0, false), ITEMS);
+		h.game.npcDef(ActorRef.TOP_LEVEL, 41, "Goblin", "Attack");
+		loot.npcLoot(ActorRef.npc(3029, 41, ActorRef.TOP_LEVEL, 2, -1), new Tile(3250, 3240, 0, false), ITEMS);
 		JsonObject e = only();
 		assertEquals(Harness.sorted("k", "t", "tk", "src", "id", "name", "lvl", "items", "tile"), Harness.fields(e));
 		assertEquals("npc", e.get("src").getAsString());
@@ -53,17 +54,19 @@ public class LootCollectorTest
 	@Test
 	public void npcLootInAnInstanceUsesTheTemplateTileAndMarksIt()
 	{
-		loot.npcLoot(ActorRef.npc(2042, 3, ActorRef.TOP_LEVEL, "Zulrah", 725, -1), new Tile(2266, 3072, 0, true), ITEMS);
+		loot.npcLoot(ActorRef.npc(2042, 3, ActorRef.TOP_LEVEL, 725, -1), new Tile(2266, 3072, 0, true), ITEMS);
 		assertTrue(only().get("inst").getAsBoolean());
 	}
 
 	@Test
 	public void serverLootCarriesTheNpcAndThePlayersTile()
 	{
-		loot.serverLoot(3029, "Goblin", 2, ITEMS);
+		h.game.npcTypeDef(3029, "Goblin", "Attack");
+		loot.serverLoot(3029, 2, ITEMS);
 		JsonObject e = only();
 		assertEquals(Harness.sorted("k", "t", "tk", "src", "id", "name", "lvl", "items", "tile"), Harness.fields(e));
 		assertEquals("server", e.get("src").getAsString());
+		assertEquals("Goblin", e.get("name").getAsString());
 		assertEquals("[3222,3218,0]", e.get("tile").toString());
 	}
 
