@@ -116,6 +116,33 @@ public class ManifestTest
 	}
 
 	@Test
+	public void theSameVersionAgainKeepsTheManifestItsPatternsWereCompiledFor()
+	{
+		FakeGet transport = new FakeGet();
+		ManifestClient client = new ManifestClient(transport, GSON, "u");
+		client.fetch();
+		transport.respond(new HttpResult(200, PROTOCOL_MANIFEST, null));
+		Manifest first = client.current();
+
+		client.fetch();
+		transport.respond(new HttpResult(200, PROTOCOL_MANIFEST, null));
+		assertSame(first, client.current());
+
+		client.fetch();
+		transport.respond(new HttpResult(200, "{\"version\":4,\"screens\":[383]}", null));
+		assertEquals(Collections.singleton(383), client.current().getScreens());
+	}
+
+	@Test
+	public void theEmptyManifestIsNeverKeptForAVersionZeroDocument()
+	{
+		Manifest m = Manifest.parse(GSON, "{\"version\":0,\"screens\":[383]}", Manifest.EMPTY);
+		assertEquals(Collections.singleton(383), m.getScreens());
+		assertSame(m, Manifest.parse(GSON, "{\"version\":0}", m));
+		assertNull("a malformed document is still refused", Manifest.parse(GSON, "{\"version\":\"0\"}", m));
+	}
+
+	@Test
 	public void onlyOneFetchRunsAtATime()
 	{
 		FakeGet transport = new FakeGet();

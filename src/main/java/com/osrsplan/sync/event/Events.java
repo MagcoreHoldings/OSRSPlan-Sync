@@ -41,6 +41,23 @@ public final class Events
 	public static final String FIGHT = "fight";
 	public static final String DEATH = "death";
 	public static final String GE = "ge";
+	public static final String MSG = "msg";
+	public static final String SCREEN = "screen";
+	public static final String CLOG = "clog";
+	public static final String NPC = "npc";
+	public static final String OBJ = "obj";
+	public static final String GITEM = "gitem";
+	public static final String VARC = "varc";
+
+	/** {@code ev} of {@code npc}, {@code obj} and {@code gitem}. */
+	public static final String EV_SPAWN = "spawn";
+	public static final String EV_GONE = "gone";
+
+	/** {@code obj.kind}. */
+	public static final String OBJ_GAME = "game";
+	public static final String OBJ_WALL = "wall";
+	public static final String OBJ_DECO = "deco";
+	public static final String OBJ_GROUND = "ground";
 
 	public static final String LOOT_NPC = "npc";
 	public static final String LOOT_SERVER = "server";
@@ -60,6 +77,9 @@ public final class Events
 	 * the name scrub; {@code k} skips it in every kind, and so do skill names in {@code stats.s} and
 	 * {@code xp.s}. Every other string in an event, at any depth, values and nested object keys
 	 * alike, is scrubbed by {@code SyncContext.emit}.
+	 *
+	 * <p>{@code msg.p} is the manifest's pattern id; the keys of {@code msg.g}, its group names, are
+	 * kept too ({@link #UNSCRUBBED_KEYS}) while their values are scrubbed.
 	 */
 	public static final Map<String, Set<String>> UNSCRUBBED_FIELDS = unscrubbedFields();
 
@@ -86,11 +106,18 @@ public final class Events
 		m.put(HIT, set("to", "type"));
 		m.put(ACT, set("type"));
 		m.put(GE, set("state"));
-		m.put("npc", set("ev"));
-		m.put("obj", set("ev", "kind"));
-		m.put("gitem", set("ev"));
+		m.put(NPC, set("ev"));
+		m.put(OBJ, set("ev", "kind"));
+		m.put(GITEM, set("ev"));
+		m.put(MSG, set("p"));
 		return Collections.unmodifiableMap(m);
 	}
+
+	/**
+	 * Top-level object fields, by kind, whose keys come from the manifest and skip the scrub; their
+	 * values are scrubbed as any other string.
+	 */
+	public static final Map<String, Set<String>> UNSCRUBBED_KEYS = Collections.singletonMap(MSG, set("g"));
 
 	private static Set<String> set(String... fields)
 	{
@@ -117,13 +144,28 @@ public final class Events
 		JsonElement k = event.get(KIND_FIELD);
 		String kind = k != null && k.isJsonPrimitive() ? k.getAsString() : "";
 		Set<String> keep = UNSCRUBBED_FIELDS.getOrDefault(kind, Collections.emptySet());
+		Set<String> keepKeys = UNSCRUBBED_KEYS.getOrDefault(kind, Collections.emptySet());
 		boolean skills = STATS.equals(kind) || XP.equals(kind);
 		for (Map.Entry<String, JsonElement> entry : event.entrySet())
 		{
 			String field = entry.getKey();
-			if (!KIND_FIELD.equals(field) && !keep.contains(field))
+			if (KIND_FIELD.equals(field) || keep.contains(field))
 			{
-				entry.setValue(scrubbed(entry.getValue(), scrub, skills && SKILL_FIELD.equals(field)));
+				continue;
+			}
+			JsonElement value = entry.getValue();
+			if (keepKeys.contains(field) && value.isJsonObject())
+			{
+				JsonObject out = new JsonObject();
+				for (Map.Entry<String, JsonElement> e : value.getAsJsonObject().entrySet())
+				{
+					out.add(e.getKey(), scrubbed(e.getValue(), scrub, false));
+				}
+				entry.setValue(out);
+			}
+			else
+			{
+				entry.setValue(scrubbed(value, scrub, skills && SKILL_FIELD.equals(field)));
 			}
 		}
 	}
@@ -350,10 +392,7 @@ public final class Events
 	{
 		o.addProperty("id", id);
 		o.addProperty("idx", idx);
-		if (view != WorldView.TOPLEVEL)
-		{
-			o.addProperty("wv", view);
-		}
+		putView(o, view);
 	}
 
 	public static JsonObject kill(long t, int tk, int id, int idx, int view, Tile tile, int hits, int dmg)
@@ -464,6 +503,128 @@ public final class Events
 		if (state != null)
 		{
 			o.addProperty("state", state);
+		}
+		return o;
+	}
+
+	/**
+	 * @param pattern the manifest pattern's id
+	 * @param groups the named groups that took part in the match, by name, in the pattern's order
+	 * @param text the message as the game sent it; the scrub removes its markup
+	 */
+	public static JsonObject msg(long t, int tk, String pattern, Map<String, String> groups, String text)
+	{
+		JsonObject o = base(MSG, t, tk);
+		o.addProperty("p", pattern);
+		JsonObject g = new JsonObject();
+		for (Map.Entry<String, String> e : groups.entrySet())
+		{
+			if (e.getValue() != null)
+			{
+				g.addProperty(e.getKey(), e.getValue());
+			}
+		}
+		o.add("g", g);
+		o.addProperty("text", text);
+		return o;
+	}
+
+	public static JsonObject screen(long t, int tk, int group, List<ScreenRow> rows)
+	{
+		JsonObject o = base(SCREEN, t, tk);
+		o.addProperty("group", group);
+		JsonArray w = new JsonArray();
+		for (ScreenRow r : rows)
+		{
+			w.add(r.toJson());
+		}
+		o.add("w", w);
+		return o;
+	}
+
+	/**
+	 * @param page the page title, or null when it cannot be read
+	 * @param obtained {@code [itemId, count]} rows
+	 */
+	public static JsonObject clog(long t, int tk, String page, List<int[]> obtained)
+	{
+		JsonObject o = base(CLOG, t, tk);
+		o.add("obtained", rows(obtained));
+		if (page != null)
+		{
+			o.addProperty("page", page);
+		}
+		return o;
+	}
+
+	/** @param ev {@link #EV_SPAWN} or {@link #EV_GONE} */
+	public static JsonObject npc(long t, int tk, String ev, int id, int idx, int view, Tile tile)
+	{
+		JsonObject o = base(NPC, t, tk);
+		o.addProperty("ev", ev);
+		putNpc(o, id, idx, view);
+		putTile(o, "tile", tile);
+		return o;
+	}
+
+	/**
+	 * @param ev {@link #EV_SPAWN} or {@link #EV_GONE}
+	 * @param kind {@link #OBJ_GAME}, {@link #OBJ_WALL}, {@link #OBJ_DECO} or {@link #OBJ_GROUND}
+	 */
+	public static JsonObject obj(long t, int tk, String ev, int id, Tile tile, int view, String kind)
+	{
+		JsonObject o = base(OBJ, t, tk);
+		o.addProperty("ev", ev);
+		o.addProperty("id", id);
+		putTile(o, "tile", tile);
+		putView(o, view);
+		o.addProperty("kind", kind);
+		return o;
+	}
+
+	/** @param ev {@link #EV_SPAWN} or {@link #EV_GONE} */
+	public static JsonObject gitem(long t, int tk, String ev, int id, int qty, Tile tile, int view)
+	{
+		JsonObject o = base(GITEM, t, tk);
+		o.addProperty("ev", ev);
+		o.addProperty("id", id);
+		o.addProperty("qty", qty);
+		putTile(o, "tile", tile);
+		putView(o, view);
+		return o;
+	}
+
+	/** Writes {@code wv} for a world view other than the top-level one, where it is absent. */
+	public static void putView(JsonObject o, int view)
+	{
+		if (view != WorldView.TOPLEVEL)
+		{
+			o.addProperty("wv", view);
+		}
+	}
+
+	/**
+	 * @param ints {@code [id, value]} client int changes, in order; left out when empty
+	 * @param strs {@code [id, value]} client string changes, in order; left out when empty
+	 */
+	public static JsonObject varc(long t, int tk, List<int[]> ints, List<Map.Entry<Integer, String>> strs)
+	{
+		JsonObject o = base(VARC, t, tk);
+		if (!ints.isEmpty())
+		{
+			o.add("int", rows(ints));
+		}
+		if (!strs.isEmpty())
+		{
+			JsonArray a = new JsonArray();
+			for (Map.Entry<Integer, String> e : strs)
+			{
+				JsonArray pair = new JsonArray();
+				pair.add(e.getKey());
+				pair.add(e.getValue());
+				a.add(pair);
+			}
+			o.add("str", a);
 		}
 		return o;
 	}

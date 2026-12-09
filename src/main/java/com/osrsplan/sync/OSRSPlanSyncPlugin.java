@@ -3,6 +3,7 @@ package com.osrsplan.sync;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
 import com.osrsplan.sync.batch.Batcher;
+import com.osrsplan.sync.collect.AdventureLogGuard;
 import com.osrsplan.sync.collect.ClientGameReader;
 import com.osrsplan.sync.collect.Collector;
 import com.osrsplan.sync.collect.GameReader;
@@ -11,14 +12,21 @@ import com.osrsplan.sync.collect.SyncContext;
 import com.osrsplan.sync.collect.SyncSession;
 import com.osrsplan.sync.collectors.ActCollector;
 import com.osrsplan.sync.collectors.AnimCollector;
+import com.osrsplan.sync.collectors.ClogCollector;
 import com.osrsplan.sync.collectors.CombatCollector;
 import com.osrsplan.sync.collectors.FightCollector;
 import com.osrsplan.sync.collectors.GeCollector;
+import com.osrsplan.sync.collectors.GroundItemCollector;
 import com.osrsplan.sync.collectors.InvCollector;
 import com.osrsplan.sync.collectors.LootCollector;
+import com.osrsplan.sync.collectors.MsgCollector;
+import com.osrsplan.sync.collectors.NpcCollector;
+import com.osrsplan.sync.collectors.ObjCollector;
 import com.osrsplan.sync.collectors.PosCollector;
+import com.osrsplan.sync.collectors.ScreenCollector;
 import com.osrsplan.sync.collectors.SessionCollector;
 import com.osrsplan.sync.collectors.StatsCollector;
+import com.osrsplan.sync.collectors.VarcCollector;
 import com.osrsplan.sync.collectors.VarsCollector;
 import com.osrsplan.sync.manifest.ManifestClient;
 import com.osrsplan.sync.net.OkHttpTransport;
@@ -119,6 +127,7 @@ public class OSRSPlanSyncPlugin extends Plugin
 		SyncContext context = new SyncContext(game, batcher, manifests, identity, recentNames,
 			System::currentTimeMillis);
 
+		AdventureLogGuard adventureLog = new AdventureLogGuard(context);
 		List<Collector> collectors = Arrays.asList(
 			new SessionCollector(context),
 			new VarsCollector(context),
@@ -130,7 +139,15 @@ public class OSRSPlanSyncPlugin extends Plugin
 			new LootCollector(context),
 			new CombatCollector(context),
 			new FightCollector(context),
-			new GeCollector(context)
+			new GeCollector(context),
+			adventureLog,
+			new MsgCollector(context),
+			new ScreenCollector(context, adventureLog),
+			new ClogCollector(context, adventureLog),
+			new NpcCollector(context),
+			new ObjCollector(context),
+			new GroundItemCollector(context),
+			new VarcCollector(context)
 		);
 		SyncSession s = new SyncSession(context, identity, batcher, collectors, manifests::fetch);
 		session = s;

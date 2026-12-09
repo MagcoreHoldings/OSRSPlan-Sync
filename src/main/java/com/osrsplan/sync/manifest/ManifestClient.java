@@ -66,7 +66,7 @@ public class ManifestClient
 				log.debug("Manifest fetch returned {}", result.getCode());
 				return;
 			}
-			Manifest m = Manifest.parse(gson, result.getBody());
+			Manifest m = Manifest.parse(gson, result.getBody(), current);
 			if (m == null)
 			{
 				log.debug("Manifest was malformed; keeping version {}", current.getVersion());

@@ -1,10 +1,13 @@
 package com.osrsplan.sync.collect;
 
+import com.osrsplan.sync.event.ScreenRow;
 import com.osrsplan.sync.event.Tile;
 import com.osrsplan.sync.scrub.NameSource;
 import java.util.List;
 import net.runelite.api.Actor;
 import net.runelite.api.Skill;
+import net.runelite.api.TileItem;
+import net.runelite.api.TileObject;
 
 /**
  * The client reads the collectors, the session layer and the name scrub make.
@@ -99,4 +102,62 @@ public interface GameReader extends NameSource
 
 	/** Special attack energy as the client holds it: varp {@code SA_ENERGY}, tenths of a percent (0 to 1000). */
 	int specEnergy();
+
+	/**
+	 * Whether an NPC belongs to another player, so it marks where they are: it is in a world view
+	 * (a boat) another player owns, or it is a follower that is not the local player's, or it is
+	 * interacting with a player other than the local one. Nothing about that player is read; the
+	 * answer only leaves the NPC out. True for anything that is not an NPC.
+	 */
+	boolean othersNpc(Actor npc);
+
+	/**
+	 * Where the local player's own dwarf multicannon stands, from the cannon varps: the south-west
+	 * tile of its 3 by 3 area, or null when the varps say none is placed or the placed one has decayed
+	 * (the build stage stays set after decay; RuneLite's cannon plugin reads the same decay varbit).
+	 */
+	Tile ownCannon();
+
+	/**
+	 * Where a scene object is, in any world view: its tile (the template tile inside an instance)
+	 * and view. Null when it is on a boat another player owns (or whose owner cannot be read), or
+	 * when its view or tile is unknown.
+	 */
+	ScenePoint objectPoint(TileObject object);
+
+	/**
+	 * Where a ground item's tile is, in any world view, on the same terms as
+	 * {@link #objectPoint}.
+	 */
+	ScenePoint groundPoint(net.runelite.api.Tile tile);
+
+	/**
+	 * Whether a ground item is marked as anything but unowned or the local player's own (another
+	 * player's or their group's). The flag is read only to leave the item out.
+	 */
+	boolean othersItem(TileItem item);
+
+	int varcInt(int id);
+
+	String varcStr(int id);
+
+	/**
+	 * The shown components of an interface group that hold text or an item, and the shown children
+	 * the game created inside them, in order; null when the group is not loaded. Interfaces mounted
+	 * inside the group are other groups and are not read.
+	 */
+	List<ScreenRow> screen(int group);
+
+	/** The collection log page on screen, or null when the log's item list is not shown. */
+	CollectionPage collectionLog();
+
+	/**
+	 * Whether the adventure log on screen is the local player's own: true when every text that carries
+	 * the title's words names them, in either menu and any child; false when any such text names anyone
+	 * else or has no name that can be read after the words, whatever the others say, or when the local
+	 * player's name is unknown; and null when no menu on screen carries the
+	 * title's words "The Exploits of" (the same menus serve other lists). The name in the title is
+	 * never handed out.
+	 */
+	Boolean adventureLogIsOwn();
 }

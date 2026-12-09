@@ -31,9 +31,20 @@ public class EventsTest
 	@Test
 	public void nestedObjectKeysAreScrubbedButTheEventsOwnFieldNamesAreKept()
 	{
-		assertEquals("{\"k\":\"msg\",\"g\":{\"<player>\":\"1\",\"n\":{\"<player>s\":2}}}",
-			scrubbed("{\"k\":\"msg\",\"g\":{\"Bob\":\"1\",\"n\":{\"Bobs\":2}}}"));
+		assertEquals("{\"k\":\"loot\",\"meta\":{\"<player>\":\"1\",\"n\":{\"<player>s\":2}}}",
+			scrubbed("{\"k\":\"loot\",\"meta\":{\"Bob\":\"1\",\"n\":{\"Bobs\":2}}}"));
 		assertEquals("{\"k\":\"msg\",\"Bob\":\"<player>\"}", scrubbed("{\"k\":\"msg\",\"Bob\":\"Bob\"}"));
+	}
+
+	@Test
+	public void theGroupNamesOfAMessageAreKeptAndTheirValuesScrubbed()
+	{
+		assertEquals("{\"k\":\"msg\",\"p\":\"Bob\",\"g\":{\"Bob\":\"<player>\",\"n\":{\"<player>s\":2}},\"x\":{\"<player>\":\"1\"}}",
+			scrubbed("{\"k\":\"msg\",\"p\":\"Bob\",\"g\":{\"Bob\":\"Bob\",\"n\":{\"Bobs\":2}},\"x\":{\"Bob\":\"1\"}}"));
+		assertEquals("only in msg", "{\"k\":\"loot\",\"p\":\"<player>\",\"g\":{\"<player>\":\"<player>\"}}",
+			scrubbed("{\"k\":\"loot\",\"p\":\"Bob\",\"g\":{\"Bob\":\"Bob\"}}"));
+		assertEquals("a g that is not an object is scrubbed", "{\"k\":\"msg\",\"g\":\"<player>\"}",
+			scrubbed("{\"k\":\"msg\",\"g\":\"Bob\"}"));
 	}
 
 	@Test
@@ -48,6 +59,7 @@ public class EventsTest
 			"{\"k\":\"npc\",\"ev\":\"Bob\"}",
 			"{\"k\":\"obj\",\"ev\":\"Bob\",\"kind\":\"Bob\"}",
 			"{\"k\":\"gitem\",\"ev\":\"Bob\"}",
+			"{\"k\":\"msg\",\"p\":\"Bob\"}",
 			"{\"k\":\"Bob\"}",
 		};
 		for (String json : kept)
@@ -76,6 +88,42 @@ public class EventsTest
 	{
 		assertEquals("{\"k\":\"loot\",\"meta\":{\"src\":\"<player>\"}}",
 			scrubbed("{\"k\":\"loot\",\"meta\":{\"src\":\"Bob\"}}"));
+	}
+
+	@Test
+	public void theTextOfMessagesScreensTheCollectionLogAndClientVarsIsScrubbed()
+	{
+		Map<String, String> groups = new LinkedHashMap<>();
+		groups.put("Bob", "Bob");
+		groups.put("none", null);
+		JsonObject msg = Events.msg(1, 2, "Bob", groups, "Bob");
+		Events.scrubStrings(msg, s -> s.replace("Bob", "<player>"));
+		assertEquals("{\"k\":\"msg\",\"t\":1,\"tk\":2,\"p\":\"Bob\",\"g\":{\"Bob\":\"<player>\"},\"text\":\"<player>\"}",
+			msg.toString());
+
+		JsonObject screen = Events.screen(1, 2, 383, Arrays.asList(new ScreenRow(25100288, "Bob", null, null),
+			new ScreenRow(25100289, null, 4151, 2, 3)));
+		Events.scrubStrings(screen, s -> s.replace("Bob", "<player>"));
+		assertEquals("{\"k\":\"screen\",\"t\":1,\"tk\":2,\"group\":383,\"w\":[[25100288,\"<player>\",null,null,null],"
+			+ "[25100289,null,4151,2,3]]}", screen.toString());
+
+		JsonObject clog = Events.clog(1, 2, "Bob", Collections.singletonList(new int[]{11286, 1}));
+		Events.scrubStrings(clog, s -> s.replace("Bob", "<player>"));
+		assertEquals("{\"k\":\"clog\",\"t\":1,\"tk\":2,\"obtained\":[[11286,1]],\"page\":\"<player>\"}", clog.toString());
+
+		JsonObject varc = Events.varc(1, 2, Collections.singletonList(new int[]{171, 3}),
+			Collections.singletonList(new java.util.AbstractMap.SimpleEntry<>(335, "Bob")));
+		Events.scrubStrings(varc, s -> s.replace("Bob", "<player>"));
+		assertEquals("{\"k\":\"varc\",\"t\":1,\"tk\":2,\"int\":[[171,3]],\"str\":[[335,\"<player>\"]]}", varc.toString());
+	}
+
+	@Test
+	public void aCollectionPageWithNoTitleAndClientVarsWithNoStringsLeaveThoseFieldsOut()
+	{
+		assertEquals("{\"k\":\"clog\",\"t\":1,\"tk\":2,\"obtained\":[]}",
+			Events.clog(1, 2, null, Collections.emptyList()).toString());
+		assertEquals("{\"k\":\"varc\",\"t\":1,\"tk\":2,\"int\":[[171,3]]}",
+			Events.varc(1, 2, Collections.singletonList(new int[]{171, 3}), Collections.emptyList()).toString());
 	}
 
 	@Test

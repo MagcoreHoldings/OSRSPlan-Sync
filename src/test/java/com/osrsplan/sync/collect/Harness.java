@@ -30,8 +30,9 @@ public class Harness
 	public final Batcher batcher = new Batcher(closed::add, seq::incrementAndGet, () -> 0, () -> now, 5 * 60 * 1000L);
 	public final IdentityTracker identity = new IdentityTracker(game);
 	public final RecentNames recentNames = new RecentNames(() -> now);
-	public final SyncContext ctx = new SyncContext(game, batcher, new ManifestClient(new NoTransport(), new Gson(), "u"),
-		identity, recentNames, () -> now);
+	private final NoTransport transport = new NoTransport();
+	public final ManifestClient manifests = new ManifestClient(transport, new Gson(), "u");
+	public final SyncContext ctx = new SyncContext(game, batcher, manifests, identity, recentNames, () -> now);
 	public SyncSession session;
 	private final List<Collector> collectors = new ArrayList<>();
 
@@ -161,11 +162,26 @@ public class Harness
 		return out;
 	}
 
+	/** The server answers the next manifest fetch with {@code json}, and the plugin fetches it. */
+	public Harness manifest(String json)
+	{
+		transport.manifest = json;
+		manifests.fetch();
+		return this;
+	}
+
+	/** Answers a manifest fetch only once a test has set {@link #manifest}; sends nothing. */
 	private static final class NoTransport implements HttpTransport
 	{
+		String manifest;
+
 		@Override
 		public void get(String url, Consumer<HttpResult> callback)
 		{
+			if (manifest != null)
+			{
+				callback.accept(new HttpResult(200, manifest, null));
+			}
 		}
 
 		@Override
