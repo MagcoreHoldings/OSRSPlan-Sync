@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.runelite.api.ChatMessageType;
+import net.runelite.api.ItemComposition;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
@@ -131,6 +132,28 @@ public class UnknownNamesTest
 		click(entry("Value", "x", MenuAction.CC_OP, 1, 3, InterfaceID.Trademain.OTHER_OFFER, 4151));
 		assertFalse(sent(), sent().contains(NAME));
 		verify(scene.client, never()).getItemDefinition(4151);
+	}
+
+	@Test
+	public void anItemAnotherPluginRenamedIsSentUnderItsDefinitionName()
+	{
+		ItemComposition shark = scene.item(385, "Shark", "Eat");
+		when(shark.getName()).thenReturn(NAME + "'s shark");
+		Widget inv = scene.widget(InterfaceID.INVENTORY << 16, "");
+		scene.child(inv, 5, "", "Eat");
+		click(entry("Eat", "x", MenuAction.CC_OP, 2, 5, InterfaceID.INVENTORY << 16, 385));
+		click(entry("Take", "x", MenuAction.GROUND_ITEM_THIRD_OPTION, 385, 50, 60, -1));
+		Widget held = scene.widget(InterfaceID.INVENTORY << 16 | 1, "");
+		when(held.getItemId()).thenReturn(385);
+		scene.select(held);
+		scene.object(409, "Altar", "Pray-at");
+		click(entry("Use", "x", MenuAction.WIDGET_TARGET_ON_GAME_OBJECT, 409, 50, 60, -1));
+		assertFalse(sent(), sent().contains(NAME));
+		List<JsonObject> act = h.events("act");
+		assertEquals("Shark", act.get(0).get("tgt").getAsString());
+		assertEquals("Shark", act.get(1).get("tgt").getAsString());
+		assertEquals("Shark -> Altar", act.get(2).get("tgt").getAsString());
+		verify(shark, never()).getName();
 	}
 
 	@Test

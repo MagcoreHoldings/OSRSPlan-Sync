@@ -98,10 +98,14 @@ public final class MockScene
 		when((IndexedObjectSet) view.players()).thenReturn(set);
 	}
 
+	/**
+	 * An item whose definition name ({@code getMembersName()}) is {@code name}. {@code getName()} is left
+	 * unset, as a test that wants another plugin's rename sets it.
+	 */
 	public ItemComposition item(int id, String name, String... actions)
 	{
 		ItemComposition c = mock(ItemComposition.class);
-		when(c.getName()).thenReturn(name);
+		when(c.getMembersName()).thenReturn(name);
 		when(c.getInventoryActions()).thenReturn(actions);
 		when(client.getItemDefinition(id)).thenReturn(c);
 		return c;

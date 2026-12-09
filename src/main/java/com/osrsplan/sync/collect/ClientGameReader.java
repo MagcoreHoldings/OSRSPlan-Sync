@@ -281,11 +281,15 @@ public class ClientGameReader implements GameReader
 		return c == null ? null : new Definition(c.getName(), c.getActions());
 	}
 
+	/**
+	 * The item's name is read through {@code getMembersName()}, which no plugin can change:
+	 * {@code ItemComposition.setName} is public, so {@code getName()} can return whatever another plugin set.
+	 */
 	@Override
 	public Definition itemDefinition(int id)
 	{
 		ItemComposition c = id < 0 ? null : client.getItemDefinition(id);
-		return c == null ? null : new Definition(c.getName(), c.getInventoryActions());
+		return c == null ? null : new Definition(c.getMembersName(), c.getInventoryActions());
 	}
 
 	@Override
