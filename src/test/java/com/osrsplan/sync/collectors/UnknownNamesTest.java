@@ -1,0 +1,265 @@
+package com.osrsplan.sync.collectors;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.google.gson.JsonObject;
+import com.osrsplan.sync.collect.Harness;
+import com.osrsplan.sync.collect.MockScene;
+import com.osrsplan.sync.event.Events;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.runelite.api.ChatMessageType;
+import net.runelite.api.MenuAction;
+import net.runelite.api.MenuEntry;
+import net.runelite.api.NPC;
+import net.runelite.api.events.ChatMessage;
+import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.widgets.Widget;
+import net.runelite.client.game.ItemStack;
+import net.runelite.client.plugins.loottracker.LootReceived;
+import net.runelite.http.api.loottracker.LootRecordType;
+import org.junit.Before;
+import org.junit.Test;
+
+/**
+ * A name the client does not know (no friend, clan member or player in the scene) reaches no batch
+ * through text another plugin or the player can set. Each case has a control in which the same name is
+ * the game's own (an NPC or item of that name), to show the check would see it.
+ */
+public class UnknownNamesTest
+{
+	private static final String NAME = "QaUnknownZulu";
+	private static final List<ItemStack> ITEMS = Collections.singletonList(new ItemStack(995, 10));
+	private static final String PICKPOCKET = "^(?:@[a-z_]{1,20}@)?You (?<result>pick|fail to pick) (?:the )?"
+		+ "(?<target>[\\\\p{L}' -]{1,30}?)(?:'s|') pocket\\\\.$";
+
+	private final Harness h = new Harness().with(ActCollector::new, LootCollector::new, MsgCollector::new);
+	private final MockScene scene = new MockScene();
+	private NPC goblin;
+
+	@Before
+	public void setUp()
+	{
+		h.game.actors = scene.reader;
+		h.login();
+		goblin = scene.npc(scene.top, 41, "Goblin", null, "Attack", null, null, null);
+		when(goblin.getWorldView()).thenReturn(scene.top);
+		when(goblin.getId()).thenReturn(3029);
+		when(goblin.getName()).thenReturn("Goblin");
+		h.manifest("{\"version\":5,\"messagePatterns\":[{\"id\":\"pickpocket\",\"types\":[\"GAMEMESSAGE\",\"SPAM\"],"
+			+ "\"re\":\"" + PICKPOCKET + "\"}]}");
+	}
+
+	private String sent()
+	{
+		return h.events().toString();
+	}
+
+	private MenuEntry entry(String option, String target, MenuAction type, int id, int p0, int p1, int item)
+	{
+		MenuEntry e = mock(MenuEntry.class);
+		when(e.getOption()).thenReturn(option);
+		when(e.getTarget()).thenReturn(target);
+		when(e.getType()).thenReturn(type);
+		when(e.getIdentifier()).thenReturn(id);
+		when(e.getParam0()).thenReturn(p0);
+		when(e.getParam1()).thenReturn(p1);
+		when(e.getItemId()).thenReturn(item);
+		return e;
+	}
+
+	private void click(MenuEntry e)
+	{
+		h.get(ActCollector.class).onMenuOptionClicked(new MenuOptionClicked(e));
+	}
+
+	@Test
+	public void aMenuTargetRewrittenByAnotherPluginIsNeverRead()
+	{
+		MenuEntry e = entry("Attack", "<col=ffff00>" + NAME + "<col=ff00>  (level-2)", MenuAction.NPC_SECOND_OPTION, 41,
+			0, 0, -1);
+		when(e.getActor()).thenReturn(goblin);
+		click(e);
+		assertFalse(sent(), sent().contains(NAME));
+		assertEquals("Goblin", h.events("act").get(0).get("tgt").getAsString());
+		verify(e, never()).getTarget();
+	}
+
+	@Test
+	public void controlAnNpcOfThatNameIsSentAsTheTarget()
+	{
+		NPC named = scene.npc(scene.top, 42, NAME, "Attack");
+		when(named.getWorldView()).thenReturn(scene.top);
+		MenuEntry e = entry("Attack", "anything", MenuAction.NPC_FIRST_OPTION, 42, 0, 0, -1);
+		when(e.getActor()).thenReturn(named);
+		click(e);
+		assertTrue(sent(), sent().contains(NAME));
+	}
+
+	@Test
+	public void anObjectGroundItemOrWidgetTargetComesFromItsDefinition()
+	{
+		scene.object(10822, "Yew tree", "Chop down");
+		scene.item(526, "Bones", "Bury");
+		Widget inv = scene.widget(InterfaceID.INVENTORY << 16, "");
+		scene.child(inv, 5, "<col=ff9040>" + NAME + "'s shark", "Eat");
+		scene.item(385, "Shark", "Eat");
+		click(entry("Chop down", NAME, MenuAction.GAME_OBJECT_FIRST_OPTION, 10822, 50, 60, -1));
+		click(entry("Take", NAME, MenuAction.GROUND_ITEM_THIRD_OPTION, 526, 50, 60, -1));
+		click(entry("Eat", NAME + "'s shark", MenuAction.CC_OP, 2, 5, InterfaceID.INVENTORY << 16, 385));
+		assertFalse(sent(), sent().contains(NAME));
+		List<JsonObject> act = h.events("act");
+		assertEquals("Yew tree", act.get(0).get("tgt").getAsString());
+		assertEquals("Bones", act.get(1).get("tgt").getAsString());
+		assertEquals("Shark", act.get(2).get("tgt").getAsString());
+	}
+
+	@Test
+	public void anItemOnAnInterfaceOffTheFixedListIsNotLookedUp()
+	{
+		scene.item(4151, NAME, "Wield");
+		click(entry("Value", "x", MenuAction.CC_OP, 1, 3, InterfaceID.Trademain.OTHER_OFFER, 4151));
+		assertFalse(sent(), sent().contains(NAME));
+		verify(scene.client, never()).getItemDefinition(4151);
+	}
+
+	@Test
+	public void controlAnItemOfThatNameIsSentAsTheTarget()
+	{
+		scene.item(526, NAME, "Bury");
+		click(entry("Take", "Bones", MenuAction.GROUND_ITEM_THIRD_OPTION, 526, 50, 60, -1));
+		assertTrue(sent(), sent().contains(NAME));
+	}
+
+	@Test
+	public void anOptionAnotherPluginAddsOrRewritesIsDropped()
+	{
+		MenuEntry rewritten = entry("Attack " + NAME, "Goblin", MenuAction.NPC_SECOND_OPTION, 41, 0, 0, -1);
+		when(rewritten.getActor()).thenReturn(goblin);
+		click(rewritten);
+		MenuEntry inserted = entry("Follow " + NAME, "Goblin", MenuAction.NPC_FIRST_OPTION, 41, 0, 0, -1);
+		when(inserted.getActor()).thenReturn(goblin);
+		click(inserted);
+		scene.select(scene.widget(InterfaceID.MagicSpellbook.HIGH_ALCHEMY, "High Level Alchemy"));
+		click(entry("Cast on " + NAME, "x", MenuAction.WIDGET_TARGET_ON_NPC, 41, 0, 0, -1));
+		click(entry("Walk to " + NAME, "", MenuAction.WALK, 0, 50, 60, -1));
+		assertFalse(sent(), sent().contains(NAME));
+		for (JsonObject e : h.events("act"))
+		{
+			assertEquals(e.toString(), "", e.get("opt").getAsString());
+		}
+	}
+
+	@Test
+	public void controlAnActionOfThatNameIsSentAsTheOption()
+	{
+		NPC named = scene.npc(scene.top, 43, "Man", "Talk-to " + NAME);
+		when(named.getWorldView()).thenReturn(scene.top);
+		MenuEntry e = entry("Talk-to " + NAME, "Man", MenuAction.NPC_FIRST_OPTION, 43, 0, 0, -1);
+		when(e.getActor()).thenReturn(named);
+		click(e);
+		assertTrue(sent(), sent().contains(NAME));
+	}
+
+	@Test
+	public void aUseOnEntryNamesTheSelectionByItsItemNotItsText()
+	{
+		Widget held = scene.widget(InterfaceID.INVENTORY << 16 | 1, NAME + "'s bones");
+		when(held.getItemId()).thenReturn(526);
+		scene.item(526, "Bones", "Bury");
+		scene.select(held);
+		scene.object(409, "Altar", "Pray-at");
+		click(entry("Use", NAME + "'s bones -> Altar", MenuAction.WIDGET_TARGET_ON_GAME_OBJECT, 409, 50, 60, -1));
+		assertFalse(sent(), sent().contains(NAME));
+		assertEquals("Bones -> Altar", h.events("act").get(0).get("tgt").getAsString());
+	}
+
+	@Test
+	public void aLootRecordUnderAnUnknownNameIsSentWithoutIt()
+	{
+		LootCollector loot = h.get(LootCollector.class);
+		loot.onLootReceived(new LootReceived(NAME, -1, LootRecordType.EVENT, ITEMS, 1, null));
+		loot.onLootReceived(new LootReceived(NAME + "'s chest", -1, LootRecordType.UNKNOWN, ITEMS, 1, null));
+		loot.onLootReceived(new LootReceived(NAME + "  (level-2)", 2, LootRecordType.PICKPOCKET, ITEMS, 1, null));
+		assertFalse(sent(), sent().contains(NAME));
+		List<JsonObject> rows = h.events("loot");
+		assertEquals("the items still go", 3, rows.size());
+		for (JsonObject e : rows)
+		{
+			assertFalse(e.toString(), e.has("name"));
+		}
+	}
+
+	@Test
+	public void controlAPickpocketedNpcOfThatNameKeepsIt()
+	{
+		NPC named = scene.npc(scene.top, 44, NAME, "Pickpocket");
+		when(named.getWorldView()).thenReturn(scene.top);
+		h.get(LootCollector.class).onLootReceived(new LootReceived("<col=ffff00>" + NAME + "<col=ff00>  (level-2)", 2,
+			LootRecordType.PICKPOCKET, ITEMS, 1, null));
+		assertEquals(NAME, h.events("loot").get(0).get("name").getAsString());
+	}
+
+	@Test
+	public void lootMetadataWithTextIsDropped()
+	{
+		Map<String, Object> meta = new HashMap<>();
+		meta.put("note", NAME);
+		meta.put(NAME, 1);
+		LootCollector loot = h.get(LootCollector.class);
+		loot.onLootReceived(new LootReceived("Herbiboar", -1, LootRecordType.EVENT, ITEMS, 1, meta));
+		loot.onLootReceived(new LootReceived("Herbiboar", -1, LootRecordType.EVENT, ITEMS, 1, NAME));
+		loot.onLootReceived(new LootReceived("Herbiboar", -1, LootRecordType.EVENT, ITEMS, 1,
+			Collections.singletonList(NAME)));
+		loot.onLootReceived(new LootReceived("Maggot King", -1, LootRecordType.EVENT, ITEMS, 1,
+			Collections.singletonMap("message", NAME + " grabs the eggs.")));
+		assertFalse(sent(), sent().contains(NAME));
+		for (JsonObject e : h.events("loot"))
+		{
+			assertFalse(e.toString(), e.has("meta"));
+		}
+	}
+
+	@Test
+	public void controlTheSameMetadataAsGivenWouldCarryTheName()
+	{
+		Map<String, Object> meta = Collections.singletonMap("note", NAME);
+		h.ctx.emit(Events.loot(h.ctx.now(), h.ctx.tick(), Events.LOOT_EVENT, -1, "Herbiboar", -1,
+			Collections.emptyList(), null, Events.json(meta), 1));
+		assertTrue(sent(), sent().contains(NAME));
+		assertNull(LootCollector.fixedMeta(meta));
+	}
+
+	@Test
+	public void aPickpocketMessageNamingNoNpcInTheSceneIsNotSent()
+	{
+		MsgCollector msg = h.get(MsgCollector.class);
+		msg.onChatMessage(new ChatMessage(null, ChatMessageType.GAMEMESSAGE, "", "You pick " + NAME + "'s pocket.", "", 0));
+		msg.onChatMessage(new ChatMessage(null, ChatMessageType.SPAM, "", "You fail to pick the " + NAME + "' pocket.", "",
+			0));
+		assertFalse(sent(), sent().contains(NAME));
+		assertTrue(h.events("msg").isEmpty());
+		msg.onChatMessage(new ChatMessage(null, ChatMessageType.GAMEMESSAGE, "", "You pick the goblin's pocket.", "", 0));
+		assertEquals("an NPC in the scene still goes", 1, h.events("msg").size());
+	}
+
+	@Test
+	public void controlAPickpocketMessageNamingAnNpcOfThatNameIsSent()
+	{
+		NPC named = scene.npc(scene.top, 45, NAME, "Pickpocket");
+		when(named.getWorldView()).thenReturn(scene.top);
+		h.get(MsgCollector.class).onChatMessage(new ChatMessage(null, ChatMessageType.GAMEMESSAGE, "",
+			"You pick " + NAME + "'s pocket.", "", 0));
+		assertTrue(sent(), sent().contains(NAME));
+	}
+}
