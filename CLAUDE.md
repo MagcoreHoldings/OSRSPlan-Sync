@@ -11,9 +11,12 @@
 - `event/`: `Events` (one builder per event kind, the protocol's field names; `putNpc` writes `id`, `idx` and `wv`
   for any kind that names an NPC), `Tile`, `StatRow`, `ScreenRow`.
 - `collect/`: `Collector` (lifecycle hooks), `SyncContext` (what collectors use: `game`, `emit`, `localTile`,
-  `manifest`, `accountLoaded`), `SyncSession` (login, hop, logout, shutdown; closes batches), `IdentityTracker`,
+  `manifest`, `accountLoaded`, `onClientThread` for an event posted off the client thread), `SyncSession` (login,
+  hop, logout, shutdown; closes batches), `IdentityTracker`,
   `GameReader` (every client read collectors make; tests use a fake) with `ClientGameReader` on the client,
-  the values it hands out (`ActorRef`: the local player, an NPC, or another player with nothing about them;
+  the values it hands out (`Definition`: a definition's name and actions, where `Definition.name` turns the game's
+  `"null"` into no name, and an item's name is always `getMembersName()`, which no plugin can set;
+  `ActorRef`: the local player, an NPC, or another player with nothing about them;
   `NpcView`; `ProjectileView`; `Dialogue`, the conversation open in the chatbox; `CollectionPage`; `ScenePoint`, an
   object's or ground item's tile and world view), `SnapshotGate`
   (when a login snapshot is taken and checked), `AdventureLogGuard` (whether the screens on show may be another
@@ -24,9 +27,12 @@
   `NpcCollector`, `ObjCollector`, `GroundItemCollector` (`gitem`), `VarcCollector`. Each subscribes to the client
   event and hands plain values to a package-private method, which is what the tests drive. There is no `ping`
   collector: the protocol reserves the kind and it is never sent.
-- `src/test/`: `FakeGame` and `Harness` drive collectors with plain values; `ClientGameReaderTest` and
+- `src/test/`: `FakeGame` and `Harness` drive collectors with plain values (`Harness.offClientThread` queues
+  `onClientThread` tasks until `runClientThread`); `MockScene` builds a mocked client scene (NPCs, objects, players, items,
+  widgets) behind a real `ClientGameReader`, which `FakeGame.actors` can stand on; `ClientGameReaderTest` and
   `EventHandlersTest` run the real client reads and `@Subscribe` handlers on a mocked client (Mockito), with
-  `NpcUtilModel` standing in for RuneLite's `NpcUtil.isDying` and its fixed lists.
+  `NpcUtilModel` standing in for RuneLite's `NpcUtil.isDying` and its fixed lists. `UnknownNamesTest` sends a name
+  the client does not know through every text another plugin can set, each case with a control.
 - `batch/`: `Batcher` (the open batch), `Identity`, `ClosedBatch`.
 - `upload/`: `Uploader` (queue, memory ceiling, splits, retries), `QueuedBatch` (serialized events, gzip body,
   and the per-event limits: an event over 4 MB or 100,000 arrays and objects is dropped there and counted),
@@ -52,11 +58,19 @@ nothing, and `tile()` returns null for them; every collector relies on those two
 only. `act` keeps a menu target only for NPC, object and ground-item entries and for widgets on
 `ActCollector.ITEM_INTERFACES`, a fixed list of interfaces that never show a player's name, and keeps `item` for
 the same entries only; every other entry is sent with an empty target and no item, and an entry another plugin
-adds with no option either. An interface joins that list only with a reason written next to it. `fight.proj` follows
+adds with no option either. An interface joins that list only with a reason written next to it. A use-on target
+names the selection only when it was selected on that list (`GameReader.selectedName(interfaces)`), from its
+definition or component name, never its text. On a player entry the option is kept only when it is one of
+`GameReader.playerOptions()`, the options the game set, and the target stays empty. Text other plugins can set is
+never sent as given: `LootCollector` keeps a Loot Tracker record's name only when it equals an entry on its fixed
+lists (`EVENT_NAMES`, `SHADE_CHEST_NAMES`, `SALVAGE_NAMES`, and `ITEM_RECORDS` and `COURIER_BAGS` matched on the
+item's definition name, copied from RuneLite's Loot Tracker at the commit named there) or an NPC in the scene, and
+its metadata only when it is a whole number. `MsgCollector` skips messages RuneLite formatted, and a `target` group
+that names no NPC in the scene drops that group and the text, not the message. `fight.proj` follows
 `FightCollector.listable`, the protocol's rule: a listed NPC's tile attack is sent only while `otherPlayers()` is 0.
 
 Fixed privacy lists, each entry with its reason beside it; the manifest can only narrow them: `MsgCollector.GAME_TYPES`
-(the only message types read), `ScreenCollector.NEVER_READ` (interfaces that list players), `VarcCollector.READABLE_STRINGS`
+(the only message types read), `ScreenCollector.NEVER_READ` (interfaces that list players, bond management included), `VarcCollector.READABLE_STRINGS`
 (string vars that may be read; empty), `NpcCollector.neverSent` (thralls, random events, graves) and
 `ObjCollector.PLAYER_PLACED` (hunter and quest traps, fires, flowers). Each is pinned id by id in a test (`NeverSentListsTest`,
 `ScreenCollectorTest`, `MsgCollectorTest`): a change to a list changes its test. Whose an NPC or ground item is comes
