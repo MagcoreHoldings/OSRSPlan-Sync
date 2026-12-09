@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Set;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.NpcLootReceived;
 import net.runelite.client.events.PlayerLootReceived;
@@ -49,8 +50,8 @@ public class LootCollector implements Collector
 	/**
 	 * The names a Loot Tracker record keeps as they are: the fixed event names RuneLite's Loot Tracker
 	 * gives the activities, chests and containers it records, each paired here with what it is. A
-	 * record under any other name keeps it only when it is the name of an NPC in the scene (a
-	 * pickpocket); otherwise its name is null.
+	 * record under any other name keeps it only when {@link #trackerName} finds it on the other fixed
+	 * lists below or as the name of an NPC in the scene (a pickpocket); otherwise its name is null.
 	 */
 	static final Set<String> EVENT_NAMES = names(
 		"Barrows", "the Barrows chest",
@@ -124,7 +125,92 @@ public class LootCollector implements Collector
 		"Mahogany Bird House", "a mahogany bird house",
 		"Yew Bird House", "a yew bird house",
 		"Magic Bird House", "a magic bird house",
-		"Redwood Bird House", "a redwood bird house");
+		"Redwood Bird House", "a redwood bird house",
+		"Motherlode Mine", "the Motherlode Mine sack, which RuneLite's Motherlode Mine plugin posts to the Loot Tracker");
+
+	/** The Loot Tracker's shade chest names: a key's metal and the colour of its trim, one per chest. */
+	static final Set<String> SHADE_CHEST_NAMES = names(
+		"Bronze key red", "a bronze shade chest, red trim",
+		"Bronze key brown", "a bronze shade chest, brown trim",
+		"Bronze key crimson", "a bronze shade chest, crimson trim",
+		"Bronze key black", "a bronze shade chest, black trim",
+		"Bronze key purple", "a bronze shade chest, purple trim",
+		"Steel key red", "a steel shade chest, red trim",
+		"Steel key brown", "a steel shade chest, brown trim",
+		"Steel key crimson", "a steel shade chest, crimson trim",
+		"Steel key black", "a steel shade chest, black trim",
+		"Steel key purple", "a steel shade chest, purple trim",
+		"Black key red", "a black shade chest, red trim",
+		"Black key brown", "a black shade chest, brown trim",
+		"Black key crimson", "a black shade chest, crimson trim",
+		"Black key black", "a black shade chest, black trim",
+		"Black key purple", "a black shade chest, purple trim",
+		"Silver key red", "a silver shade chest, red trim",
+		"Silver key brown", "a silver shade chest, brown trim",
+		"Silver key crimson", "a silver shade chest, crimson trim",
+		"Silver key black", "a silver shade chest, black trim",
+		"Silver key purple", "a silver shade chest, purple trim",
+		"Gold key red", "a gold shade chest, red trim",
+		"Gold key brown", "a gold shade chest, brown trim",
+		"Gold key crimson", "a gold shade chest, crimson trim",
+		"Gold key black", "a gold shade chest, black trim",
+		"Gold key purple", "a gold shade chest, purple trim");
+
+	/**
+	 * The Loot Tracker's {@code "<Tier> salvage"} names, from the game's message "You sort through the
+	 * <tier> salvage": one per kind of salvage the shipwrecks give.
+	 */
+	static final Set<String> SALVAGE_NAMES = names(
+		"Small salvage", "small salvage, sorted",
+		"Fishy salvage", "fishy salvage, sorted",
+		"Barracuda salvage", "Barracuda salvage, sorted",
+		"Large salvage", "large salvage, sorted",
+		"Plundered salvage", "plundered salvage, sorted",
+		"Martial salvage", "martial salvage, sorted",
+		"Fremennik salvage", "Fremennik salvage, sorted",
+		"Opulent salvage", "opulent salvage, sorted");
+
+	/**
+	 * Items whose definition name the Loot Tracker gives the record of opening, searching or using them.
+	 * Copied from RuneLite's {@code LootTrackerPlugin.java} at commit 7e527a6ee73e, except the clue reward
+	 * caskets. A record keeps its name only when it equals one of these items' definition names
+	 * ({@code GameReader.itemDefinition}, which no plugin can rename).
+	 */
+	static final int[] ITEM_RECORDS = {
+		ItemID.CAMDOZAAL_VAULT_CHEST_LOW, ItemID.CAMDOZAAL_VAULT_CHEST_MID, ItemID.CAMDOZAAL_VAULT_CHEST_HIGH,
+		ItemID.TOA_RUNE_CACHE,
+		ItemID.GOTR_INTRICATE_POUCH,
+		ItemID.FROZEN_CACHE,
+		ItemID.BH_EP_CRATE_2, ItemID.BH_EP_CRATE_3, ItemID.BH_EP_CRATE_4, ItemID.BH_EP_CRATE_5, ItemID.BH_EP_CRATE_6,
+		ItemID.BH_EP_CRATE_7, ItemID.BH_EP_CRATE_8, ItemID.BH_EP_CRATE_9, ItemID.BH_EP_CRATE_10,
+		ItemID.MM_POTION_PACK_LOW, ItemID.MM_POTION_PACK_MED, ItemID.MM_POTION_PACK_HIGH,
+		ItemID.CASTLEWARS_CRATE,
+		ItemID.FORGOTTEN_LOCKBOX,
+		ItemID.YAMA_DOSSIER,
+		ItemID.HG_LOOTSACK_DROPTRACKING, ItemID.HG_LOOTSACK_T0, ItemID.HG_LOOTSACK_T1, ItemID.HG_LOOTSACK_T2,
+		ItemID.HG_LOOTSACK_T3,
+		ItemID.TARNISHED_2H_SWORD, ItemID.TARNISHED_AMULET, ItemID.TARNISHED_BATTLEAXE, ItemID.TARNISHED_HALBERD,
+		ItemID.TARNISHED_LONGSWORD, ItemID.TARNISHED_NECKLACE, ItemID.TARNISHED_RING, ItemID.TARNISHED_SPEAR,
+		ItemID.TARNISHED_BRACELET,
+		ItemID.ENT_TOTEMS_LOOT,
+		ItemID.DIRTY_ARROWTIPS,
+		ItemID.RUBIUM_GEODE,
+		ItemID.TRAIL_REWARD_CASKET_BEGINNER, ItemID.TRAIL_REWARD_CASKET_EASY, ItemID.TRAIL_REWARD_CASKET_MEDIUM,
+		ItemID.TRAIL_REWARD_CASKET_HARD, ItemID.TRAIL_REWARD_CASKET_ELITE, ItemID.TRAIL_REWARD_CASKET_MASTER,
+	};
+
+	/**
+	 * Courier bags, one of each tier of the reward bags and the coin bags: the Loot Tracker names a courier
+	 * bag's record after its definition name cut before {@code " ("}, the port in brackets, which every
+	 * port's bag of one tier shares.
+	 */
+	static final int[] COURIER_BAGS = {
+		ItemID.PORT_TASK_LOOTSACK_T0_CAIRN_ISLE, ItemID.PORT_TASK_LOOTSACK_T1_CAIRN_ISLE,
+		ItemID.PORT_TASK_LOOTSACK_T2_CAIRN_ISLE, ItemID.PORT_TASK_LOOTSACK_T3_CAIRN_ISLE,
+		ItemID.PORT_TASK_LOOTSACK_T4_CAIRN_ISLE,
+		ItemID.PORT_TASK_LOOTSACK_T0_COINS, ItemID.PORT_TASK_LOOTSACK_T1_COINS, ItemID.PORT_TASK_LOOTSACK_T2_COINS,
+		ItemID.PORT_TASK_LOOTSACK_T3_COINS, ItemID.PORT_TASK_LOOTSACK_T4_COINS,
+	};
 
 	private final SyncContext ctx;
 
@@ -186,9 +272,11 @@ public class LootCollector implements Collector
 	}
 
 	/**
-	 * A Loot Tracker record's name as sent: the name when it is in {@link #EVENT_NAMES}, else the
-	 * definition name of an NPC in the scene it names (a pickpocket's target), else null. Any plugin can
-	 * post such a record under any name, so no other text is sent.
+	 * A Loot Tracker record's name as sent: the name when it is in {@link #EVENT_NAMES},
+	 * {@link #SHADE_CHEST_NAMES} or {@link #SALVAGE_NAMES}, or equals the definition name of an item in
+	 * {@link #ITEM_RECORDS} or a courier bag's cut name ({@link #COURIER_BAGS}); else the definition name
+	 * of an NPC in the scene it names (a pickpocket's target); else null. Any plugin can post such a record
+	 * under any name, so no other text is sent.
 	 */
 	String trackerName(String name)
 	{
@@ -196,7 +284,40 @@ public class LootCollector implements Collector
 		{
 			return null;
 		}
-		return EVENT_NAMES.contains(name) ? name : ctx.game().sceneNpcName(name);
+		if (EVENT_NAMES.contains(name) || SHADE_CHEST_NAMES.contains(name) || SALVAGE_NAMES.contains(name)
+			|| namesAnItemRecord(name))
+		{
+			return name;
+		}
+		return ctx.game().sceneNpcName(name);
+	}
+
+	/** Whether {@code name} is an item record's definition name, or a courier bag's cut before {@code " ("}. */
+	private boolean namesAnItemRecord(String name)
+	{
+		for (int id : ITEM_RECORDS)
+		{
+			if (name.equals(itemName(id)))
+			{
+				return true;
+			}
+		}
+		for (int id : COURIER_BAGS)
+		{
+			String bag = itemName(id);
+			int bracket = bag == null ? -1 : bag.indexOf(" (");
+			if (name.equals(bracket > 0 ? bag.substring(0, bracket) : bag))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private String itemName(int id)
+	{
+		Definition d = ctx.game().itemDefinition(id);
+		return d == null ? null : d.getName();
 	}
 
 	/**

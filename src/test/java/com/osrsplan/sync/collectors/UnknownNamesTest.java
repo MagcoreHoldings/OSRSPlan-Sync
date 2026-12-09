@@ -13,6 +13,7 @@ import com.google.gson.JsonObject;
 import com.osrsplan.sync.collect.Harness;
 import com.osrsplan.sync.collect.MockScene;
 import com.osrsplan.sync.event.Events;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -26,6 +27,7 @@ import net.runelite.api.Player;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.ItemStack;
 import net.runelite.client.plugins.loottracker.LootReceived;
@@ -281,6 +283,52 @@ public class UnknownNamesTest
 		{
 			assertFalse(e.toString(), e.has("name"));
 		}
+	}
+
+	@Test
+	public void aLootRecordNameThatOnlyStartsOrEndsLikeAFixedNameIsSentWithoutIt()
+	{
+		LootCollector loot = h.get(LootCollector.class);
+		for (String name : Arrays.asList("Barrows " + NAME, NAME + " Barrows", "Gold key " + NAME, NAME + " salvage",
+			"Motherlode Mine " + NAME))
+		{
+			loot.onLootReceived(new LootReceived(name, -1, LootRecordType.EVENT, ITEMS, 1, null));
+		}
+		assertFalse(sent(), sent().contains(NAME));
+		assertEquals(5, h.events("loot").size());
+	}
+
+	@Test
+	public void aLootRecordNamedAfterAnItemKeepsOnlyTheItemsDefinitionName()
+	{
+		ItemComposition dossier = scene.item(ItemID.YAMA_DOSSIER, "Dossier", "Open");
+		when(dossier.getName()).thenReturn(NAME);
+		scene.item(ItemID.PORT_TASK_LOOTSACK_T2_CAIRN_ISLE, "Medium port reward bag (Cairn Isle)", "Open");
+		LootCollector loot = h.get(LootCollector.class);
+		loot.onLootReceived(new LootReceived(NAME, -1, LootRecordType.EVENT, ITEMS, 1, null));
+		loot.onLootReceived(new LootReceived("Medium port reward bag (" + NAME + ")", -1, LootRecordType.EVENT, ITEMS,
+			1, null));
+		loot.onLootReceived(new LootReceived("Dossier", -1, LootRecordType.EVENT, ITEMS, 1, null));
+		loot.onLootReceived(new LootReceived("Medium port reward bag", -1, LootRecordType.EVENT, ITEMS, 1, null));
+		assertFalse(sent(), sent().contains(NAME));
+		List<JsonObject> rows = h.events("loot");
+		assertFalse(rows.get(0).has("name"));
+		assertFalse(rows.get(1).has("name"));
+		assertEquals("Dossier", rows.get(2).get("name").getAsString());
+		assertEquals("Medium port reward bag", rows.get(3).get("name").getAsString());
+	}
+
+	@Test
+	public void controlAnItemRecordOfThatNameKeepsIt()
+	{
+		scene.item(ItemID.YAMA_DOSSIER, NAME, "Open");
+		scene.item(ItemID.PORT_TASK_LOOTSACK_T0_COINS, NAME + " bag (Cairn Isle)", "Open");
+		LootCollector loot = h.get(LootCollector.class);
+		loot.onLootReceived(new LootReceived(NAME, -1, LootRecordType.EVENT, ITEMS, 1, null));
+		loot.onLootReceived(new LootReceived(NAME + " bag", -1, LootRecordType.EVENT, ITEMS, 1, null));
+		List<JsonObject> rows = h.events("loot");
+		assertEquals(NAME, rows.get(0).get("name").getAsString());
+		assertEquals(NAME + " bag", rows.get(1).get("name").getAsString());
 	}
 
 	@Test
