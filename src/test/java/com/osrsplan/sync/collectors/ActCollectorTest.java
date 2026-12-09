@@ -357,7 +357,7 @@ public class ActCollectorTest
 		assertEquals("Examine", ActCollector.keptOption("Examine", null));
 		assertEquals("", ActCollector.keptOption("Talk-to", npc));
 		assertEquals("", ActCollector.keptOption("Attack", null));
-		assertEquals("", ActCollector.keptOption("Attack QaUnknownZulu", npc));
+		assertEquals("", ActCollector.keptOption("Attack Vexmoor", npc));
 		assertNull(ActCollector.keptOption(null, npc));
 	}
 
