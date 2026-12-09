@@ -79,6 +79,7 @@ public class ScreenCollector implements Collector
 	 * {@code POH_BOOKCASE}, {@code POH_JEWELLERY_BOX}, {@code POH_TROPHY_MENU}, {@code POH_TROPHY_SIDE},
 	 * {@code POH_SCRYING_POOL}, {@code POH_HANGMAN}, {@code POH_RANGING}: in another player's house these
 	 * show what that player owns, or the players in the combat room;</li>
+	 * <li>{@code BUTLERS_BELL_COLLECTION_DISPLAY}: the butler's bell lists items held in a house;</li>
 	 * <li>{@code TELENEXUS}, {@code TELENEXUS_TELEPORT}: the portal nexus lists the destinations its
 	 * owner has set, in their house;</li>
 	 * <li>{@code CHATMENU}, {@code CHAT_LEFT}, {@code CHAT_RIGHT}, {@code CHAT_BOTH}, {@code MESSAGEBOX},
@@ -162,7 +163,7 @@ public class ScreenCollector implements Collector
 		InterfaceID.POH_PETLIST, InterfaceID.POH_MENAGERIE, InterfaceID.POH_COSTUMES, InterfaceID.POH_COSTUMES_SIDE,
 		InterfaceID.POH_BOOKCASE, InterfaceID.POH_JEWELLERY_BOX, InterfaceID.POH_TROPHY_MENU,
 		InterfaceID.POH_TROPHY_SIDE, InterfaceID.POH_SCRYING_POOL, InterfaceID.POH_HANGMAN, InterfaceID.POH_RANGING,
-		InterfaceID.TELENEXUS, InterfaceID.TELENEXUS_TELEPORT,
+		InterfaceID.TELENEXUS, InterfaceID.TELENEXUS_TELEPORT, InterfaceID.BUTLERS_BELL_COLLECTION_DISPLAY,
 		InterfaceID.CHATMENU, InterfaceID.CHAT_LEFT, InterfaceID.CHAT_RIGHT, InterfaceID.CHAT_BOTH,
 		InterfaceID.MESSAGEBOX, InterfaceID.MESSAGEBOX_TITLED, InterfaceID.MESSAGEBOX_URL, InterfaceID.OBJECTBOX,
 		InterfaceID.OBJECTBOX_DOUBLE,

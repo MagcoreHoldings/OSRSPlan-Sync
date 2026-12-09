@@ -136,7 +136,7 @@ public class ScreenCollectorTest
 		646, 648, 674, 675, 676, 689, 690, 691, 692, 693, 694, 695, 696, 697, 699, 700, 701, 702, 703, 704, 705,
 		706, 707, 721, 722, 723, 724, 725, 726, 727, 730, 732, 743, 744, 755, 756, 757, 758, 759, 760, 761, 762,
 		763, 764, 765, 766, 767, 768, 769, 770, 772, 773, 774, 775, 783, 875, 884, 894, 909, 910, 911, 912, 913,
-		917, 923, 931, 933, 938, 947, 956, 957, 970, 971, 972, 974, 975, 976, 977, 978, 979, 980};
+		917, 923, 931, 933, 938, 947, 954, 956, 957, 970, 971, 972, 974, 975, 976, 977, 978, 979, 980};
 
 	@Test
 	public void theNeverReadListIsPinnedIdById()
@@ -146,7 +146,7 @@ public class ScreenCollectorTest
 		{
 			pinned.add(g);
 		}
-		assertEquals(193, pinned.size());
+		assertEquals(194, pinned.size());
 		assertEquals(pinned, new java.util.TreeSet<>(ScreenCollector.NEVER_READ));
 	}
 
