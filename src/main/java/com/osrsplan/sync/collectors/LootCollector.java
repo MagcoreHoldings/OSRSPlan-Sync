@@ -277,8 +277,14 @@ public class LootCollector implements Collector
 		String src = trackerSource(type);
 		if (src != null)
 		{
-			send(src, -1, trackerName(name), level, items, ctx.localTile(), fixedMeta(meta), amount);
+			send(src, -1, trackerName(name), level, items, ctx.localTile(), trackerMeta(meta), amount);
 		}
+	}
+
+	/** A Loot Tracker record's metadata as sent: {@link #fixedMeta}. A test's control replaces it. */
+	JsonElement trackerMeta(Object meta)
+	{
+		return fixedMeta(meta);
 	}
 
 	/**

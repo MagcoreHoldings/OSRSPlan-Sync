@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.osrsplan.sync.collect.Harness;
 import com.osrsplan.sync.collect.MockScene;
@@ -390,9 +391,19 @@ public class UnknownNamesTest
 	public void controlTheSameMetadataAsGivenWouldCarryTheName()
 	{
 		Map<String, Object> meta = Collections.singletonMap("note", NAME);
-		h.ctx.emit(Events.loot(h.ctx.now(), h.ctx.tick(), Events.LOOT_EVENT, -1, "Herbiboar", -1,
-			Collections.emptyList(), null, Events.json(meta), 1));
-		assertTrue(sent(), sent().contains(NAME));
+		Harness unchecked = new Harness().with(c -> new LootCollector(c)
+		{
+			@Override
+			JsonElement trackerMeta(Object m)
+			{
+				return Events.json(m);
+			}
+		});
+		unchecked.game.actors = scene.reader;
+		unchecked.login();
+		unchecked.get(LootCollector.class).onLootReceived(
+			new LootReceived("Herbiboar", -1, LootRecordType.EVENT, ITEMS, 1, meta));
+		assertTrue(unchecked.events().toString(), unchecked.events().toString().contains(NAME));
 		assertNull(LootCollector.fixedMeta(meta));
 	}
 
