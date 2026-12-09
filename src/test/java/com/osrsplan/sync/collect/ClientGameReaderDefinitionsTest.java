@@ -17,6 +17,7 @@ import net.runelite.api.ObjectComposition;
 import net.runelite.api.Player;
 import net.runelite.api.WorldView;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.Widget;
 import org.junit.Test;
 
@@ -86,6 +87,34 @@ public class ClientGameReaderDefinitionsTest
 		assertNull(reader.itemDefinition(386));
 		assertNull(reader.itemDefinition(-1));
 		verify(scene.client, never()).getItemDefinition(-1);
+	}
+
+	@Test
+	public void aNotedItemOrPlaceholderTakesItsNameFromItsItemAndKeepsItsOwnActions()
+	{
+		scene.item(ItemID.LOGS, "Logs", "Light");
+		scene.noted(ItemID.Cert.LOGS, ItemID.LOGS, "Vexmoor");
+		scene.placeholder(ItemID.Placeholder.LOGS, ItemID.LOGS, "Vexmoor");
+		assertEquals(new Definition("Logs", new String[]{"Drop"}), reader.itemDefinition(ItemID.Cert.LOGS));
+		assertEquals(new Definition("Logs", new String[]{"Release"}), reader.itemDefinition(ItemID.Placeholder.LOGS));
+		scene.noted(ItemID.Cert.SHARK, ItemID.SHARK, "Vexmoor");
+		assertNull("an item it stands for that cannot be read gives no name",
+			reader.itemDefinition(ItemID.Cert.SHARK).getName());
+	}
+
+	@Test
+	public void aBoughtItemHasNoName()
+	{
+		scene.item(ItemID.BOUGHT_OSRS_BOND, "Vexmoor", "Redeem");
+		assertEquals(new Definition(null, new String[]{"Redeem"}), reader.itemDefinition(ItemID.BOUGHT_OSRS_BOND));
+	}
+
+	@Test
+	public void theBoughtItemsAreFixed()
+	{
+		assertEquals(new HashSet<>(Arrays.asList(13191, 22539, 22540, 24368, 24415, 24427, 24972, 24974, 24995, 24997,
+			26418, 26420, 26972, 26974, 26976, 26978, 26980, 27088, 27782, 28679, 28681, 29647, 30354, 30356, 31219,
+			31221, 33215, 33217)), ClientGameReader.BOUGHT_ITEMS);
 	}
 
 	@Test

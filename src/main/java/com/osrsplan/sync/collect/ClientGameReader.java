@@ -5,7 +5,9 @@ import com.osrsplan.sync.event.Tile;
 import com.osrsplan.sync.scrub.NameScrubber;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -40,6 +42,7 @@ import net.runelite.api.clan.ClanSettings;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
@@ -283,14 +286,54 @@ public class ClientGameReader implements GameReader
 	}
 
 	/**
+	 * Bought items: the client builds each from a template and copies its name from the item it was bought as,
+	 * through that item's {@code getName()}, which a plugin can set. The API gives no way to find that item, so
+	 * these carry no name. The 28 {@code BOUGHT_} items in {@code ItemID} as of RuneLite 1.13.10.
+	 */
+	static final Set<Integer> BOUGHT_ITEMS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+		ItemID.BOUGHT_OSRS_BOND,
+		ItemID.BOUGHT_TWITCH_JUN18_PACKAGE, ItemID.BOUGHT_TWITCH_JUN18_PACKAGE_UNBUY,
+		ItemID.BOUGHT_TWISTED_LEAGUE_POINTS, ItemID.BOUGHT_TWISTED_LEAGUE_POINTS_NEGATIVE,
+		ItemID.BOUGHT_DEATHRUNE,
+		ItemID.BOUGHT_TRAILBLAZER_LEAGUE_POINTS, ItemID.BOUGHT_TRAILBLAZER_LEAGUE_POINTS_NEGATIVE,
+		ItemID.BOUGHT_TWITCH_OCT20_PACKAGE, ItemID.BOUGHT_TWITCH_OCT20_PACKAGE_UNBUY,
+		ItemID.BOUGHT_LEAGUE_3_LEAGUE_POINTS, ItemID.BOUGHT_LEAGUE_3_LEAGUE_POINTS_NEGATIVE,
+		ItemID.BOUGHT_SPEEDRUN_POINTS, ItemID.BOUGHT_SPEEDRUN_TROPHIES_BRONZE, ItemID.BOUGHT_SPEEDRUN_TROPHIES_SILVER,
+		ItemID.BOUGHT_SPEEDRUN_TROPHIES_GOLD, ItemID.BOUGHT_SPEEDRUN_TROPHIES_PLATINUM,
+		ItemID.BOUGHT_SPEEDRUN_TROPHIES_DIAMOND,
+		ItemID.BOUGHT_PVP_ARENA_RANKPOINTS,
+		ItemID.BOUGHT_TRAILBLAZER_RELOADED_LEAGUE_POINTS, ItemID.BOUGHT_TRAILBLAZER_RELOADED_LEAGUE_POINTS_NEGATIVE,
+		ItemID.BOUGHT_DEADMAN_POINTS,
+		ItemID.BOUGHT_LEAGUE_5_LEAGUE_POINTS, ItemID.BOUGHT_LEAGUE_5_LEAGUE_POINTS_NEGATIVE,
+		ItemID.BOUGHT_GRIDMASTER_POINTS, ItemID.BOUGHT_GRIDMASTER_POINTS_NEGATIVE,
+		ItemID.BOUGHT_LEAGUE_6_LEAGUE_POINTS, ItemID.BOUGHT_LEAGUE_6_LEAGUE_POINTS_NEGATIVE)));
+
+	/**
 	 * The item's name is read through {@code getMembersName()}, which no plugin can change:
 	 * {@code ItemComposition.setName} is public, so {@code getName()} can return whatever another plugin set.
+	 * A noted item or a placeholder is named by the item it stands for, since the client copies its name from
+	 * that item's {@code getName()}; a bought item ({@link #BOUGHT_ITEMS}) has no name.
 	 */
 	@Override
 	public Definition itemDefinition(int id)
 	{
 		ItemComposition c = id < 0 ? null : client.getItemDefinition(id);
-		return c == null ? null : new Definition(c.getMembersName(), c.getInventoryActions());
+		return c == null ? null : new Definition(itemName(id, c), c.getInventoryActions());
+	}
+
+	private String itemName(int id, ItemComposition c)
+	{
+		if (BOUGHT_ITEMS.contains(id))
+		{
+			return null;
+		}
+		int base = c.getNote() != -1 ? c.getLinkedNoteId() : c.getPlaceholderTemplateId() != -1 ? c.getPlaceholderId() : -1;
+		if (base == -1)
+		{
+			return c.getMembersName();
+		}
+		ItemComposition b = base < 0 ? null : client.getItemDefinition(base);
+		return b == null ? null : b.getMembersName();
 	}
 
 	@Override

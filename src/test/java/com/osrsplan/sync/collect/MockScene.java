@@ -17,6 +17,7 @@ import net.runelite.api.NPCComposition;
 import net.runelite.api.ObjectComposition;
 import net.runelite.api.Player;
 import net.runelite.api.WorldView;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.NpcUtil;
 
@@ -107,7 +108,33 @@ public final class MockScene
 		ItemComposition c = mock(ItemComposition.class);
 		when(c.getMembersName()).thenReturn(name);
 		when(c.getInventoryActions()).thenReturn(actions);
+		when(c.getNote()).thenReturn(-1);
+		when(c.getLinkedNoteId()).thenReturn(-1);
+		when(c.getPlaceholderId()).thenReturn(-1);
+		when(c.getPlaceholderTemplateId()).thenReturn(-1);
 		when(client.getItemDefinition(id)).thenReturn(c);
+		return c;
+	}
+
+	/**
+	 * A noted item standing for {@code base}, whose own definition name is {@code name}: the client copies a
+	 * noted item's name from its base item's {@code getName()}, so a test sets {@code name} to what another
+	 * plugin renamed the base item to.
+	 */
+	public ItemComposition noted(int id, int base, String name)
+	{
+		ItemComposition c = item(id, name, null, null, null, null, "Drop");
+		when(c.getNote()).thenReturn(ItemID.TEMPLATE_FOR_CERT);
+		when(c.getLinkedNoteId()).thenReturn(base);
+		return c;
+	}
+
+	/** A bank placeholder standing for {@code base}, whose own definition name is {@code name}, as for {@link #noted}. */
+	public ItemComposition placeholder(int id, int base, String name)
+	{
+		ItemComposition c = item(id, name, null, null, null, null, "Release");
+		when(c.getPlaceholderTemplateId()).thenReturn(ItemID.TEMPLATE_FOR_PLACEHOLDER);
+		when(c.getPlaceholderId()).thenReturn(base);
 		return c;
 	}
 

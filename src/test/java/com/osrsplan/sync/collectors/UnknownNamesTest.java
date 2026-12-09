@@ -206,6 +206,66 @@ public class UnknownNamesTest
 	}
 
 	@Test
+	public void aNotedItemOrPlaceholderIsNamedByTheItemItStandsFor()
+	{
+		ItemComposition logs = scene.item(ItemID.LOGS, "Logs", "Light");
+		when(logs.getName()).thenReturn(NAME);
+		scene.noted(ItemID.Cert.LOGS, ItemID.LOGS, NAME);
+		scene.placeholder(ItemID.Placeholder.LOGS, ItemID.LOGS, NAME);
+		Widget inv = scene.widget(InterfaceID.INVENTORY << 16, "");
+		scene.child(inv, 5, "", "Drop");
+		Widget bank = scene.widget(InterfaceID.Bankmain.ITEMS, "");
+		scene.child(bank, 9, "", "Release");
+		click(entry("Drop", "x", MenuAction.CC_OP, 7, 5, InterfaceID.INVENTORY << 16, ItemID.Cert.LOGS));
+		click(entry("Take", "x", MenuAction.GROUND_ITEM_THIRD_OPTION, ItemID.Cert.LOGS, 50, 60, -1));
+		click(entry("Release", "x", MenuAction.CC_OP, 8, 9, InterfaceID.Bankmain.ITEMS, ItemID.Placeholder.LOGS));
+		Widget held = scene.widget(InterfaceID.INVENTORY << 16 | 1, "");
+		when(held.getItemId()).thenReturn(ItemID.Cert.LOGS);
+		scene.select(held);
+		scene.object(409, "Altar", "Pray-at");
+		click(entry("Use", "x", MenuAction.WIDGET_TARGET_ON_GAME_OBJECT, 409, 50, 60, -1));
+		assertFalse(sent(), sent().contains(NAME));
+		List<JsonObject> act = h.events("act");
+		assertEquals("Logs", act.get(0).get("tgt").getAsString());
+		assertEquals("Logs", act.get(1).get("tgt").getAsString());
+		assertEquals("Logs", act.get(2).get("tgt").getAsString());
+		assertEquals("Logs -> Altar", act.get(3).get("tgt").getAsString());
+		verify(logs, never()).getName();
+	}
+
+	@Test
+	public void controlANotedItemOrPlaceholderWhoseItemHasThatNameIsSentWithIt()
+	{
+		scene.item(ItemID.LOGS, NAME, "Light");
+		scene.noted(ItemID.Cert.LOGS, ItemID.LOGS, "Logs");
+		scene.placeholder(ItemID.Placeholder.LOGS, ItemID.LOGS, "Logs");
+		Widget bank = scene.widget(InterfaceID.Bankmain.ITEMS, "");
+		scene.child(bank, 9, "", "Release");
+		click(entry("Take", "x", MenuAction.GROUND_ITEM_THIRD_OPTION, ItemID.Cert.LOGS, 50, 60, -1));
+		click(entry("Release", "x", MenuAction.CC_OP, 8, 9, InterfaceID.Bankmain.ITEMS, ItemID.Placeholder.LOGS));
+		List<JsonObject> act = h.events("act");
+		assertEquals(NAME, act.get(0).get("tgt").getAsString());
+		assertEquals(NAME, act.get(1).get("tgt").getAsString());
+	}
+
+	@Test
+	public void aBoughtItemIsSentWithNoName()
+	{
+		scene.item(ItemID.BOUGHT_OSRS_BOND, NAME, "Redeem");
+		click(entry("Take", "x", MenuAction.GROUND_ITEM_THIRD_OPTION, ItemID.BOUGHT_OSRS_BOND, 50, 60, -1));
+		assertFalse(sent(), sent().contains(NAME));
+		assertEquals("", h.events("act").get(0).get("tgt").getAsString());
+	}
+
+	@Test
+	public void controlTheItemABoughtItemIsBoughtAsKeepsThatName()
+	{
+		scene.item(ItemID.OSRS_BOND, NAME, "Redeem");
+		click(entry("Take", "x", MenuAction.GROUND_ITEM_THIRD_OPTION, ItemID.OSRS_BOND, 50, 60, -1));
+		assertEquals(NAME, h.events("act").get(0).get("tgt").getAsString());
+	}
+
+	@Test
 	public void anOptionAnotherPluginAddsOrRewritesIsDropped()
 	{
 		MenuEntry rewritten = entry("Attack " + NAME, "Goblin", MenuAction.NPC_SECOND_OPTION, 41, 0, 0, -1);
