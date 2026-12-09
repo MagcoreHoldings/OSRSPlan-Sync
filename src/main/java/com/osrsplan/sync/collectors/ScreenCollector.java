@@ -66,7 +66,7 @@ public class ScreenCollector implements Collector
 	 * <li>the PvP, Deadman, Bounty Hunter, Last Man Standing, Clan Wars, Soul Wars and Barbarian
 	 * Assault lobbies, targets, scoreboards and viewers ({@code TARGET}, {@code TARGET_STREAKS},
 	 * {@code DEADMAN_TOURNAMENT_VIEWER}, {@code DEADMAN_SPECTATOR}, {@code TOPLEVEL_SPECTATOR},
-	 * {@code BR_*}, {@code CLANWARS_*}, {@code SOUL_WARS_*}, {@code BARBASSAULT_OVER_RECRUIT*},
+	 * every {@code BR_*} group, {@code CLANWARS_*}, {@code SOUL_WARS_*}, {@code BARBASSAULT_OVER_RECRUIT*},
 	 * {@code BARBASSAULT_PLAYERSTAT}, {@code TOURNAMENT_SIDEPANEL}, {@code ALLSTAR_TOURNAMENT_SIDEPANEL},
 	 * {@code PVPTUT_SCOREBOARD_UI}), which name opponents and team-mates;</li>
 	 * <li>{@code GIM_RAFFLE}, {@code GROUPING}: group raffles and the grouping tab's group finder;</li>
@@ -77,8 +77,11 @@ public class ScreenCollector implements Collector
 	 * other dreamers;</li>
 	 * <li>{@code POH_PETLIST}, {@code POH_MENAGERIE}, {@code POH_COSTUMES}, {@code POH_COSTUMES_SIDE},
 	 * {@code POH_BOOKCASE}, {@code POH_JEWELLERY_BOX}, {@code POH_TROPHY_MENU}, {@code POH_TROPHY_SIDE},
-	 * {@code POH_SCRYING_POOL}, {@code POH_HANGMAN}: in another player's house these show what that
-	 * player owns, or the players in the combat ring;</li>
+	 * {@code POH_SCRYING_POOL}, {@code POH_HANGMAN}, {@code POH_RANGING}: in another player's house these
+	 * show what that player owns, or the players in the combat room;</li>
+	 * <li>{@code BUTLERS_BELL_COLLECTION_DISPLAY}: the butler's bell lists items held in a house;</li>
+	 * <li>{@code TELENEXUS}, {@code TELENEXUS_TELEPORT}: the portal nexus lists the destinations its
+	 * owner has set, in their house;</li>
 	 * <li>{@code CHATMENU}, {@code CHAT_LEFT}, {@code CHAT_RIGHT}, {@code CHAT_BOTH}, {@code MESSAGEBOX},
 	 * {@code MESSAGEBOX_TITLED}, {@code MESSAGEBOX_URL}, {@code OBJECTBOX}, {@code OBJECTBOX_DOUBLE}:
 	 * dialogue and message boxes, whose text can name any player;</li>
@@ -138,7 +141,8 @@ public class ScreenCollector implements Collector
 		InterfaceID.TARGET, InterfaceID.TARGET_STREAKS, InterfaceID.DEADMAN_TOURNAMENT_VIEWER,
 		InterfaceID.DEADMAN_SPECTATOR, InterfaceID.TOPLEVEL_SPECTATOR,
 		InterfaceID.BR_OVERLAY, InterfaceID.BR_LOBBYOVERLAY, InterfaceID.BR_TOURNAMENT_VIEWER,
-		InterfaceID.BR_SCOREBOARD,
+		InterfaceID.BR_SCOREBOARD, InterfaceID.BR_REWARD, InterfaceID.BR_REWARD_SHOP, InterfaceID.BR_SETTINGS,
+		InterfaceID.BR_LOADOUT,
 		InterfaceID.CLANWARS_HUD, InterfaceID.CLANWARS_GAMEOVER, InterfaceID.CLANWARS_SETUP,
 		InterfaceID.CLANWARS_CONFIRM, InterfaceID.CLANWARS_VIEW, InterfaceID.CLANWARS_FFA,
 		InterfaceID.SOUL_WARS_LOBBY, InterfaceID.SOUL_WARS_GAME, InterfaceID.SOUL_WARS_GAME_END,
@@ -158,7 +162,8 @@ public class ScreenCollector implements Collector
 		InterfaceID.NZONE_LOBBY, InterfaceID.NZONE_LISTS, InterfaceID.DREAM_PLAYER_STATS,
 		InterfaceID.POH_PETLIST, InterfaceID.POH_MENAGERIE, InterfaceID.POH_COSTUMES, InterfaceID.POH_COSTUMES_SIDE,
 		InterfaceID.POH_BOOKCASE, InterfaceID.POH_JEWELLERY_BOX, InterfaceID.POH_TROPHY_MENU,
-		InterfaceID.POH_TROPHY_SIDE, InterfaceID.POH_SCRYING_POOL, InterfaceID.POH_HANGMAN,
+		InterfaceID.POH_TROPHY_SIDE, InterfaceID.POH_SCRYING_POOL, InterfaceID.POH_HANGMAN, InterfaceID.POH_RANGING,
+		InterfaceID.TELENEXUS, InterfaceID.TELENEXUS_TELEPORT, InterfaceID.BUTLERS_BELL_COLLECTION_DISPLAY,
 		InterfaceID.CHATMENU, InterfaceID.CHAT_LEFT, InterfaceID.CHAT_RIGHT, InterfaceID.CHAT_BOTH,
 		InterfaceID.MESSAGEBOX, InterfaceID.MESSAGEBOX_TITLED, InterfaceID.MESSAGEBOX_URL, InterfaceID.OBJECTBOX,
 		InterfaceID.OBJECTBOX_DOUBLE,
