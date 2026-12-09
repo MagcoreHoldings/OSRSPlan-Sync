@@ -274,6 +274,15 @@ public class FakeGame implements GameReader
 			: widgetDefs.get(((long) component << 32) | ((child < 0 ? -1 : child) & 0xffffffffL));
 	}
 
+	/** The options the game set for clicking a player. */
+	public List<String> playerOptions = new ArrayList<>();
+
+	@Override
+	public List<String> playerOptions()
+	{
+		return actors != null ? actors.playerOptions() : playerOptions;
+	}
+
 	/** Without {@link #actors}: {@link #selected}, whatever the interface; the client reader applies the list. */
 	@Override
 	public String selectedName(Set<Integer> interfaces)

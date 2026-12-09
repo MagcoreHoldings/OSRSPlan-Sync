@@ -127,6 +127,15 @@ public class ClientGameReaderDefinitionsTest
 	}
 
 	@Test
+	public void thePlayerOptionsAreTheGamesInSlotOrderWithoutEmptySlots()
+	{
+		when(scene.client.getPlayerOptions()).thenReturn(new String[]{null, "Attack", "", "Trade with", "Follow"});
+		assertEquals(Arrays.asList("Attack", "Trade with", "Follow"), reader.playerOptions());
+		when(scene.client.getPlayerOptions()).thenReturn(null);
+		assertEquals(Collections.emptyList(), reader.playerOptions());
+	}
+
+	@Test
 	public void aSelectedSpellIsNamedByItsComponentNameNeverItsText()
 	{
 		Widget spell = scene.widget(InterfaceID.MagicSpellbook.HIGH_ALCHEMY, "High Level Alchemy");

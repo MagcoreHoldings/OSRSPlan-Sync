@@ -9,6 +9,7 @@ import com.google.gson.JsonObject;
 import com.osrsplan.sync.collect.ActorRef;
 import com.osrsplan.sync.collect.Definition;
 import com.osrsplan.sync.collect.Harness;
+import java.util.Arrays;
 import java.util.List;
 import net.runelite.api.MenuAction;
 import net.runelite.api.gameval.InterfaceID;
@@ -160,6 +161,36 @@ public class ActCollectorTest
 		assertEquals("a player's options are not a definition's actions", "", e.get("opt").getAsString());
 		assertEquals("PLAYER_FOURTH_OPTION", e.get("type").getAsString());
 		assertFalse("the player's index is not sent", e.has("id"));
+	}
+
+	@Test
+	public void aPlayerOptionTheGameSetIsKeptAndTheTargetStaysEmpty()
+	{
+		h.game.playerOptions = Arrays.asList("Attack", "Trade with", "Follow", "Challenge");
+		act.click("Trade with", MenuAction.PLAYER_FOURTH_OPTION, 517, 0, 0, -1, ActorRef.player());
+		act.click("<col=ffffff>Attack", MenuAction.PLAYER_SECOND_OPTION, 517, 0, 0, -1, null);
+		act.click("Follow", MenuAction.NPC_FIRST_OPTION, 517, 0, 0, -1, ActorRef.player());
+		List<JsonObject> rows = h.events("act");
+		assertEquals("Trade with", rows.get(0).get("opt").getAsString());
+		assertEquals("Attack", rows.get(1).get("opt").getAsString());
+		assertEquals("Follow", rows.get(2).get("opt").getAsString());
+		for (JsonObject e : rows)
+		{
+			assertEquals(e.toString(), "", e.get("tgt").getAsString());
+			assertFalse(e.toString(), e.has("id"));
+		}
+	}
+
+	@Test
+	public void aPlayerOptionTheGameDidNotSetIsDropped()
+	{
+		h.game.playerOptions = Arrays.asList("Attack", "Trade with");
+		act.click("Trade with Stranger Name", MenuAction.PLAYER_FOURTH_OPTION, 517, 0, 0, -1, ActorRef.player());
+		act.click("Attack", MenuAction.RUNELITE_PLAYER, 517, 0, 0, -1, null);
+		for (JsonObject e : h.events("act"))
+		{
+			assertEquals(e.toString(), "", e.get("opt").getAsString());
+		}
 	}
 
 	@Test

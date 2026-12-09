@@ -95,6 +95,12 @@ public interface GameReader extends NameSource
 	Definition widgetDefinition(int component, int child);
 
 	/**
+	 * The options the game server set for clicking another player ("Attack", "Trade with", "Follow", ...),
+	 * in slot order, empty slots left out. The API gives plugins no setter for them.
+	 */
+	List<String> playerOptions();
+
+	/**
 	 * The name of the item or spell the player has selected to use on something, from the item's
 	 * definition or the spell component's own name (never its text); null when nothing is selected, it
 	 * cannot be read, or the selected component is on an interface outside {@code interfaces}.

@@ -22,6 +22,7 @@ import net.runelite.api.ItemComposition;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
+import net.runelite.api.Player;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InterfaceID;
@@ -216,6 +217,30 @@ public class UnknownNamesTest
 		{
 			assertEquals(e.toString(), "", e.get("opt").getAsString());
 		}
+	}
+
+	@Test
+	public void aPlayerOptionTheGameDidNotSetIsDropped()
+	{
+		when(scene.client.getPlayerOptions()).thenReturn(new String[]{"Attack", "Trade with", "Follow"});
+		Player other = mock(Player.class);
+		MenuEntry e = entry("Follow " + NAME, NAME, MenuAction.PLAYER_THIRD_OPTION, 7, 0, 0, -1);
+		when(e.getActor()).thenReturn(other);
+		click(e);
+		click(entry("Trade with", NAME, MenuAction.PLAYER_FOURTH_OPTION, 7, 0, 0, -1));
+		assertFalse(sent(), sent().contains(NAME));
+		List<JsonObject> act = h.events("act");
+		assertEquals("", act.get(0).get("opt").getAsString());
+		assertEquals("Trade with", act.get(1).get("opt").getAsString());
+		verify(e, never()).getTarget();
+	}
+
+	@Test
+	public void controlAPlayerOptionOfThatNameIsSentAsTheOption()
+	{
+		when(scene.client.getPlayerOptions()).thenReturn(new String[]{"Attack", "Follow " + NAME});
+		click(entry("Follow " + NAME, "x", MenuAction.PLAYER_THIRD_OPTION, 7, 0, 0, -1));
+		assertTrue(sent(), sent().contains(NAME));
 	}
 
 	@Test

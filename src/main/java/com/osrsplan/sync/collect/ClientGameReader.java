@@ -305,6 +305,12 @@ public class ClientGameReader implements GameReader
 	}
 
 	@Override
+	public List<String> playerOptions()
+	{
+		return new Definition(null, client.getPlayerOptions()).getActions();
+	}
+
+	@Override
 	public String selectedName(Set<Integer> interfaces)
 	{
 		if (!client.isWidgetSelected())
