@@ -1,0 +1,178 @@
+package com.osrsplan.sync.collect;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.Arrays;
+import net.runelite.api.NPC;
+import net.runelite.api.NPCComposition;
+import net.runelite.api.ObjectComposition;
+import net.runelite.api.Player;
+import net.runelite.api.WorldView;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.widgets.Widget;
+import org.junit.Test;
+
+/** The game definitions the reader looks up by id, on a mocked client. */
+public class ClientGameReaderDefinitionsTest
+{
+	private final MockScene scene = new MockScene();
+	private final ClientGameReader reader = scene.reader;
+
+	@Test
+	public void anNpcIsReadInItsCurrentFormAndItsEmptyActionSlotsAreDropped()
+	{
+		NPC npc = scene.npc(scene.top, 41, "Goblin", null, "Attack", null, null, "Examine");
+		assertEquals(new Definition("Goblin", new String[]{"Attack", "Examine"}),
+			reader.npcDefinition(ActorRef.TOP_LEVEL, 41));
+		NPCComposition werewolf = MockScene.npcComposition("Werewolf", "Attack");
+		when(npc.getTransformedComposition()).thenReturn(werewolf);
+		assertEquals("the form it has now", "Werewolf", reader.npcDefinition(ActorRef.TOP_LEVEL, 41).getName());
+		when(npc.getTransformedComposition()).thenReturn(null);
+		assertEquals("its base form when it has no other", "Goblin",
+			reader.npcDefinition(ActorRef.TOP_LEVEL, 41).getName());
+	}
+
+	@Test
+	public void anNpcIsLookedUpInItsOwnWorldViewAndAMissingOneIsNull()
+	{
+		WorldView boat = scene.view(7);
+		scene.npc(boat, 12, "Ship's cat", "Pet");
+		scene.npc(scene.top, 12, "Man", "Talk-to");
+		assertEquals("Ship's cat", reader.npcDefinition(7, 12).getName());
+		assertEquals("Man", reader.npcDefinition(ActorRef.TOP_LEVEL, 12).getName());
+		assertNull(reader.npcDefinition(ActorRef.TOP_LEVEL, 13));
+		assertNull("a view the client does not have", reader.npcDefinition(99, 12));
+	}
+
+	@Test
+	public void anObjectIsReadThroughItsImpostor()
+	{
+		ObjectComposition base = scene.object(26662, "null");
+		assertEquals("null", reader.objectDefinition(26662).getName());
+
+		ObjectComposition patch = MockScene.objectComposition("Herb patch", "Rake", "Inspect");
+		when(base.getImpostorIds()).thenReturn(new int[]{1, 2});
+		when(base.getImpostor()).thenReturn(patch);
+		assertEquals(new Definition("Herb patch", new String[]{"Rake", "Inspect"}), reader.objectDefinition(26662));
+
+		when(base.getImpostor()).thenReturn(null);
+		assertEquals("no current form: the base definition", "null", reader.objectDefinition(26662).getName());
+		assertNull(reader.objectDefinition(1));
+	}
+
+	@Test
+	public void anObjectWithoutImpostorsIsNotAskedForOne()
+	{
+		ObjectComposition tree = scene.object(10822, "Yew tree", "Chop down");
+		assertEquals("Yew tree", reader.objectDefinition(10822).getName());
+		verify(tree, never()).getImpostor();
+	}
+
+	@Test
+	public void anItemIsReadWithItsInventoryActionsAndNoIdIsNoItem()
+	{
+		scene.item(385, "Shark", null, "Eat", null, null, "Drop");
+		assertEquals(new Definition("Shark", new String[]{"Eat", "Drop"}), reader.itemDefinition(385));
+		assertNull(reader.itemDefinition(386));
+		assertNull(reader.itemDefinition(-1));
+		verify(scene.client, never()).getItemDefinition(-1);
+	}
+
+	@Test
+	public void aWidgetIsReadAsTheComponentOrItsChild()
+	{
+		Widget inv = scene.widget(InterfaceID.Inventory.ITEMS, "", "Use");
+		scene.child(inv, 5, "<col=ff9040>Shark</col>", "Eat", "Use", "Drop");
+		assertEquals(new Definition("", new String[]{"Use"}), reader.widgetDefinition(InterfaceID.Inventory.ITEMS, -1));
+		assertEquals(new Definition("<col=ff9040>Shark</col>", new String[]{"Eat", "Use", "Drop"}),
+			reader.widgetDefinition(InterfaceID.Inventory.ITEMS, 5));
+		assertNull("no such child", reader.widgetDefinition(InterfaceID.Inventory.ITEMS, 6));
+		assertNull("no such component", reader.widgetDefinition(InterfaceID.Bankmain.ITEMS, -1));
+	}
+
+	@Test
+	public void theSelectionIsNamedByItsItemDefinitionOrItsSpellsComponent()
+	{
+		assertNull("nothing selected", reader.selectedName());
+
+		Widget item = scene.widget(InterfaceID.Inventory.ITEMS, "<col=ff9040>QaUnknownZulu's bones");
+		when(item.getItemId()).thenReturn(526);
+		scene.item(526, "Bones", "Bury");
+		scene.select(item);
+		assertEquals("the item's own name, not the widget's text", "Bones", reader.selectedName());
+
+		Widget spell = scene.widget(InterfaceID.MagicSpellbook.HIGH_ALCHEMY, "<col=00ff00>High Level Alchemy</col>");
+		scene.select(spell);
+		assertEquals("<col=00ff00>High Level Alchemy</col>", reader.selectedName());
+
+		when(scene.client.isWidgetSelected()).thenReturn(false);
+		assertNull("a widget left over from an earlier selection", reader.selectedName());
+		when(scene.client.isWidgetSelected()).thenReturn(true);
+		when(scene.client.getSelectedWidget()).thenReturn(null);
+		assertNull(reader.selectedName());
+	}
+
+	@Test
+	public void anEmptyNameMatchesNoNpcAndNoSceneIsNoMatch()
+	{
+		scene.npc(scene.top, 5, "", "Attack");
+		assertNull(reader.sceneNpcName(" (level-2)"));
+		assertNull(reader.sceneNpcName("<col=ffff00></col>"));
+		when(scene.client.getTopLevelWorldView()).thenReturn(null);
+		scene.npc(scene.top, 6, "Man", "Talk-to");
+		assertNull(reader.sceneNpcName("Man"));
+		assertNull(reader.npcDefinition(ActorRef.TOP_LEVEL, 6));
+	}
+
+	@Test
+	public void aSceneNpcIsFoundByItsNameAsTheMenuOrAMessageWritesIt()
+	{
+		scene.npc(scene.top, 3, "Master Farmer", "Talk-to", "Pickpocket");
+		assertEquals("Master Farmer", reader.sceneNpcName("Master Farmer"));
+		assertEquals("Master Farmer", reader.sceneNpcName("<col=ffff00>Master Farmer<col=ff00>  (level-2)"));
+		assertEquals("its own name, whatever the case asked", "Master Farmer", reader.sceneNpcName("master farmer"));
+		assertNull(reader.sceneNpcName("Master Farmers"));
+		assertNull(reader.sceneNpcName("Farmer"));
+		assertNull(reader.sceneNpcName("QaUnknownZulu"));
+		assertNull(reader.sceneNpcName(" (level-2)"));
+		assertNull(reader.sceneNpcName(null));
+	}
+
+	@Test
+	public void aSceneNpcOnABoatIsFoundToo()
+	{
+		WorldView boat = scene.view(7);
+		scene.npc(boat, 1, "Ship's cat", "Pet");
+		assertEquals("Ship's cat", reader.sceneNpcName("ship's cat"));
+	}
+
+	@Test
+	public void playersAreNeverWhatASceneNpcNameMatches()
+	{
+		Player stranger = org.mockito.Mockito.mock(Player.class);
+		when(stranger.getName()).thenReturn("QaUnknownZulu");
+		scene.players(scene.top, stranger);
+		assertNull(reader.sceneNpcName("QaUnknownZulu"));
+		org.mockito.Mockito.verifyNoInteractions(stranger);
+		scene.npc(scene.top, 9, "QaUnknownZulu", "Attack");
+		assertEquals("as a control, an NPC of that name is found", "QaUnknownZulu", reader.sceneNpcName("QaUnknownZulu"));
+	}
+
+	@Test
+	public void anNpcWithNoCompositionIsSkipped()
+	{
+		NPC odd = scene.npc(scene.top, 2, "Man", "Talk-to");
+		when(odd.getTransformedComposition()).thenReturn(null);
+		when(odd.getComposition()).thenReturn(null);
+		scene.npc(scene.top, 4, "Man", "Talk-to");
+		assertEquals("Man", reader.sceneNpcName("Man"));
+		assertNull(reader.npcDefinition(ActorRef.TOP_LEVEL, 2));
+		assertEquals(Arrays.asList("Talk-to"), reader.npcDefinition(ActorRef.TOP_LEVEL, 4).getActions());
+		verify(scene.client, never()).getWorldView(anyInt());
+	}
+}

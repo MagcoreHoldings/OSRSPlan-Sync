@@ -14,12 +14,14 @@ import net.runelite.api.Actor;
 import net.runelite.api.ActorSpotAnim;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemLayer;
 import net.runelite.api.IterableHashTable;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.Nameable;
 import net.runelite.api.NameableContainer;
+import net.runelite.api.ObjectComposition;
 import net.runelite.api.Player;
 import net.runelite.api.Prayer;
 import net.runelite.api.Projectile;
@@ -246,6 +248,130 @@ public class ClientGameReader implements GameReader
 	{
 		Player local = client.getLocalPlayer();
 		return local == null ? null : actor(local.getInteracting());
+	}
+
+	@Override
+	public Definition npcDefinition(int view, int idx)
+	{
+		WorldView wv = view == ActorRef.TOP_LEVEL ? client.getTopLevelWorldView() : client.getWorldView(view);
+		NPC npc = wv == null ? null : wv.npcs().byIndex(idx);
+		NPCComposition c = npc == null ? null : form(npc);
+		return c == null ? null : new Definition(c.getName(), c.getActions());
+	}
+
+	/** The NPC's current form: its transformed composition, or its base one when it has none. */
+	private static NPCComposition form(NPC npc)
+	{
+		NPCComposition c = npc.getTransformedComposition();
+		return c != null ? c : npc.getComposition();
+	}
+
+	@Override
+	public Definition objectDefinition(int id)
+	{
+		ObjectComposition c = client.getObjectDefinition(id);
+		if (c != null && c.getImpostorIds() != null)
+		{
+			ObjectComposition impostor = c.getImpostor();
+			if (impostor != null)
+			{
+				c = impostor;
+			}
+		}
+		return c == null ? null : new Definition(c.getName(), c.getActions());
+	}
+
+	@Override
+	public Definition itemDefinition(int id)
+	{
+		ItemComposition c = id < 0 ? null : client.getItemDefinition(id);
+		return c == null ? null : new Definition(c.getName(), c.getInventoryActions());
+	}
+
+	@Override
+	public Definition widgetDefinition(int component, int child)
+	{
+		Widget w = client.getWidget(component);
+		if (w != null && child >= 0)
+		{
+			w = w.getChild(child);
+		}
+		return w == null ? null : new Definition(w.getName(), w.getActions());
+	}
+
+	@Override
+	public String selectedName()
+	{
+		if (!client.isWidgetSelected())
+		{
+			return null;
+		}
+		Widget w = client.getSelectedWidget();
+		if (w == null)
+		{
+			return null;
+		}
+		if (w.getItemId() >= 0)
+		{
+			Definition item = itemDefinition(w.getItemId());
+			return item == null ? null : item.getName();
+		}
+		return w.getName();
+	}
+
+	/** A trailing combat level as the menu shows it after an NPC's name. */
+	private static final Pattern COMBAT_LEVEL = Pattern.compile("\\s*\\(level-\\d+\\)\\s*$");
+
+	@Override
+	public String sceneNpcName(String text)
+	{
+		if (text == null)
+		{
+			return null;
+		}
+		String wanted = COMBAT_LEVEL.matcher(NameScrubber.stripTags(text)).replaceFirst("").trim();
+		if (wanted.isEmpty())
+		{
+			return null;
+		}
+		WorldView top = client.getTopLevelWorldView();
+		if (top == null)
+		{
+			return null;
+		}
+		String found = npcNamed(top, wanted);
+		if (found != null)
+		{
+			return found;
+		}
+		for (WorldView sub : top.worldViews())
+		{
+			found = npcNamed(sub, wanted);
+			if (found != null)
+			{
+				return found;
+			}
+		}
+		return null;
+	}
+
+	/** The definition name of an NPC in {@code view} equal to {@code wanted} ignoring case, or null. */
+	private static String npcNamed(WorldView view, String wanted)
+	{
+		if (view == null)
+		{
+			return null;
+		}
+		for (NPC npc : view.npcs())
+		{
+			NPCComposition c = npc == null ? null : form(npc);
+			String name = c == null ? null : c.getName();
+			if (name != null && name.equalsIgnoreCase(wanted))
+			{
+				return name;
+			}
+		}
+		return null;
 	}
 
 	@Override

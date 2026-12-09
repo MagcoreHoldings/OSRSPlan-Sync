@@ -70,6 +70,43 @@ public interface GameReader extends NameSource
 	/** The actor the local player is interacting with, or null. */
 	ActorRef localTarget();
 
+	/**
+	 * The NPC at {@code idx} in world view {@code view} as its definition describes it: the name and
+	 * actions of its current form (the transformed composition). Null when there is no such NPC or its
+	 * definition cannot be read.
+	 */
+	Definition npcDefinition(int view, int idx);
+
+	/**
+	 * Object {@code id}'s definition, through its impostor when it has one (the form the player sees),
+	 * or null when it cannot be read.
+	 */
+	Definition objectDefinition(int id);
+
+	/** Item {@code id}'s definition: its name and inventory actions, or null when it cannot be read. */
+	Definition itemDefinition(int id);
+
+	/**
+	 * Interface component {@code component} (the child {@code child} it created at run time when
+	 * {@code child} is 0 or more) as the interface itself names it: the component's own name and
+	 * actions, which the game's interface scripts set. Null when the component is not loaded.
+	 */
+	Definition widgetDefinition(int component, int child);
+
+	/**
+	 * The name of the item or spell the player has selected to use on something, from the item's
+	 * definition or the spell component's own name; null when nothing is selected or it cannot be read.
+	 */
+	String selectedName();
+
+	/**
+	 * The definition name of an NPC in the scene (the top-level world view and every world view in it)
+	 * whose name equals {@code text}, ignoring case, markup and a trailing combat level such as
+	 * {@code "  (level-2)"}. Null when no NPC in the scene has that name. The answer is always a
+	 * definition's own text, never {@code text}.
+	 */
+	String sceneNpcName(String text);
+
 	/** The conversation open in the chatbox, or null when none is. */
 	Dialogue dialogue();
 
