@@ -37,8 +37,9 @@ import net.runelite.client.eventbus.Subscribe;
  * something is sent as {@code "<selected> -> <target>"}, both from the same sources. When the
  * definition cannot be read the target is empty. The option is sent only when it is one of that
  * definition's own actions or in {@link #FIXED_OPTIONS}; otherwise it is empty. On an entry whose
- * target is a player there is no definition: its option is kept when it is one of the options the game
- * server set for clicking players ({@code GameReader.playerOptions}), and its target stays empty.
+ * target is a player there is no definition: its option is kept when it is one of the client's options
+ * for clicking players ({@code GameReader.playerOptions}, which says what that check guarantees), and its
+ * target stays empty.
  *
  * <p>When the target is a player ({@code PLAYER_*_OPTION}, a spell or item used on a player,
  * RuneLite's player entries, or an entry whose actor is another player) the identifier, which is

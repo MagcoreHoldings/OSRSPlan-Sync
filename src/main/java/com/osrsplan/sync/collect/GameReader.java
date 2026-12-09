@@ -95,8 +95,11 @@ public interface GameReader extends NameSource
 	Definition widgetDefinition(int component, int child);
 
 	/**
-	 * The options the game server set for clicking another player ("Attack", "Trade with", "Follow", ...),
-	 * in slot order, empty slots left out. The API gives plugins no setter for them.
+	 * The options the client holds for clicking another player ("Attack", "Trade with", "Follow", ...), in
+	 * slot order, empty slots left out. The game server sets them and the API has no setter, but
+	 * {@code client.getPlayerOptions()} hands out the client's own array, which any plugin can write to. So an
+	 * option checked against this list is one of the client's player-option slots, never the menu entry's
+	 * text, and is what the server set only as long as no plugin has written into that array.
 	 */
 	List<String> playerOptions();
 
