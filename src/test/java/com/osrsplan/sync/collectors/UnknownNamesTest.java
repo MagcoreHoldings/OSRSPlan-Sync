@@ -24,6 +24,7 @@ import net.runelite.api.ChatMessageType;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
+import net.runelite.api.MessageNode;
 import net.runelite.api.NPC;
 import net.runelite.api.Player;
 import net.runelite.api.events.ChatMessage;
@@ -416,6 +417,30 @@ public class UnknownNamesTest
 		assertEquals("an NPC in the scene keeps both", "goblin", h.events("msg").get(2).get("g").getAsJsonObject()
 			.get("target").getAsString());
 		assertTrue(h.events("msg").get(2).has("text"));
+	}
+
+	@Test
+	public void aMessageAPluginAddedThroughRuneLiteIsNotRead()
+	{
+		NPC named = scene.npc(scene.top, 48, NAME, "Pickpocket");
+		when(named.getWorldView()).thenReturn(scene.top);
+		MessageNode node = mock(MessageNode.class);
+		when(node.getRuneLiteFormatMessage()).thenReturn("You pick " + NAME + "'s pocket.");
+		h.get(MsgCollector.class).onChatMessage(new ChatMessage(node, ChatMessageType.GAMEMESSAGE, "",
+			"You pick " + NAME + "'s pocket.", "", 0));
+		assertFalse(sent(), sent().contains(NAME));
+		assertTrue(h.events("msg").isEmpty());
+	}
+
+	@Test
+	public void controlTheSameMessageFromTheGameIsRead()
+	{
+		NPC named = scene.npc(scene.top, 48, NAME, "Pickpocket");
+		when(named.getWorldView()).thenReturn(scene.top);
+		MessageNode node = mock(MessageNode.class);
+		h.get(MsgCollector.class).onChatMessage(new ChatMessage(node, ChatMessageType.GAMEMESSAGE, "",
+			"You pick " + NAME + "'s pocket.", "", 0));
+		assertTrue(sent(), sent().contains(NAME));
 	}
 
 	@Test
