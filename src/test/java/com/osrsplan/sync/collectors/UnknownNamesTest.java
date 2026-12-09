@@ -28,6 +28,7 @@ import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.Player;
+import net.runelite.api.WorldView;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InterfaceID;
@@ -486,8 +487,15 @@ public class UnknownNamesTest
 	{
 		NPC named = scene.npc(scene.top, 42, NAME, "Attack");
 		when(named.getWorldView()).thenReturn(scene.top);
-		h.get(LootCollector.class).onNpcLootReceived(new NpcLootReceived(named, ITEMS));
-		assertEquals(NAME, h.events("loot").get(0).get("name").getAsString());
+		WorldView boat = scene.view(7);
+		NPC aboard = scene.npc(boat, 41, NAME, "Attack");
+		when(aboard.getWorldView()).thenReturn(boat);
+		LootCollector loot = h.get(LootCollector.class);
+		loot.onNpcLootReceived(new NpcLootReceived(named, ITEMS));
+		loot.onNpcLootReceived(new NpcLootReceived(aboard, ITEMS));
+		List<JsonObject> rows = h.events("loot");
+		assertEquals(NAME, rows.get(0).get("name").getAsString());
+		assertEquals("looked up in its own world view, not the goblin's", NAME, rows.get(1).get("name").getAsString());
 	}
 
 	@Test
