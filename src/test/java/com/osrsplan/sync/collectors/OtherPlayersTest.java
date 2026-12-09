@@ -43,9 +43,10 @@ public class OtherPlayersTest
 		h.game.ignored.add(FakeGame.friend(IGNORED, IGNORED_BEFORE));
 
 		ActCollector act = h.get(ActCollector.class);
-		act.click("Follow " + SCENE, "<col=ff9040>" + FRIEND + "'s rune", MenuAction.CC_OP, 1, 0,
-			InterfaceID.INVENTORY << 16, 1, null);
-		act.click("Use", "Bones -> " + CLAN + " / " + IGNORED_BEFORE, MenuAction.WIDGET_TARGET_ON_PLAYER, 1, 0, 0, 526, null);
+		h.game.widgetDef(InterfaceID.INVENTORY << 16, 0, "<col=ff9040>" + FRIEND + "'s rune", "Follow " + SCENE);
+		act.click("Follow " + SCENE, MenuAction.CC_OP, 1, 0, InterfaceID.INVENTORY << 16, 1, null);
+		h.game.selected = "Bones -> " + CLAN + " / " + IGNORED_BEFORE;
+		act.click("Use", MenuAction.WIDGET_TARGET_ON_PLAYER, 1, 0, 0, 526, null);
 
 		LootCollector loot = h.get(LootCollector.class);
 		loot.npcLoot(ActorRef.npc(1, 2, ActorRef.TOP_LEVEL, SCENE + " (pet)", 1, -1), null, ITEMS);

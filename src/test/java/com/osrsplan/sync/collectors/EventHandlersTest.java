@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.google.gson.JsonObject;
@@ -118,6 +120,8 @@ public class EventHandlersTest
 		assertFalse(h.events("act").get(0).has("id"));
 		assertFalse(h.events().toString().contains("Bob"));
 		assertFalse(h.events().toString().contains("Stranger"));
+		verify(trade, never()).getTarget();
+		verify(lookup, never()).getTarget();
 	}
 
 	@Test
