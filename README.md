@@ -9,6 +9,7 @@ what it has every 5 minutes, and again when you log out or hop worlds.
 ## What it sends
 
 - **Your account**: an id for the account (not your login), your display name, account type, world and world type.
+- **Your country**: read from the country header of the connection the data arrives on. Your IP address is not kept.
 - **Skills**: your levels and XP at login, then every XP drop and level change.
 - **Progress**: the game's own variables for your quests, diaries, combat achievements, slayer task, minigames,
   farming and other progress, at login and as they change.
