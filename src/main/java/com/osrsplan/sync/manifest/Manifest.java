@@ -25,11 +25,12 @@ import lombok.extern.slf4j.Slf4j;
 public final class Manifest
 {
 	/** Used until the first manifest arrives. */
-	public static final Manifest EMPTY = new Manifest(0, Collections.emptySet(), Collections.emptySet(),
+	public static final Manifest EMPTY = new Manifest(0, null, Collections.emptySet(), Collections.emptySet(),
 		Collections.emptySet(), Collections.emptyList(), Collections.emptySet(), Collections.emptySet(),
 		Collections.emptySet());
 
 	private final int version;
+	private final String source;
 	private final Set<Integer> varcInts;
 	private final Set<Integer> varcStrs;
 	private final Set<Integer> screens;
@@ -38,11 +39,12 @@ public final class Manifest
 	private final Set<Integer> excludeObjects;
 	private final Set<Integer> excludeGroundItems;
 
-	private Manifest(int version, Set<Integer> varcInts, Set<Integer> varcStrs, Set<Integer> screens,
+	private Manifest(int version, String source, Set<Integer> varcInts, Set<Integer> varcStrs, Set<Integer> screens,
 		List<MessagePattern> messagePatterns, Set<Integer> excludeNpcs, Set<Integer> excludeObjects,
 		Set<Integer> excludeGroundItems)
 	{
 		this.version = version;
+		this.source = source;
 		this.varcInts = Collections.unmodifiableSet(varcInts);
 		this.varcStrs = Collections.unmodifiableSet(varcStrs);
 		this.screens = Collections.unmodifiableSet(screens);
@@ -64,8 +66,9 @@ public final class Manifest
 	}
 
 	/**
-	 * Parses a manifest, returning {@code held} itself when the document has the same version, so each
-	 * version's patterns are compiled once. {@link #EMPTY} is never reused this way.
+	 * Parses a manifest, returning {@code held} itself when the document is the one it was parsed from,
+	 * so its patterns are compiled once. A different document is taken even at the same version, so a
+	 * change made without a version bump still arrives. {@link #EMPTY} is never reused this way.
 	 *
 	 * @return as {@link #parse(Gson, String)}
 	 */
@@ -84,13 +87,13 @@ public final class Manifest
 			{
 				return null;
 			}
-			if (held != null && held != EMPTY && held.version == version)
+			if (held != null && held != EMPTY && held.version == version && json.equals(held.source))
 			{
 				return held;
 			}
 			JsonObject exclude = o.has("exclude") && o.get("exclude").isJsonObject()
 				? o.getAsJsonObject("exclude") : new JsonObject();
-			return new Manifest(version,
+			return new Manifest(version, json,
 				ints(o.get("varcInts")),
 				ints(o.get("varcStrs")),
 				ints(o.get("screens")),

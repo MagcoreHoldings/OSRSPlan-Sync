@@ -145,9 +145,9 @@ it is.
   "version": 3,
   "varcInts": [ 171 ],
   "varcStrs": [ ],
-  "screens": [ 621, 383 ],
+  "screens": [ 383 ],
   "messagePatterns": [
-    { "id": "kc", "types": ["GAMEMESSAGE"], "re": "^Your (?<boss>.+?) (?:kill|chest|completion|success) count is: (?<count>[\\d,]+)\\.$" }
+    { "id": "kc", "types": ["GAMEMESSAGE"], "re": "^Your (?<boss>[\\p{L}\\p{N}' :().&,-]{1,50}?) (?:kill|chest|completion|success) count is: (?<count>[0-9,]{1,13})\\.$" }
   ],
   "exclude": { "npcs": [], "objects": [], "groundItems": [] }
 }
@@ -155,11 +155,15 @@ it is.
 
 | Field | Meaning |
 |---|---|
-| `version` | Increases on every change. |
+| `version` | Increases on every change. The plugin also takes a changed document at the same version. |
 | `varcInts`, `varcStrs` | Client variable ids to read for `varc`. |
 | `screens` | Interface group ids read for `screen`. |
 | `messagePatterns` | Java regular expressions with named groups, each with the message types it applies to. |
 | `exclude` | NPC, object and ground item ids not to report (for noise only). |
+
+The server sends only patterns in a narrow subset of Java's syntax that behaves the same in its own checks: no
+unbounded repeats, a fixed literal opening, bounded groups and a cost check. The plugin compiles whatever it is sent,
+skips a pattern that does not compile, and stops any one match after 100,000 characters read.
 
 The manifest can only narrow what the plugin's fixed privacy lists allow: a message type, interface or string var
 outside them is ignored even when the manifest names it.
