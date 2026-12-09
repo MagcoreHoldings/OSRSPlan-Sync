@@ -144,7 +144,7 @@ public class SyncContextTest
 		h.game.names.add("Iron");
 		h.ctx.onTick();
 		h.ctx.emit(event("{\"k\":\"msg\",\"text\":\"Iron Man, IRON MAN, iron_man, Iron-Man, Iron Man\"}"));
-		assertEquals("Iron Man, IRON MAN, iron_man, Iron-Man, Iron Man", h.events().get(0).get("text").getAsString());
+		assertEquals("Iron Man, IRON MAN, iron_man, Iron-Man, Iron Man", h.events().get(0).get("text").getAsString());
 	}
 
 	@Test
