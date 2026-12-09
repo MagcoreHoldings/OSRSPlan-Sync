@@ -313,4 +313,31 @@ public class MsgCollectorTest
 		assertEquals("old", sent.get(0).get("p").getAsString());
 		assertEquals("new", sent.get(1).get("p").getAsString());
 	}
+
+	@Test
+	public void theGroupsThatMustNameASceneNpcAreFixed()
+	{
+		assertEquals(Collections.singleton("target"), MsgCollector.NPC_GROUPS);
+	}
+
+	@Test
+	public void aTargetGroupIsSentOnlyWhenItNamesAnNpcInTheScene()
+	{
+		h.manifest(manifest(1, "pp", "^You pick (?:the )?(?<target>[\\\\p{L} ]{1,30}?)'s pocket\\\\.$",
+			Harness.list("GAMEMESSAGE")));
+		msg.message(ChatMessageType.GAMEMESSAGE, "You pick the man's pocket.");
+		h.game.sceneNpcs.add("Man");
+		msg.message(ChatMessageType.GAMEMESSAGE, "You pick the man's pocket.");
+		List<JsonObject> sent = h.events("msg");
+		assertEquals(1, sent.size());
+		assertEquals("{\"target\":\"man\"}", sent.get(0).get("g").toString());
+	}
+
+	@Test
+	public void aPatternWithoutATargetGroupIsNotChecked()
+	{
+		h.manifest(manifest(1, "kc", KC_RE, Harness.list("GAMEMESSAGE")));
+		msg.message(ChatMessageType.GAMEMESSAGE, KC);
+		assertEquals(1, h.events("msg").size());
+	}
 }

@@ -63,6 +63,15 @@ public class MsgCollector implements Collector
 		ChatMessageType.MESBOX,
 		ChatMessageType.DIALOG));
 
+	/**
+	 * Group names that hold the name of an NPC beside the player, fixed here and in the protocol: a
+	 * message is sent only when each of these groups it captured equals, ignoring case, the name of an
+	 * NPC in the scene. {@code target} is the NPC a pickpocket message names ("You pick the man's
+	 * pocket."); the game only lets a player pickpocket an NPC, so a message naming anyone else did not
+	 * come from the game.
+	 */
+	static final Set<String> NPC_GROUPS = Collections.singleton("target");
+
 	/** Longer messages are not matched. Game messages are far shorter. */
 	static final int MAX_TEXT = 1000;
 	/** Characters the regex engine may read for one pattern on one message. */
@@ -109,11 +118,28 @@ public class MsgCollector implements Collector
 				continue;
 			}
 			Map<String, String> groups = match(p, text);
-			if (groups != null)
+			if (groups != null && namesSceneNpcs(groups))
 			{
 				ctx.emit(Events.msg(ctx.now(), ctx.tick(), p.getId(), groups, message));
 			}
 		}
+	}
+
+	/**
+	 * Whether every group in {@link #NPC_GROUPS} that took part in the match names an NPC in the scene.
+	 * A message that fails is not sent at all, since its text holds the same words.
+	 */
+	private boolean namesSceneNpcs(Map<String, String> groups)
+	{
+		for (String name : NPC_GROUPS)
+		{
+			String value = groups.get(name);
+			if (value != null && ctx.game().sceneNpcName(value) == null)
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** The named groups of the first match, or null when the pattern does not match or runs out of budget. */
