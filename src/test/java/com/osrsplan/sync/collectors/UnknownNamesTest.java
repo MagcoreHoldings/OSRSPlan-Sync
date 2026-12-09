@@ -353,12 +353,12 @@ public class UnknownNamesTest
 	{
 		LootCollector loot = h.get(LootCollector.class);
 		for (String name : Arrays.asList("Barrows " + NAME, NAME + " Barrows", "Gold key " + NAME, NAME + " salvage",
-			"Motherlode Mine " + NAME))
+			"Motherlode Mine " + NAME, "Gold key purple " + NAME, "Opulent salvage " + NAME))
 		{
 			loot.onLootReceived(new LootReceived(name, -1, LootRecordType.EVENT, ITEMS, 1, null));
 		}
 		assertFalse(sent(), sent().contains(NAME));
-		assertEquals(5, h.events("loot").size());
+		assertEquals(7, h.events("loot").size());
 	}
 
 	@Test
