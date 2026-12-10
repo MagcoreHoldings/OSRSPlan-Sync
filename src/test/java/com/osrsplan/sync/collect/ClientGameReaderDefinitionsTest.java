@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import net.runelite.api.ItemComposition;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.ObjectComposition;
@@ -110,6 +111,17 @@ public class ClientGameReaderDefinitionsTest
 		scene.noted(ItemID.Cert.SHARK, ItemID.SHARK, "Vexmoor");
 		assertNull("an item it stands for that cannot be read gives no name",
 			reader.itemDefinition(ItemID.Cert.SHARK).getName());
+	}
+
+	@Test
+	public void aBaseItemLinkedToItsNotedFormAndPlaceholderKeepsItsOwnName()
+	{
+		ItemComposition logs = scene.item(ItemID.LOGS, "Logs", "Light");
+		when(logs.getLinkedNoteId()).thenReturn(ItemID.Cert.LOGS);
+		when(logs.getPlaceholderId()).thenReturn(ItemID.Placeholder.LOGS);
+		scene.noted(ItemID.Cert.LOGS, ItemID.LOGS, "Vexmoor");
+		scene.placeholder(ItemID.Placeholder.LOGS, ItemID.LOGS, "Vexmoor");
+		assertEquals(new Definition("Logs", new String[]{"Light"}), reader.itemDefinition(ItemID.LOGS));
 	}
 
 	@Test

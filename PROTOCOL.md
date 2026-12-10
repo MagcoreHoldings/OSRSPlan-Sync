@@ -130,6 +130,8 @@ into the client's own arrays; the name scrub still runs on all of them.
   component's actions.
 - `client.getPlayerOptions()` returns the client's own array, so a plugin that writes a name into it puts that name in
   `act.opt` on a player entry.
+- An item's `getInventoryActions()` is likewise the client's own array (NPC and object actions are copies), so a
+  plugin that writes a name into it puts that name in `act.opt` on that item's entries.
 - A bought item the game adds after the plugin's list was made takes its name from the item it was bought as, which a
   plugin can set.
 
