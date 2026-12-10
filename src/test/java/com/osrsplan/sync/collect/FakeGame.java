@@ -221,6 +221,109 @@ public class FakeGame implements GameReader
 		return localTarget;
 	}
 
+	/** NPC definitions by {@link ActorRef#key(int, int)}. */
+	public final Map<Long, Definition> npcDefs = new HashMap<>();
+	/** NPC type definitions by NPC id. */
+	public final Map<Integer, Definition> npcTypeDefs = new HashMap<>();
+	/** Object definitions by id. */
+	public final Map<Integer, Definition> objectDefs = new HashMap<>();
+	/** Item definitions by id. */
+	public final Map<Integer, Definition> itemDefs = new HashMap<>();
+	/** Interface components by component id, then created child (-1 for the component itself). */
+	public final Map<Long, Definition> widgetDefs = new HashMap<>();
+	/** The selected item or spell's name, or null. */
+	public String selected;
+	/** Definition names of the NPCs in the scene. */
+	public final List<String> sceneNpcs = new ArrayList<>();
+
+	public void npcDef(int view, int idx, String name, String... actions)
+	{
+		npcDefs.put(ActorRef.key(view, idx), new Definition(name, actions));
+	}
+
+	public void npcTypeDef(int id, String name, String... actions)
+	{
+		npcTypeDefs.put(id, new Definition(name, actions));
+	}
+
+	public void widgetDef(int component, int child, String name, String... actions)
+	{
+		widgetDefs.put(((long) component << 32) | (child & 0xffffffffL), new Definition(name, actions));
+	}
+
+	/*
+	 * Each definition read goes to the reader over a mocked client when a test sets {@link #actors},
+	 * and to the maps above otherwise.
+	 */
+
+	@Override
+	public Definition npcDefinition(int view, int idx)
+	{
+		return actors != null ? actors.npcDefinition(view, idx) : npcDefs.get(ActorRef.key(view, idx));
+	}
+
+	@Override
+	public Definition npcTypeDefinition(int id)
+	{
+		return actors != null ? actors.npcTypeDefinition(id) : npcTypeDefs.get(id);
+	}
+
+	@Override
+	public Definition objectDefinition(int id)
+	{
+		return actors != null ? actors.objectDefinition(id) : objectDefs.get(id);
+	}
+
+	@Override
+	public Definition itemDefinition(int id)
+	{
+		return actors != null ? actors.itemDefinition(id) : itemDefs.get(id);
+	}
+
+	@Override
+	public Definition widgetDefinition(int component, int child)
+	{
+		return actors != null ? actors.widgetDefinition(component, child)
+			: widgetDefs.get(((long) component << 32) | ((child < 0 ? -1 : child) & 0xffffffffL));
+	}
+
+	/** The options the game set for clicking a player. */
+	public List<String> playerOptions = new ArrayList<>();
+
+	@Override
+	public List<String> playerOptions()
+	{
+		return actors != null ? actors.playerOptions() : playerOptions;
+	}
+
+	/** Without {@link #actors}: {@link #selected}, whatever the interface; the client reader applies the list. */
+	@Override
+	public String selectedName(Set<Integer> interfaces)
+	{
+		return actors != null ? actors.selectedName(interfaces) : selected;
+	}
+
+	/**
+	 * Without {@link #actors}: an exact name in {@link #sceneNpcs}, ignoring case, and nothing more.
+	 * Tests of the rule itself (markup, the combat level) use the client reader.
+	 */
+	@Override
+	public String sceneNpcName(String text)
+	{
+		if (actors != null)
+		{
+			return actors.sceneNpcName(text);
+		}
+		for (String n : sceneNpcs)
+		{
+			if (n.equalsIgnoreCase(text))
+			{
+				return n;
+			}
+		}
+		return null;
+	}
+
 	@Override
 	public Dialogue dialogue()
 	{

@@ -4,6 +4,7 @@ import com.osrsplan.sync.event.ScreenRow;
 import com.osrsplan.sync.event.Tile;
 import com.osrsplan.sync.scrub.NameSource;
 import java.util.List;
+import java.util.Set;
 import net.runelite.api.Actor;
 import net.runelite.api.Skill;
 import net.runelite.api.TileItem;
@@ -69,6 +70,59 @@ public interface GameReader extends NameSource
 
 	/** The actor the local player is interacting with, or null. */
 	ActorRef localTarget();
+
+	/**
+	 * The NPC at {@code idx} in world view {@code view} as its definition describes it: the name and
+	 * actions of its current form (the transformed composition). Null when there is no such NPC or its
+	 * definition cannot be read.
+	 */
+	Definition npcDefinition(int view, int idx);
+
+	/**
+	 * NPC type {@code id}'s definition as the client's own cache holds it ({@code client.getNpcDefinition}),
+	 * or null when it cannot be read.
+	 */
+	Definition npcTypeDefinition(int id);
+
+	/**
+	 * Object {@code id}'s definition, through its impostor when it has one (the form the player sees),
+	 * or null when it cannot be read.
+	 */
+	Definition objectDefinition(int id);
+
+	/** Item {@code id}'s definition: its name and inventory actions, or null when it cannot be read. */
+	Definition itemDefinition(int id);
+
+	/**
+	 * Interface component {@code component} (the child {@code child} it created at run time when
+	 * {@code child} is 0 or more) as the interface itself names it: the component's own name and
+	 * actions, which the game's interface scripts set. Null when the component is not loaded.
+	 */
+	Definition widgetDefinition(int component, int child);
+
+	/**
+	 * The options the client holds for clicking another player ("Attack", "Trade with", "Follow", ...), in
+	 * slot order, empty slots left out. The game server sets them and the API has no setter, but
+	 * {@code client.getPlayerOptions()} hands out the client's own array, which any plugin can write to. So an
+	 * option checked against this list is one of the client's player-option slots, never the menu entry's
+	 * text, and is what the server set only as long as no plugin has written into that array.
+	 */
+	List<String> playerOptions();
+
+	/**
+	 * The name of the item or spell the player has selected to use on something, from the item's
+	 * definition or the spell component's own name (never its text); null when nothing is selected, it
+	 * cannot be read, or the selected component is on an interface outside {@code interfaces}.
+	 */
+	String selectedName(Set<Integer> interfaces);
+
+	/**
+	 * The definition name of an NPC in the scene (the top-level world view and every world view in it)
+	 * whose name equals {@code text}, ignoring case, markup and a trailing combat level such as
+	 * {@code "  (level-2)"}. Null when no NPC in the scene has that name. The answer is always a
+	 * definition's own text, never {@code text}.
+	 */
+	String sceneNpcName(String text);
 
 	/** The conversation open in the chatbox, or null when none is. */
 	Dialogue dialogue();

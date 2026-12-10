@@ -126,7 +126,7 @@ public class ScreenCollectorTest
 		assertTrue(h.game.screenReads.isEmpty());
 	}
 
-	/** Every interface never read, as the 1.13.9 gamevals number them. */
+	/** Every interface never read, as the 1.13.10 gamevals number them. */
 	private static final int[] NEVER = {
 		7, 11, 17, 19, 21, 28, 31, 32, 33, 34, 36, 37, 38, 40, 41, 42, 44, 45, 46, 50, 52, 55, 60, 68, 74, 76, 80,
 		88, 89, 91, 92, 93, 94, 120, 129, 130, 131, 139, 154, 156, 158, 159, 162, 163, 187, 193, 199, 207, 208,
@@ -135,8 +135,8 @@ public class ScreenCollectorTest
 		481, 482, 489, 490, 492, 497, 499, 500, 507, 513, 523, 530, 539, 550, 558, 590, 618, 619, 620, 628, 645,
 		646, 648, 674, 675, 676, 689, 690, 691, 692, 693, 694, 695, 696, 697, 699, 700, 701, 702, 703, 704, 705,
 		706, 707, 721, 722, 723, 724, 725, 726, 727, 730, 732, 743, 744, 755, 756, 757, 758, 759, 760, 761, 762,
-		763, 764, 765, 766, 767, 768, 769, 770, 772, 773, 774, 775, 783, 875, 884, 894, 909, 910, 911, 912, 913,
-		917, 923, 931, 933, 938, 947, 954, 956, 957, 970, 971, 972, 974, 975, 976, 977, 978, 979, 980};
+		763, 764, 765, 766, 767, 768, 769, 770, 772, 773, 774, 775, 783, 863, 875, 884, 894, 909, 910, 911, 912,
+		913, 917, 923, 931, 933, 938, 947, 954, 956, 957, 970, 971, 972, 974, 975, 976, 977, 978, 979, 980};
 
 	@Test
 	public void theNeverReadListIsPinnedIdById()
@@ -146,7 +146,7 @@ public class ScreenCollectorTest
 		{
 			pinned.add(g);
 		}
-		assertEquals(194, pinned.size());
+		assertEquals(195, pinned.size());
 		assertEquals(pinned, new java.util.TreeSet<>(ScreenCollector.NEVER_READ));
 	}
 
@@ -169,6 +169,18 @@ public class ScreenCollectorTest
 		load(GE_HISTORY);
 		ticks(5);
 		assertEquals("only the control is read", Harness.list("383"), reads());
+	}
+
+	@Test
+	public void theBondManagementInterfaceIsNeverReadEvenWhenListed()
+	{
+		h.manifest("{\"version\":1,\"screens\":[863,383]}");
+		h.game.screens.put(863, rows("Vexmoor"));
+		h.game.screens.put(GE_HISTORY, rows("Vexmoor"));
+		load(863);
+		load(GE_HISTORY);
+		ticks(5);
+		assertEquals("only the control, holding the same text, is read", Harness.list("383"), reads());
 	}
 
 	@Test

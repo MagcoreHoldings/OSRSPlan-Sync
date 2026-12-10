@@ -97,7 +97,9 @@ public class ScreenCollector implements Collector
 	 * <li>{@code PARTYDROP_MAIN}, {@code PARTYDROP_SIDE}, {@code CLAN_HALL_PARTYDROP_MAIN},
 	 * {@code SHARED_BANK}, {@code SHARED_BANK_SIDE}, {@code RAIDS_STORAGE_SHARED}, {@code RAIDS_REWARDS}:
 	 * what a group put in or won together;</li>
-	 * <li>{@code DEADMANLOOT}: the items taken from another player.</li>
+	 * <li>{@code DEADMANLOOT}: the items taken from another player;</li>
+	 * <li>{@code BOND_MANAGEMENT}: may list the other characters on the player's account, which count
+	 * as other players; kept here until a game session shows what it lists.</li>
 	 * </ul>
 	 */
 	static final Set<Integer> NEVER_READ = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -177,7 +179,8 @@ public class ScreenCollector implements Collector
 		InterfaceID.PARTYDROP_MAIN, InterfaceID.PARTYDROP_SIDE, InterfaceID.CLAN_HALL_PARTYDROP_MAIN,
 		InterfaceID.SHARED_BANK, InterfaceID.SHARED_BANK_SIDE, InterfaceID.RAIDS_STORAGE_SHARED,
 		InterfaceID.RAIDS_REWARDS,
-		InterfaceID.DEADMANLOOT)));
+		InterfaceID.DEADMANLOOT,
+		InterfaceID.BOND_MANAGEMENT)));
 
 	private final SyncContext ctx;
 	private final AdventureLogGuard guard;

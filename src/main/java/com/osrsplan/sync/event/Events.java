@@ -510,7 +510,7 @@ public final class Events
 	/**
 	 * @param pattern the manifest pattern's id
 	 * @param groups the named groups that took part in the match, by name, in the pattern's order
-	 * @param text the message as the game sent it; the scrub removes its markup
+	 * @param text the message as the game sent it; the scrub removes its markup. Null leaves {@code text} out
 	 */
 	public static JsonObject msg(long t, int tk, String pattern, Map<String, String> groups, String text)
 	{
@@ -525,7 +525,10 @@ public final class Events
 			}
 		}
 		o.add("g", g);
-		o.addProperty("text", text);
+		if (text != null)
+		{
+			o.addProperty("text", text);
+		}
 		return o;
 	}
 

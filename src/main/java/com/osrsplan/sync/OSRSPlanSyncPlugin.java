@@ -125,7 +125,7 @@ public class OSRSPlanSyncPlugin extends Plugin
 		IdentityTracker identity = new IdentityTracker(game);
 		RecentNames recentNames = new RecentNames(System::currentTimeMillis);
 		SyncContext context = new SyncContext(game, batcher, manifests, identity, recentNames,
-			System::currentTimeMillis);
+			System::currentTimeMillis, clientThread::invoke);
 
 		AdventureLogGuard adventureLog = new AdventureLogGuard(context);
 		List<Collector> collectors = Arrays.asList(

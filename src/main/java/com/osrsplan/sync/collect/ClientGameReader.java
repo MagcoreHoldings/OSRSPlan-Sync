@@ -5,8 +5,11 @@ import com.osrsplan.sync.event.Tile;
 import com.osrsplan.sync.scrub.NameScrubber;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -14,12 +17,14 @@ import net.runelite.api.Actor;
 import net.runelite.api.ActorSpotAnim;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemLayer;
 import net.runelite.api.IterableHashTable;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.Nameable;
 import net.runelite.api.NameableContainer;
+import net.runelite.api.ObjectComposition;
 import net.runelite.api.Player;
 import net.runelite.api.Prayer;
 import net.runelite.api.Projectile;
@@ -37,6 +42,7 @@ import net.runelite.api.clan.ClanSettings;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
@@ -177,8 +183,7 @@ public class ClientGameReader implements GameReader
 		if (actor instanceof NPC)
 		{
 			NPC npc = (NPC) actor;
-			return ActorRef.npc(npc.getId(), npc.getIndex(), viewId(npc), npc.getName(), npc.getCombatLevel(),
-				npc.getAnimation());
+			return ActorRef.npc(npc.getId(), npc.getIndex(), viewId(npc), npc.getCombatLevel(), npc.getAnimation());
 		}
 		return ActorRef.player();
 	}
@@ -246,6 +251,187 @@ public class ClientGameReader implements GameReader
 	{
 		Player local = client.getLocalPlayer();
 		return local == null ? null : actor(local.getInteracting());
+	}
+
+	@Override
+	public Definition npcDefinition(int view, int idx)
+	{
+		WorldView wv = view == ActorRef.TOP_LEVEL ? client.getTopLevelWorldView() : client.getWorldView(view);
+		NPC npc = wv == null ? null : wv.npcs().byIndex(idx);
+		NPCComposition c = npc == null ? null : form(npc);
+		return c == null ? null : new Definition(c.getName(), c.getActions());
+	}
+
+	@Override
+	public Definition npcTypeDefinition(int id)
+	{
+		NPCComposition c = id < 0 ? null : client.getNpcDefinition(id);
+		return c == null ? null : new Definition(c.getName(), c.getActions());
+	}
+
+	/** The NPC's current form: its transformed composition, or its base one when it has none. */
+	private static NPCComposition form(NPC npc)
+	{
+		NPCComposition c = npc.getTransformedComposition();
+		return c != null ? c : npc.getComposition();
+	}
+
+	@Override
+	public Definition objectDefinition(int id)
+	{
+		ObjectComposition c = client.getObjectDefinition(id);
+		if (c != null && c.getImpostorIds() != null)
+		{
+			ObjectComposition impostor = c.getImpostor();
+			if (impostor != null)
+			{
+				c = impostor;
+			}
+		}
+		return c == null ? null : new Definition(c.getName(), c.getActions());
+	}
+
+	/**
+	 * Bought items: the client builds each from a template and copies its name from the item it was bought as,
+	 * through that item's {@code getName()}, which a plugin can set. The API gives no way to find that item, so
+	 * these carry no name. The 28 {@code BOUGHT_} items in {@code ItemID} as of RuneLite 1.13.10.
+	 */
+	static final Set<Integer> BOUGHT_ITEMS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+		ItemID.BOUGHT_OSRS_BOND,
+		ItemID.BOUGHT_TWITCH_JUN18_PACKAGE, ItemID.BOUGHT_TWITCH_JUN18_PACKAGE_UNBUY,
+		ItemID.BOUGHT_TWISTED_LEAGUE_POINTS, ItemID.BOUGHT_TWISTED_LEAGUE_POINTS_NEGATIVE,
+		ItemID.BOUGHT_DEATHRUNE,
+		ItemID.BOUGHT_TRAILBLAZER_LEAGUE_POINTS, ItemID.BOUGHT_TRAILBLAZER_LEAGUE_POINTS_NEGATIVE,
+		ItemID.BOUGHT_TWITCH_OCT20_PACKAGE, ItemID.BOUGHT_TWITCH_OCT20_PACKAGE_UNBUY,
+		ItemID.BOUGHT_LEAGUE_3_LEAGUE_POINTS, ItemID.BOUGHT_LEAGUE_3_LEAGUE_POINTS_NEGATIVE,
+		ItemID.BOUGHT_SPEEDRUN_POINTS, ItemID.BOUGHT_SPEEDRUN_TROPHIES_BRONZE, ItemID.BOUGHT_SPEEDRUN_TROPHIES_SILVER,
+		ItemID.BOUGHT_SPEEDRUN_TROPHIES_GOLD, ItemID.BOUGHT_SPEEDRUN_TROPHIES_PLATINUM,
+		ItemID.BOUGHT_SPEEDRUN_TROPHIES_DIAMOND,
+		ItemID.BOUGHT_PVP_ARENA_RANKPOINTS,
+		ItemID.BOUGHT_TRAILBLAZER_RELOADED_LEAGUE_POINTS, ItemID.BOUGHT_TRAILBLAZER_RELOADED_LEAGUE_POINTS_NEGATIVE,
+		ItemID.BOUGHT_DEADMAN_POINTS,
+		ItemID.BOUGHT_LEAGUE_5_LEAGUE_POINTS, ItemID.BOUGHT_LEAGUE_5_LEAGUE_POINTS_NEGATIVE,
+		ItemID.BOUGHT_GRIDMASTER_POINTS, ItemID.BOUGHT_GRIDMASTER_POINTS_NEGATIVE,
+		ItemID.BOUGHT_LEAGUE_6_LEAGUE_POINTS, ItemID.BOUGHT_LEAGUE_6_LEAGUE_POINTS_NEGATIVE)));
+
+	/**
+	 * The item's name is read through {@code getMembersName()}, which no plugin can change:
+	 * {@code ItemComposition.setName} is public, so {@code getName()} can return whatever another plugin set.
+	 * A noted item or a placeholder is named by the item it stands for, since the client copies its name from
+	 * that item's {@code getName()}; a bought item ({@link #BOUGHT_ITEMS}) has no name.
+	 */
+	@Override
+	public Definition itemDefinition(int id)
+	{
+		ItemComposition c = id < 0 ? null : client.getItemDefinition(id);
+		return c == null ? null : new Definition(itemName(id, c), c.getInventoryActions());
+	}
+
+	private String itemName(int id, ItemComposition c)
+	{
+		if (BOUGHT_ITEMS.contains(id))
+		{
+			return null;
+		}
+		int base = c.getNote() != -1 ? c.getLinkedNoteId() : c.getPlaceholderTemplateId() != -1 ? c.getPlaceholderId() : -1;
+		if (base == -1)
+		{
+			return c.getMembersName();
+		}
+		ItemComposition b = base < 0 ? null : client.getItemDefinition(base);
+		return b == null ? null : b.getMembersName();
+	}
+
+	@Override
+	public Definition widgetDefinition(int component, int child)
+	{
+		Widget w = client.getWidget(component);
+		if (w != null && child >= 0)
+		{
+			w = w.getChild(child);
+		}
+		return w == null ? null : new Definition(w.getName(), w.getActions());
+	}
+
+	@Override
+	public List<String> playerOptions()
+	{
+		return new Definition(null, client.getPlayerOptions()).getActions();
+	}
+
+	@Override
+	public String selectedName(Set<Integer> interfaces)
+	{
+		if (!client.isWidgetSelected())
+		{
+			return null;
+		}
+		Widget w = client.getSelectedWidget();
+		if (w == null || !interfaces.contains(w.getId() >>> 16))
+		{
+			return null;
+		}
+		if (w.getItemId() >= 0)
+		{
+			Definition item = itemDefinition(w.getItemId());
+			return item == null ? null : item.getName();
+		}
+		return w.getName();
+	}
+
+	/** A trailing combat level as the menu shows it after an NPC's name. */
+	private static final Pattern COMBAT_LEVEL = Pattern.compile("\\s*\\(level-\\d+\\)\\s*$");
+
+	@Override
+	public String sceneNpcName(String text)
+	{
+		if (text == null)
+		{
+			return null;
+		}
+		String wanted = COMBAT_LEVEL.matcher(NameScrubber.stripTags(text)).replaceFirst("").trim();
+		if (wanted.isEmpty())
+		{
+			return null;
+		}
+		WorldView top = client.getTopLevelWorldView();
+		if (top == null)
+		{
+			return null;
+		}
+		String found = npcNamed(top, wanted);
+		if (found != null)
+		{
+			return found;
+		}
+		for (WorldView sub : top.worldViews())
+		{
+			found = npcNamed(sub, wanted);
+			if (found != null)
+			{
+				return found;
+			}
+		}
+		return null;
+	}
+
+	/** The definition name of an NPC in {@code view} equal to {@code wanted} ignoring case, or null. */
+	private static String npcNamed(WorldView view, String wanted)
+	{
+		if (view == null)
+		{
+			return null;
+		}
+		for (NPC npc : view.npcs())
+		{
+			NPCComposition c = npc == null ? null : form(npc);
+			String name = c == null ? null : Definition.name(c.getName());
+			if (name != null && name.equalsIgnoreCase(wanted))
+			{
+				return name;
+			}
+		}
+		return null;
 	}
 
 	@Override

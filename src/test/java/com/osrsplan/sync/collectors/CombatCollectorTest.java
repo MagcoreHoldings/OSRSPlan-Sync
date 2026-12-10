@@ -27,7 +27,7 @@ public class CombatCollectorTest
 
 	private static ActorRef goblin(int idx)
 	{
-		return ActorRef.npc(3029, idx, ActorRef.TOP_LEVEL, "Goblin", 2, -1);
+		return ActorRef.npc(3029, idx, ActorRef.TOP_LEVEL, 2, -1);
 	}
 
 	@Test
@@ -85,7 +85,7 @@ public class CombatCollectorTest
 	@Test
 	public void anNpcOutsideTheTopLevelWorldCarriesItsWorldView()
 	{
-		ActorRef onBoat = ActorRef.npc(3029, 41, 7, "Goblin", 2, -1);
+		ActorRef onBoat = ActorRef.npc(3029, 41, 7, 2, -1);
 		combat.hit(onBoat, HitsplatID.DAMAGE_ME, 5, true);
 		combat.died(onBoat, DYING, () -> NPC_TILE);
 		JsonObject hit = Harness.wire(h.events("hit").get(0));
@@ -139,7 +139,7 @@ public class CombatCollectorTest
 	public void npcsInAnotherWorldViewWithTheSameIndexAreKeptApart()
 	{
 		combat.hit(goblin(41), HitsplatID.DAMAGE_ME, 4, true);
-		combat.hit(ActorRef.npc(3029, 41, 7, "Goblin", 2, -1), HitsplatID.DAMAGE_ME, 5, true);
+		combat.hit(ActorRef.npc(3029, 41, 7, 2, -1), HitsplatID.DAMAGE_ME, 5, true);
 		combat.died(goblin(41), DYING, () -> NPC_TILE);
 		assertEquals(4, h.events("kill").get(0).get("dmg").getAsInt());
 	}
@@ -172,7 +172,7 @@ public class CombatCollectorTest
 	@Test
 	public void anNpcAtZeroHitpointsThatWaitsToBeFinishedIsAKillAtItsDespawn()
 	{
-		ActorRef gargoyle = ActorRef.npc(412, 41, ActorRef.TOP_LEVEL, "Gargoyle", 111, -1);
+		ActorRef gargoyle = ActorRef.npc(412, 41, ActorRef.TOP_LEVEL, 111, -1);
 		combat.hit(gargoyle, HitsplatID.DAMAGE_ME, 30, true);
 		combat.died(gargoyle, NOT_DYING, () -> NPC_TILE);
 		assertTrue("at 0 hitpoints, not yet smashed", h.events("kill").isEmpty());
@@ -203,7 +203,7 @@ public class CombatCollectorTest
 	@Test
 	public void aKillAtTheDespawnCarriesTheFormThatDied()
 	{
-		ActorRef ent = ActorRef.npc(6594, 41, ActorRef.TOP_LEVEL, "Ent", 86, -1);
+		ActorRef ent = ActorRef.npc(6594, 41, ActorRef.TOP_LEVEL, 86, -1);
 		combat.hit(ent, HitsplatID.DAMAGE_ME, 60, true);
 		combat.died(ent, NOT_DYING, () -> NPC_TILE);
 		combat.despawned(ActorRef.npc(6595, 41), STILL_DEAD, () -> NPC_TILE);
