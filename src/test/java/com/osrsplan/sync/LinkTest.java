@@ -6,14 +6,18 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CyclicBarrier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import net.runelite.api.GameState;
 import net.runelite.api.WorldType;
+import net.runelite.client.util.Filepath;
 import org.junit.Test;
 import static com.osrsplan.sync.PairingCoordinator.Status.*;
 import static org.junit.Assert.*;
+import static org.junit.Assume.*;
 
 /** A link lasts until somebody ends it. */
 public class LinkTest extends Fixture
@@ -413,6 +417,51 @@ public class LinkTest extends Fixture
 		}
 		assertEquals(Set.of("true"), Set.copyOf(saved.values()));
 		assertFalse(new LinkStore.Link(FIRST, "S".repeat(43)).toString().contains("RR"));
+	}
+
+	@Test public void aFileThatVanishesWhileItIsReadIsNoLink() throws Exception
+	{
+		LinkStore store = new LinkStore(() -> Filepath.Unchecked.getRooted(folder), GSON);
+		LinkStore.Link link = new LinkStore.Link(FIRST, null);
+		int gone = 0;
+		for (int i = 0; i < 3000; i++)
+		{
+			store.save("one", link);
+			CyclicBarrier together = new CyclicBarrier(2);
+			CompletableFuture<Void> other = CompletableFuture.runAsync(() -> {
+				try
+				{
+					together.await();
+					store.delete("one");
+				}
+				catch (Exception error) { throw new AssertionError(error); }
+			});
+			together.await();
+			for (int read = 0; read < 3; read++)
+			{
+				LinkStore.Link found = store.load("one");
+				if (found == null) gone++;
+				else assertEquals(link, found);
+			}
+			other.get();
+		}
+		assertTrue(gone > 0);
+	}
+
+	@Test public void aFileThatCannotBeReadIsAnErrorAndNotAMissingLink() throws IOException
+	{
+		LinkStore store = new LinkStore(() -> Filepath.Unchecked.getRooted(folder), GSON);
+		store.save("one", new LinkStore.Link(FIRST, null));
+		Path file = folder.resolve("one.json");
+		assumeTrue(file.getFileSystem().supportedFileAttributeViews().contains("posix"));
+		Files.setPosixFilePermissions(file, Set.of());
+		assumeFalse("this account may read everything", Files.isReadable(file));
+		try
+		{
+			store.load("one");
+			fail();
+		}
+		catch (IOException expected) { }
 	}
 
 	private static int count(String code, String pattern)

@@ -228,6 +228,7 @@ class Fixture implements ApiTransport, SyncTimer, SyncQueueGuard
 		assertTrue(request.body().isOneShot());
 		assertNull(request.header("Cookie"));
 		assertEquals("no-store", request.header("Cache-Control"));
+		assertEquals(DeviceAuthClient.USER_AGENT, request.header("User-Agent"));
 		if (request.url().encodedPath().startsWith("/api/oauth/"))
 		{
 			assertEquals("application/x-www-form-urlencoded", request.body().contentType().toString());

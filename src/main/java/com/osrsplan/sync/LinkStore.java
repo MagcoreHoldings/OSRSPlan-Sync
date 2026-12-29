@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
@@ -63,10 +62,18 @@ final class LinkStore
 
 	private Link read(Filepath file) throws IOException
 	{
-		if (!file.isFile() || file.size() > 1024) return null;
 		String text;
-		try (InputStream in = file.openInputStream()) { text = new String(in.readAllBytes(), StandardCharsets.UTF_8); }
-		catch (NoSuchFileException removed) { return null; }
+		try
+		{
+			if (!file.isFile() || file.size() > 1024) return null;
+			try (InputStream in = file.openInputStream()) { text = new String(in.readAllBytes(), StandardCharsets.UTF_8); }
+		}
+		catch (IOException error)
+		{
+			// Another client on this computer may have removed it just now. Then there is no link here.
+			if (!file.isFile()) return null;
+			throw error;
+		}
 		try
 		{
 			Map<String, String> fields = DeviceAuthClient.strings(gson, text);

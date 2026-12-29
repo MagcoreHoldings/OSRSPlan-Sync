@@ -466,7 +466,7 @@ public class GeCollectorTest extends Fixture
 	private void withProgress()
 	{
 		sync.attachProgress(new ProgressCollector(sync, this, Runnable::run, CLOCK, s -> 42,
-			q -> QuestState.NOT_STARTED, id -> 0, id -> 0));
+			q -> QuestState.FINISHED, id -> 0, id -> 0));
 		paired(BOTH);
 		settle();
 		assertEquals(1, sync.view().pendingProgress);

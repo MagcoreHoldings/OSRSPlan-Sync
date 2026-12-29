@@ -5,6 +5,8 @@ import com.google.gson.stream.JsonToken;
 import java.io.IOException;
 import java.io.StringReader;
 import java.time.Clock;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -15,11 +17,41 @@ import net.runelite.api.QuestState;
 import net.runelite.api.Skill;
 import okio.ByteString;
 
+/**
+ * Sends the progress of the character in the game: by itself at most once an hour, and when the player asks for it.
+ * The game is read only when an upload is due.
+ */
 final class ProgressCollector implements SyncQueueGuard
 {
-	private static final long PERIOD = 60_000;
-	private static final long HINT_DELAY = 2_000;
+	/** From one accepted upload to the next one that goes out by itself. */
+	static final long HOUR = 3_600_000;
+	/** From one press of the button to the next. */
+	static final long PRESS = 60_000;
+	/** After the quick retries of one upload have failed. */
+	static final long PAUSE = 600_000;
+	private static final long NOT_LOADED = 5_000;
+	private static final int MAX_NOT_LOADED = 12;
 	private static final int MAX_RETRIES = 4;
+
+	/**
+	 * What is known about one character on one market. It lasts as long as RuneLite runs, so that a world hop, a new login, a pause
+	 * or another profile does not start the hour again. Only a newly approved link does.
+	 */
+	private static final class Memory
+	{
+		long sequence = 1;
+		String turn = "0";
+		ByteString accepted, refused;
+		/** When the game is read next, on the timer and, for the panel, in seconds of the clock. */
+		long dueAt, dueClock;
+		long pressAt, pressClock;
+		long receivedAt, observedAt;
+		/** An upload was sent and its answer is not known. OSRSPlan may have it. */
+		boolean doubt;
+		long doubtAt;
+		boolean asked, upToDate, failed;
+	}
+
 	private final SyncTransport transport;
 	private final SyncTimer timer;
 	private final Consumer<Runnable> clientThread;
@@ -28,22 +60,20 @@ final class ProgressCollector implements SyncQueueGuard
 	private final Function<Quest, QuestState> quests;
 	private final IntUnaryOperator varbits, varps;
 	private final ProgressMapping mapping;
+	private final Map<String, Memory> memories = new HashMap<>();
 
 	// The transport monitor also serializes invalidations from configuration and token refresh.
+	private Memory memory;
 	private Object epoch;
-	private int ticks;
-	private long nextCheck;
-	private long sequence = 1;
-	private long lastObservation;
-	private ByteString acknowledged, rejected;
-	private ProgressSnapshot pending;
+	private int ticks, notLoaded;
+	private long readAt;
 	private String sent;
 	private ByteString sentDigest;
+	private long sentAt;
+	private boolean sentAsked;
 	private int retries;
-	private Runnable cancelRetry, cancelHint;
-	private boolean retryDue, uncertain;
-	private long receivedAt;
-	private String turn = "0";
+	private Runnable cancelRetry;
+	private boolean retryDue;
 	private int turns;
 	private boolean opened, elsewhere;
 
@@ -68,9 +98,51 @@ final class ProgressCollector implements SyncQueueGuard
 		this.mapping = mapping;
 	}
 
-	long receivedAt() { return receivedAt; }
+	long receivedAt() { return memory == null ? 0 : memory.receivedAt; }
 	boolean elsewhere() { return elsewhere; }
-	int pendingCount() { return (sent == null ? 0 : 1) + (pending == null ? 0 : 1); }
+	int pendingCount() { return sent != null || (memory != null && memory.asked) ? 1 : 0; }
+
+	/** Whether the player can ask for an upload now. */
+	boolean canAsk() { return memory != null && !memory.asked && !elsewhere && timer.now() >= memory.pressAt; }
+
+	/** When the player can ask again, in seconds of the clock, or 0. */
+	long askAgainAt() { return memory == null || timer.now() >= memory.pressAt ? 0 : memory.pressClock; }
+
+	/** When the next upload goes out by itself, in seconds of the clock, or 0 when that is about to happen. */
+	long nextAt() { return memory == null || timer.now() >= memory.dueAt ? 0 : memory.dueClock; }
+
+	/** The player asked, and nothing had changed since the last upload. */
+	boolean upToDate() { return memory != null && memory.upToDate; }
+
+	/** The last upload did not get through or was refused. */
+	boolean failed() { return memory != null && memory.failed; }
+
+	private long clockIn(long delay) { return clock.instant().getEpochSecond() + delay / 1000; }
+
+	private void due(long delay)
+	{
+		memory.dueAt = timer.now() + delay;
+		memory.dueClock = clockIn(delay);
+	}
+
+	/** The player wants the present state on OSRSPlan. The next game tick reads it. */
+	void ask()
+	{
+		if (!canAsk())
+		{
+			return;
+		}
+		memory.asked = true;
+		memory.upToDate = false;
+		memory.pressAt = timer.now() + PRESS;
+		memory.pressClock = clockIn(PRESS);
+	}
+
+	/** A new link starts afresh, and OSRSPlan may have nothing for it yet. */
+	void linked(String character)
+	{
+		memories.remove(character);
+	}
 
 	void tick()
 	{
@@ -82,70 +154,57 @@ final class ProgressCollector implements SyncQueueGuard
 			{
 				epoch = session.epoch;
 				ticks = 0;
-				nextCheck = timer.now();
+				memory = memories.computeIfAbsent(session.character, name -> new Memory());
 			}
 			if (ticks < 3 && ++ticks < 3) return;
-			long now = timer.now();
-			if (now >= nextCheck)
+			if (sent != null)
 			{
-				nextCheck = now + PERIOD;
-				observe(session, now);
+				if (retryDue) post(session);
+				return;
 			}
-			drain();
+			long now = timer.now();
+			if (now >= readAt && (memory.asked || now >= memory.dueAt)) read(session);
 		}
 	}
 
-	void onVarbitChanged(int varbitId, int varpId)
+	private void read(SyncSessionState session)
 	{
-		if (!mapping.watches(varbitId, varpId)) return;
-		synchronized (transport)
-		{
-			if (ticks < 3 || cancelHint != null || elsewhere) return;
-			SyncSessionState session = transport.capture(Scope.PROGRESS).orElse(null);
-			if (session == null || session.epoch != epoch) return;
-			cancelHint = timer.after(HINT_DELAY, () -> clientThread.accept(() -> {
-				synchronized (transport)
-				{
-					// Cancellation may race a callback already queued on the client thread.
-					if (epoch != session.epoch || cancelHint == null) return;
-					cancelHint = null;
-					SyncSessionState current = transport.capture(Scope.PROGRESS).orElse(null);
-					if (current == null || current.epoch != epoch || ticks < 3) return;
-					observe(current, timer.now());
-					drain();
-				}
-			}));
-		}
-	}
-
-	private void observe(SyncSessionState session, long now)
-	{
-		long at = clock.instant().getEpochSecond();
-		if (at < lastObservation) return;
+		long at = Math.max(memory.observedAt, clock.instant().getEpochSecond());
 		ProgressSnapshot snapshot = ProgressSnapshot.read(experience, quests, varbits, varps, at, mapping).orElse(null);
 		if (epoch != session.epoch) return;
-		if (snapshot != null)
+		if (snapshot != null && (snapshot.digest.equals(memory.accepted) || (!memory.asked && snapshot.digest.equals(memory.refused))))
 		{
-			ByteString baseline = sent == null ? acknowledged : sentDigest;
-			pending = snapshot.digest.equals(baseline) || snapshot.digest.equals(rejected) ? null : snapshot;
+			memory.upToDate = memory.asked;
+			memory.asked = false;
+			if (timer.now() >= memory.dueAt) due(HOUR);
+			return;
 		}
-		else if (sent == null && acknowledged == null) nextCheck = now + 5_000;
+		// What is sent now stays for an hour, so give the game a minute to say more than the experience.
+		if ((snapshot == null || !snapshot.loaded) && ++notLoaded < MAX_NOT_LOADED)
+		{
+			readAt = timer.now() + NOT_LOADED;
+			return;
+		}
+		notLoaded = 0;
+		if (snapshot == null)
+		{
+			fail(PAUSE);
+			memory.asked = false;
+			return;
+		}
+		// Once dispatched, only a byte-identical retry can recover a lost receipt.
+		sent = snapshot.json(memory.turn, memory.sequence);
+		sentDigest = snapshot.digest;
+		sentAt = timer.now();
+		sentAsked = memory.asked;
+		memory.observedAt = snapshot.observedAt;
+		memory.asked = memory.upToDate = false;
+		memory.refused = null;
+		post(session);
 	}
 
-	private void drain()
+	private void post(SyncSessionState session)
 	{
-		if (!retryDue && (sent != null || pending == null)) return;
-		SyncSessionState session = transport.capture(Scope.PROGRESS).orElse(null);
-		if (session == null || session.epoch != epoch) return;
-		if (sent == null)
-		{
-			// Once dispatched, only a byte-identical retry can recover a lost receipt.
-			sent = pending.json(turn, sequence);
-			sentDigest = pending.digest;
-			lastObservation = pending.observedAt;
-			pending = null;
-			rejected = null;
-		}
 		retryDue = false;
 		String request = sent;
 		transport.post(session, Scope.PROGRESS, request, (status, body, retryAfter) -> {
@@ -161,36 +220,36 @@ final class ProgressCollector implements SyncQueueGuard
 		long receipt = status == 200 ? receipt(body) : -1;
 		if (receipt >= 0)
 		{
-			receivedAt = receipt;
-			acknowledged = sentDigest;
-			sequence++;
-			uncertain = false;
+			memory.receivedAt = receipt;
+			memory.accepted = sentDigest;
+			memory.sequence++;
+			memory.doubt = memory.failed = false;
 			opened = true;
 			turns = 0;
+			due(HOUR);
 			clearRequest();
-			drain();
 			return;
 		}
-		GeWire.Reply other = GeWire.otherComputer(status, body);
-		if (other != null)
+		GeWire.Reply conflict = status == 409 ? GeWire.parse(status, body) : null;
+		if (conflict != null && conflict.otherComputer)
 		{
-			uncertain = false;
-			acknowledged = rejected = null;
-			pending = null;
-			clearRequest();
+			memory.doubt = false;
+			memory.accepted = memory.refused = null;
+			// Its opening state goes out at once, or at the next login here if the other computer was started after this one.
+			due(0);
 			// OSRSPlan keeps one snapshot, so the count starts again at 1 once another computer has replaced it.
 			if (opened || turns++ >= GeCollector.TURNS) elsewhere = true;
 			else
 			{
-				turn = other.turn;
-				sequence = other.sequence.longValue();
-				nextCheck = timer.now();
+				memory.turn = conflict.turn;
+				memory.sequence = conflict.sequence.longValue();
 			}
+			clearRequest();
 			return;
 		}
 		if (status == 0 || status == 200 || status == 429 || (status >= 500 && status < 600))
 		{
-			if (status != 429) uncertain = true;
+			if (status != 429) doubt();
 			if (retries < MAX_RETRIES)
 			{
 				int seconds = Math.max(5 << retries++, PairingCoordinator.retrySeconds(retryAfter, 0));
@@ -201,23 +260,52 @@ final class ProgressCollector implements SyncQueueGuard
 						if (sent != request) return;
 						cancelRetry = null;
 						retryDue = true;
-						drain();
+						SyncSessionState session = transport.capture(Scope.PROGRESS).orElse(null);
+						if (session != null && session.epoch == epoch) post(session);
 					}
 				}));
 				return;
 			}
+			fail(PAUSE);
 		}
-		// A cancelled or timed-out request can commit before the next capture on this grant.
-		if (uncertain && status == 409 && "{\"ok\":false,\"error\":\"sequence_conflict\"}".equals(body))
+		else if (conflict != null && conflict.sequence == null && memory.doubt)
 		{
-			sequence++;
-			uncertain = false;
-			rejected = null;
+			// The upload without an answer did arrive, so the hour runs from there.
+			long ago = timer.now() - memory.doubtAt;
+			memory.doubt = memory.failed = false;
+			memory.sequence++;
+			memory.receivedAt = clockIn(-ago);
+			due(HOUR - ago);
+			memory.asked |= sentAsked;
 		}
-		else rejected = sentDigest;
-		if (uncertain || status == 409) acknowledged = null;
-		pending = null;
+		else if (conflict != null && turns++ < GeCollector.TURNS)
+		{
+			// The count is not the one OSRSPlan has. "0" asks for it.
+			memory.turn = "0";
+			memory.accepted = null;
+			opened = false;
+			due(0);
+		}
+		else
+		{
+			memory.refused = sentDigest;
+			fail(HOUR);
+		}
 		clearRequest();
+	}
+
+	private void fail(long delay)
+	{
+		memory.failed = true;
+		due(delay);
+	}
+
+	/** Until OSRSPlan has said what it holds, no state counts as already sent. */
+	private void doubt()
+	{
+		memory.doubt = true;
+		memory.doubtAt = sentAt;
+		memory.accepted = null;
 	}
 
 	private long receipt(String body)
@@ -232,7 +320,7 @@ final class ProgressCollector implements SyncQueueGuard
 			{
 				String name = reader.nextName();
 				if (name.equals("sequence") && !matched && reader.peek() == JsonToken.STRING
-					&& reader.nextString().equals(Long.toString(sequence))) matched = true;
+					&& reader.nextString().equals(Long.toString(memory.sequence))) matched = true;
 				else if (name.equals("receivedAt") && at == -1 && reader.peek() == JsonToken.NUMBER)
 				{
 					at = Long.parseLong(reader.nextString());
@@ -247,7 +335,7 @@ final class ProgressCollector implements SyncQueueGuard
 			}
 			reader.endObject();
 			if (!matched || next == null || reader.peek() != JsonToken.END_DOCUMENT) return -1;
-			turn = next;
+			memory.turn = next;
 			return at;
 		}
 		catch (IOException | IllegalStateException | NumberFormatException ignored) { return -1; }
@@ -261,19 +349,22 @@ final class ProgressCollector implements SyncQueueGuard
 		retryDue = false;
 		sent = null;
 		sentDigest = null;
+		sentAsked = false;
 	}
 
 	@Override public void onContextInvalidated(Reason reason)
 	{
-		if (cancelHint != null) cancelHint.run();
-		cancelHint = null;
-		ticks = turns = 0;
-		opened = elsewhere = false;
-		if (sent != null) uncertain = true;
+		if (sent != null)
+		{
+			// It may have arrived. Without an answer it was no upload yet, so it goes out again at the next chance.
+			doubt();
+			due(0);
+		}
 		clearRequest();
-		pending = null;
+		ticks = turns = notLoaded = 0;
+		readAt = 0;
+		opened = elsewhere = false;
 		epoch = null;
-		acknowledged = rejected = null;
 	}
 
 	@Override public void onScopeNarrowed(Set<Scope> remaining)
@@ -284,9 +375,6 @@ final class ProgressCollector implements SyncQueueGuard
 	@Override public void onDisconnected()
 	{
 		onContextInvalidated(Reason.PAUSE);
-		sequence = 1;
-		turn = "0";
-		uncertain = false;
-		receivedAt = lastObservation = 0;
+		memory = null;
 	}
 }

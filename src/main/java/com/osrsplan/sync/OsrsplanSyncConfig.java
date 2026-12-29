@@ -35,7 +35,7 @@ public interface OsrsplanSyncConfig extends Config
 
 	@ConfigItem(
 		keyName = PROGRESS, name = "Sync calculator progress", position = 2,
-		description = "Share current XP for all 24 skills, quests, miniquests, Achievement Diary and Combat Achievement tasks, and the account facts calculators ask for, such as account type, points, kill counts and unlocks. No bank, inventory, worn items or XP history.",
+		description = "Share current XP for all 24 skills, quests, miniquests, Achievement Diary and Combat Achievement tasks, and the account facts calculators ask for, such as account type, points, kill counts and unlocks. Sent at most once an hour by itself, or when you choose Sync now in the panel. No bank, inventory, worn items or XP history.",
 		warning = WARNING
 	)
 	default boolean enableProgressSync()

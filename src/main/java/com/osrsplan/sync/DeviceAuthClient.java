@@ -20,6 +20,9 @@ import static com.osrsplan.sync.ApiTransport.Ticket;
 final class DeviceAuthClient
 {
 	static final String CONSENT = "offers-xp24-v2";
+	static final String VERSION = "1.0.1";
+	/** RuneLite's own client puts its name before this one. */
+	static final String USER_AGENT = "OSRSPlan-Sync/" + VERSION + " (+https://osrsplan.com/contact)";
 	final ApiOrigin origin;
 	private final ApiTransport transport;
 	private final Gson gson;
@@ -77,7 +80,8 @@ final class DeviceAuthClient
 			@Override public void writeTo(BufferedSink sink) throws IOException { body.writeTo(sink); }
 			@Override public boolean isOneShot() { return true; }
 		};
-		Request.Builder request = new Request.Builder().url(origin.base + path).post(once).header("Cache-Control", "no-store");
+		Request.Builder request = new Request.Builder().url(origin.base + path).post(once)
+			.header("Cache-Control", "no-store").header("User-Agent", USER_AGENT);
 		if (bearer != null) request.header("Authorization", "Bearer " + bearer);
 		return transport.send(request.build(), done);
 	}

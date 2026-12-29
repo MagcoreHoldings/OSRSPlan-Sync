@@ -1,5 +1,6 @@
 package com.osrsplan.sync;
 
+import com.google.common.html.HtmlEscapers;
 import com.osrsplan.sync.ui.QrCode;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -29,7 +30,7 @@ final class OsrsplanSyncPanel extends PluginPanel
 	private final PairingCoordinator sync;
 	private final LinkSetting link;
 	private final Timer timer;
-	private final JLabel countdown = new JLabel("", SwingConstants.CENTER);
+	private final JLabel countdown = plain("", SwingConstants.CENTER);
 	private View previous;
 	private boolean waitingBefore;
 
@@ -42,22 +43,38 @@ final class OsrsplanSyncPanel extends PluginPanel
 		timer.start();
 	}
 
+	/** Shows the text as it is. Swing would read one that starts with an html tag as markup. */
+	private static JLabel plain(String text, int alignment)
+	{
+		JLabel label = new JLabel("", alignment);
+		label.putClientProperty("html.disable", Boolean.TRUE);
+		label.setText(text);
+		return label;
+	}
+
+	/** The only markup in this panel. Whatever the text holds, it is shown as text. */
+	static String html(String before, String text, String after)
+	{
+		return "<html>" + before + HtmlEscapers.htmlEscaper().escape(text) + after + "</html>";
+	}
+
 	private void row(String text, String value)
 	{
 		JPanel row = new JPanel(new BorderLayout());
 		row.setOpaque(false);
-		row.add(new JLabel(text), BorderLayout.WEST);
-		JLabel detail = new JLabel(value);
+		row.add(plain(text, SwingConstants.LEADING), BorderLayout.WEST);
+		JLabel detail = plain(value, SwingConstants.LEADING);
 		detail.setForeground(value.equals("Active") ? MINT : Color.WHITE);
 		row.add(detail, BorderLayout.EAST);
 		add(row);
 	}
 
-	private void action(String name, Runnable work)
+	private JButton action(String name, Runnable work)
 	{
 		JButton button = new JButton(name);
 		button.addActionListener(e -> { work.run(); render(); });
 		add(button);
+		return button;
 	}
 
 	private void remove(View v)
@@ -68,13 +85,41 @@ final class OsrsplanSyncPanel extends PluginPanel
 
 	private void message(String text)
 	{
-		add(new JLabel("<html><body style='width:145px'>" + text + "</body></html>"));
+		add(new JLabel(html("<body style='width:145px'>", text, "</body>")));
 	}
 
 	private static String time(long at)
 	{
-		return at == 0 ? "—" : DateTimeFormatter.ofPattern("HH:mm:ss")
-			.withZone(ZoneId.systemDefault()).format(Instant.ofEpochSecond(at));
+		return at == 0 ? "—" : time(at, "HH:mm:ss");
+	}
+
+	private static String time(long at, String pattern)
+	{
+		return DateTimeFormatter.ofPattern(pattern).withZone(ZoneId.systemDefault()).format(Instant.ofEpochSecond(at));
+	}
+
+	/** When progress goes out next, and the button that sends it now. */
+	private void nextProgress(View v)
+	{
+		// Rounded up, so that it has happened once the clock shows this time.
+		String when = v.nextProgress == 0 ? null : time(v.nextProgress + 59, "HH:mm");
+		if (v.progressFailed)
+		{
+			message("The last progress sync did not get through. " + (when == null ? "Trying again." : "It is tried again at " + when + "."));
+		}
+		else
+		{
+			if (v.upToDate)
+			{
+				message("Up to date. Nothing has changed since the last sync.");
+			}
+			message(when == null ? "Your progress is sent in a moment." : "Next automatic sync: " + when + ", if something has changed by then.");
+		}
+		action("Sync now", sync::syncProgress).setEnabled(v.canSync);
+		if (v.askAgainAt != 0)
+		{
+			message("You can sync again at " + time(v.askAgainAt) + ".");
+		}
 	}
 
 	private static String permission(View v, Scope scope)
@@ -94,6 +139,8 @@ final class OsrsplanSyncPanel extends PluginPanel
 		if (previous != null && waitingBefore == waiting && previous.status == v.status && Objects.equals(previous.uri, v.uri)
 			&& previous.note.equals(v.note) && previous.enabled.equals(v.enabled) && previous.approved.equals(v.approved)
 			&& previous.lastProgress == v.lastProgress && previous.pendingProgress == v.pendingProgress
+			&& previous.nextProgress == v.nextProgress && previous.askAgainAt == v.askAgainAt && previous.canSync == v.canSync
+			&& previous.upToDate == v.upToDate && previous.progressFailed == v.progressFailed
 			&& previous.lastGeAt == v.lastGeAt && previous.pendingGe == v.pendingGe && previous.geStopped == v.geStopped
 			&& previous.reconcileNeeded == v.reconcileNeeded && previous.geHeld == v.geHeld && previous.retryGe == v.retryGe
 			&& previous.geBlocked == v.geBlocked && previous.elsewhere == v.elsewhere && previous.linked == v.linked
@@ -105,7 +152,7 @@ final class OsrsplanSyncPanel extends PluginPanel
 		title.setFont(title.getFont().deriveFont(Font.BOLD, 17f));
 		title.setBorder(BorderFactory.createEmptyBorder(4, 0, 5, 0));
 		add(title);
-		JLabel badge = new JLabel("<html><center>" + (waiting || (v.linked && v.market == null) ? "Waiting for you to log in" : v.status.label) + "</center></html>",
+		JLabel badge = new JLabel(html("<center>", waiting || (v.linked && v.market == null) ? "Waiting for you to log in" : v.status.label, "</center>"),
 			SwingConstants.CENTER);
 		badge.setOpaque(true);
 		badge.setBackground(ColorScheme.DARKER_GRAY_COLOR);
@@ -125,7 +172,7 @@ final class OsrsplanSyncPanel extends PluginPanel
 			if (v.code != null)
 			{
 				message("Compare this code before approving. Scan or visit osrsplan.com/connect.");
-				JLabel code = new JLabel(v.code, SwingConstants.CENTER);
+				JLabel code = plain(v.code, SwingConstants.CENTER);
 				code.setForeground(GOLD);
 				code.setFont(new Font(Font.MONOSPACED, Font.BOLD, 23));
 				add(code);
@@ -156,6 +203,7 @@ final class OsrsplanSyncPanel extends PluginPanel
 			{
 				row("Last progress sync", time(v.lastProgress));
 				row("Progress pending", Integer.toString(v.pendingProgress));
+				if (v.status == Status.CONNECTED && !v.elsewhere) nextProgress(v);
 			}
 			if (v.elsewhere) message("Another computer is sending for this character. This one sends again after your next login here.");
 			if (!v.approved.containsAll(v.enabled)) message("Disconnect and connect again to request another permission.");
@@ -181,7 +229,7 @@ final class OsrsplanSyncPanel extends PluginPanel
 				message(OsrsplanSyncConfig.WARNING);
 			}
 			if (v.enabled.contains(Scope.GE)) message("Offer slot, state, item, price, quantities, coins and observation time.");
-			if (v.enabled.contains(Scope.PROGRESS)) message("Current XP for 24 skills, quests, miniquests, diary and combat tasks, account facts such as points, kill counts and unlocks, and observation time.");
+			if (v.enabled.contains(Scope.PROGRESS)) message("Current XP for 24 skills, quests, miniquests, diary and combat tasks, account facts such as points, kill counts and unlocks, and observation time. Sent at most once an hour, or when you choose Sync now.");
 			message("Sign in to the character you want to link. Approve on osrsplan.com.");
 			action("Connect", link::connect);
 		}

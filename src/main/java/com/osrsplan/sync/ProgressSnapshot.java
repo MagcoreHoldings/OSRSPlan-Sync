@@ -22,9 +22,12 @@ final class ProgressSnapshot
 	private final JsonObject values;
 	final ByteString digest;
 	final long observedAt;
+	/** Something shows that the character has begun, so a zero is a zero. */
+	final boolean loaded;
 
-	private ProgressSnapshot(JsonObject values, long observedAt)
+	private ProgressSnapshot(JsonObject values, long observedAt, boolean loaded)
 	{
+		this.loaded = loaded;
 		this.values = values;
 		this.observedAt = observedAt;
 		digest = ByteString.encodeUtf8(values.toString()).sha256();
@@ -73,7 +76,7 @@ final class ProgressSnapshot
 		values.add("diaries", loaded ? diaries : unread);
 		values.add("combat", loaded ? combat : unread);
 		if (mapping.facts != null) values.add("facts", loaded ? mapping.facts.read(combatLevel(levels), varbits, varps) : unread);
-		return Optional.of(new ProgressSnapshot(values, observedAt));
+		return Optional.of(new ProgressSnapshot(values, observedAt, loaded));
 	}
 
 	/** From the experience, so a potion or a prayer makes no difference. */

@@ -1,6 +1,7 @@
 package com.osrsplan.sync;
 
 import java.net.URI;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -37,6 +38,7 @@ public class HttpTest
 			assertEquals("20", reply.retryAfter);
 			assertEquals(1, hits.get());
 			assertEquals(Fixture.BASE + "/api/oauth/device/code", observed.get(5, TimeUnit.SECONDS).url().toString());
+			assertEquals(List.of(DeviceAuthClient.USER_AGENT), observed.get().headers("User-Agent"));
 		}
 		finally { http.dispatcher().executorService().shutdownNow(); }
 	}

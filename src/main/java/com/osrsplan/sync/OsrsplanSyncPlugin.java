@@ -13,7 +13,6 @@ import net.runelite.api.Client;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.GrandExchangeOfferChanged;
-import net.runelite.api.events.VarbitChanged;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -45,7 +44,6 @@ public class OsrsplanSyncPlugin extends Plugin
 	@Inject private OsrsplanSyncConfig config;
 	@Inject private ConfigManager settings;
 	private volatile PairingCoordinator coordinator;
-	private volatile ProgressCollector progress;
 	private volatile LinkSetting link;
 	private ScheduledExecutorService executor;
 	private ExecutorService disk;
@@ -69,11 +67,9 @@ public class OsrsplanSyncPlugin extends Plugin
 			new CharacterBindingGuard(client.getGameState(), client.getAccountHash(), client.getWorldType());
 		PairingCoordinator sync = new PairingCoordinator(api, LinkBrowser::browse, timer, clientThread::invoke, context,
 			new LinkStore(this::getPluginDirectory, gson), disk);
-		ProgressCollector collector = new ProgressCollector(sync, timer, clientThread::invoke, Clock.systemUTC(),
-			client::getSkillExperience, quest -> quest.getState(client), client::getVarbitValue, client::getVarpValue);
-		sync.attachProgress(collector);
+		sync.attachProgress(new ProgressCollector(sync, timer, clientThread::invoke, Clock.systemUTC(),
+			client::getSkillExperience, quest -> quest.getState(client), client::getVarbitValue, client::getVarpValue));
 		sync.attachGe(new GeCollector(sync, timer, clientThread::invoke, Clock.systemUTC(), client::getGrandExchangeOffers));
-		progress = collector;
 		coordinator = sync;
 		sync.configure(config, false);
 		sync.start();
@@ -135,18 +131,10 @@ public class OsrsplanSyncPlugin extends Plugin
 		if (sync != null) sync.offerChanged(event);
 	}
 
-	@Subscribe
-	public void onVarbitChanged(VarbitChanged event)
-	{
-		ProgressCollector collector = progress;
-		if (collector != null) collector.onVarbitChanged(event.getVarbitId(), event.getVarpId());
-	}
-
 	@Override
 	protected void shutDown()
 	{
 		LinkSetting tick = link;
-		progress = null;
 		coordinator = null;
 		link = null;
 		if (tick != null) tick.close();

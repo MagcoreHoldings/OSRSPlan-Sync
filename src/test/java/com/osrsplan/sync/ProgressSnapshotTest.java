@@ -82,8 +82,6 @@ public class ProgressSnapshotTest
 		own.addAll(TaskEvidence.COUNT_TO_FIVE);
 		assertEquals(own, varbits);
 		assertEquals(TaskEvidence.TASK_MASKS, varps);
-		assertEquals(varbits, ProgressMapping.CHANGE_HINT_VARBITS);
-		assertEquals(varps, ProgressMapping.CHANGE_HINT_VARPS);
 	}
 
 	@Test public void mappedTaskValuesUseOnlyGameIdAndCompletion()

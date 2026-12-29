@@ -61,7 +61,9 @@ public class HubPackageInspectionTest extends Fixture
 		try (InputStream in = Files.newInputStream(Path.of("runelite-plugin.properties"))) { metadata.load(in); }
 		assertEquals("standard", metadata.getProperty("build"));
 		assertEquals("OSRSPlan", metadata.getProperty("author"));
-		assertTrue(metadata.getProperty("version", "").matches("[0-9]+(\\.[0-9]+){2}"));
+		assertEquals("1.0.1", metadata.getProperty("version"));
+		assertEquals("every request names this version", metadata.getProperty("version"), DeviceAuthClient.VERSION);
+		assertEquals("OSRSPlan-Sync/1.0.1 (+https://osrsplan.com/contact)", DeviceAuthClient.USER_AGENT);
 		assertEquals("com.osrsplan.sync.OsrsplanSyncPlugin", metadata.getProperty("plugins"));
 		Class<?> type = Class.forName(metadata.getProperty("plugins"), false, getClass().getClassLoader());
 		assertSame(OsrsplanSyncPlugin.class, type);
@@ -121,7 +123,11 @@ public class HubPackageInspectionTest extends Fixture
 		+ "|ProcessBuilder|\\bProcess\\b|Runtime(?:\\.getRuntime\\(\\))?\\.exec|ClassLoader|loadClass|System\\.load|java\\.beans\\.XMLDecoder"
 		+ "|Object(?:Input|Output)Stream|HttpURLConnection|java\\.net\\.http|org\\.apache\\.http|Desktop\\.getDesktop|new(?:com\\.google\\.gson\\.)?Gson\\("
 		+ "|awaitTermination|CountDownLatch|invokeAndWait|\\.execute\\(\\)|getItemContainer|getBoostedSkillLevel|getWorld\\(|getPlayers|getLocalPlayer"
-		+ "|getWorldLocation|getLocalLocation|getEquipment|ChatMessage|StatChanged|TradeScreen|InventoryID|ExamplePlugin|ExampleConfig");
+		+ "|getWorldLocation|getLocalLocation|getEquipment|ChatMessage|StatChanged|TradeScreen|InventoryID|ExamplePlugin|ExampleConfig"
+		+ "|\\.interrupt\\(|System\\.getenv|\\bRuntime\\b|java\\.lang\\.management|KeyboardFocusManager|java\\.awt\\.Robot|LinkBrowser(?:\\.|::)open"
+		+ "|hopToWorld|menuAction|Filepath\\.Unchecked|setCanSendPackets|runScript|CharStreams|logback|OkHttpClient(?:\\.Builder)?\\(|VarbitChanged"
+		// Files are opened by RuneLite's Filepath only. These two name what it is asked to do.
+		+ "|java\\.nio\\.file\\.(?!StandardCopyOption;|StandardOpenOption;)|FileSystemException|NoSuchFile|FileNotFound|java\\.io\\.(?:File|RandomAccess)");
 
 	@Test public void productionSourcesRespectClientRestrictions() throws Exception
 	{
@@ -135,6 +141,12 @@ public class HubPackageInspectionTest extends Fixture
 				Matcher bad = RESTRICTED.matcher(code);
 				if (bad.find()) fail(path + ": " + bad.group());
 				assertFalse(path.toString(), code.contains(SERVICE));
+				// Swing reads a text that starts with an html tag as markup, so each label says which of the two it is.
+				String labels = code.replace("newJLabel(html(", "").replace("newJLabel(newImageIcon(", "")
+					.replace("newJLabel(\"\",alignment);label.putClientProperty(\"html.disable\",Boolean.TRUE);", "")
+					.replace("newJLabel(\"OSRSPlanSync\")", "");
+				assertFalse(path.toString(), labels.contains("newJLabel("));
+				if (!path.endsWith("OsrsplanSyncPanel.java")) assertFalse(path.toString(), code.contains("<html"));
 			}
 		}
 	}
@@ -150,7 +162,9 @@ public class HubPackageInspectionTest extends Fixture
 
 	private static void inspect(String name, byte[] content) throws Exception
 	{
-		String text = (name + "\n" + new String(content, StandardCharsets.ISO_8859_1)).replace('\\', '/').toLowerCase(Locale.ROOT);
+		String text = (name + "\n" + new String(content, StandardCharsets.ISO_8859_1)).replace('\\', '/').toLowerCase(Locale.ROOT)
+			// The name of a request header, and of the constant for it.
+			.replace("user-agent", "").replace("user_agent", "");
 		assertFalse(name, text.contains("com." + "example") || text.contains("com/" + "example"));
 		byte[] bytes = text.getBytes(StandardCharsets.ISO_8859_1);
 		MessageDigest sha = MessageDigest.getInstance("SHA-256");

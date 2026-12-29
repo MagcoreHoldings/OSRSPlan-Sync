@@ -1,10 +1,8 @@
 package com.osrsplan.sync;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import net.runelite.api.Quest;
 import net.runelite.api.Skill;
 
@@ -47,16 +45,12 @@ final class ProgressMapping
 	static Quest quest(int id) { return BY_ID.get(id); }
 
 	static final ProgressMapping ACTIVE = new ProgressMapping(REVISION, TaskLists.DIARIES, TaskLists.COMBAT, FactLists.ALL);
-	static final Set<Integer> CHANGE_HINT_VARPS = ACTIVE.varps;
-	static final Set<Integer> CHANGE_HINT_VARBITS = ACTIVE.varbits;
 
 	final String revision;
 	final TaskCrosswalk diaries;
 	final TaskCrosswalk combat;
 	/** Null in a revision from before facts. */
 	final FactCrosswalk facts;
-	private final Set<Integer> varps;
-	private final Set<Integer> varbits;
 
 	ProgressMapping(String revision, TaskCrosswalk diaries, TaskCrosswalk combat, FactCrosswalk facts)
 	{
@@ -68,17 +62,5 @@ final class ProgressMapping
 		this.diaries = diaries;
 		this.combat = combat;
 		this.facts = facts;
-		Set<Integer> flags = new HashSet<>(diaries.varbits);
-		flags.addAll(combat.varbits);
-		varbits = Set.copyOf(flags);
-		Set<Integer> masks = new HashSet<>(diaries.varps);
-		masks.addAll(combat.varps);
-		varps = Set.copyOf(masks);
-	}
-
-	/** Only a task prompts an earlier check. Facts, some of which change with every kill, wait for the next regular one. */
-	boolean watches(int varbitId, int varpId)
-	{
-		return varps.contains(varpId) || varbits.contains(varbitId);
 	}
 }

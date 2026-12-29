@@ -43,6 +43,9 @@ final class PairingCoordinator implements SyncTransport
 		final Set<Scope> enabled, approved;
 		final String note, code, uri, market;
 		final long seconds, lastProgress;
+		/** Seconds of the clock, or 0 for now. */
+		final long nextProgress, askAgainAt;
+		final boolean canSync, upToDate, progressFailed;
 		final int pendingProgress;
 		final boolean resumeAllowed;
 		final long lastGeAt;
@@ -65,6 +68,11 @@ final class PairingCoordinator implements SyncTransport
 			resumeAllowed = c.status == Status.PAUSED && c.paused;
 			lastProgress = c.progress == null ? 0 : c.progress.receivedAt();
 			pendingProgress = c.progress == null ? 0 : c.progress.pendingCount();
+			nextProgress = c.progress == null ? 0 : c.progress.nextAt();
+			askAgainAt = c.progress == null ? 0 : c.progress.askAgainAt();
+			canSync = c.sendsProgress() && c.progress.canAsk();
+			upToDate = c.progress != null && c.progress.upToDate();
+			progressFailed = c.progress != null && c.progress.failed();
 			lastGeAt = c.ge == null ? 0 : c.ge.receivedAt();
 			pendingGe = c.ge == null ? 0 : c.ge.pendingCount();
 			reconcileNeeded = c.ge != null && c.ge.needsReview();
@@ -179,6 +187,14 @@ final class PairingCoordinator implements SyncTransport
 			onClient(generation.get(), () -> { if (ge != null && !geBlocked) ge.retry(); });
 	}
 
+	private boolean sendsProgress() { return progress != null && state != null && allowed.contains(Scope.PROGRESS); }
+
+	/** The player asked for an upload of the present progress. */
+	synchronized void syncProgress()
+	{
+		if (sendsProgress()) progress.ask();
+	}
+
 	synchronized void gameTick()
 	{
 		contextChanged();
@@ -223,7 +239,7 @@ final class PairingCoordinator implements SyncTransport
 		queues.forEach(q -> q.onScopeNarrowed(keep));
 		if (state == null) return;
 		if (keep.isEmpty()) suspend(Reason.PAUSE);
-		else state = new SyncSessionState(session.market, allowed, state.epoch);
+		else state = new SyncSessionState(session.market, allowed, state.epoch, file);
 	}
 
 	synchronized void connect()
@@ -471,6 +487,7 @@ final class PairingCoordinator implements SyncTransport
 				clearPairing();
 				generation.incrementAndGet();
 				file = binding.linkName();
+				if (progress != null) progress.linked(file);
 				saved = new LinkStore.Link(tokens.refreshToken, null);
 				anySaved = true;
 				paused = false;
@@ -605,7 +622,7 @@ final class PairingCoordinator implements SyncTransport
 	private void activate()
 	{
 		status = Status.CONNECTED;
-		state = new SyncSessionState(session.market, allowed, new Object());
+		state = new SyncSessionState(session.market, allowed, new Object(), file);
 		scheduleRefresh();
 	}
 

@@ -4,7 +4,22 @@ The technical side of OSRSPlan Sync: when it sends, where to, and what each requ
 
 ## When it sends
 
-With calculator progress enabled and approved, the plugin sends a snapshot once your character has loaded. It checks again every minute. A change to an Achievement Diary or Combat Achievement task list can prompt an earlier check. Changes within two seconds are grouped into one check. Only a changed snapshot is sent. A character stays linked after you close RuneLite, log out, hop worlds or play another character. The panel shows the last confirmed update for each permission in local time.
+A character stays linked after you close RuneLite, log out, hop worlds or play another character. The panel shows the last confirmed update for each permission in local time.
+
+### Calculator progress
+
+With calculator progress enabled and approved, the plugin sends one snapshot once your character has loaded. After that it sends at most one an hour by itself, and only when something changed. The hour runs from the last upload that OSRSPlan confirmed. The plugin reads your progress from the game only when an upload is due or you ask for one.
+
+- **The hour belongs to the character and market.** The plugin remembers it for as long as RuneLite runs. A world hop, a loading screen, a new login, **Pause** and **Resume**, or another RuneLite profile does not start it again. After a restart of RuneLite the plugin may send once.
+- **Nothing changed when the hour is over:** nothing is sent, and the plugin looks again an hour later.
+- **Sync now** sends the present state at once if it differs from the last confirmed one, and otherwise shows **Up to date**. It can be used again after 60 seconds. The next automatic upload is then an hour after that one.
+- **A new link** sends its opening state at once, because OSRSPlan may have nothing for it yet.
+- **Another computer** has an hour of its own, so it sends its opening state after you log in there. Back on the first computer, the next automatic upload waits until the hour of that computer is over. OSRSPlan keeps using the latest snapshot meanwhile, whichever computer it came from.
+- **When an upload fails**, the same request is repeated after 5, 10, 20 and 40 seconds, or later if OSRSPlan asks for it. After that the plugin tries again 10 minutes later. A refused snapshot is not sent again by itself until something changes. A retry is not a new upload: OSRSPlan counts a repeated request once.
+- **An upload cut off** by a hop or logout is sent again when you are back. If OSRSPlan had already received it, the hour runs from when it was sent.
+- **Not loaded yet:** if no quest, miniquest or task shows anything started, the plugin waits up to a minute for the game before it sends.
+
+### Grand Exchange offers
 
 With GE offers enabled and approved, the plugin sends the opening state of all eight slots after login settles, then sends changes. When an offer completes, the game briefly reports it as full but still running; the plugin waits for the finished state and sends only that. If it does not arrive within a few game ticks, the plugin reads the slots again. It keeps up to 256 observations in memory, including the batch awaiting confirmation. After three temporary failures, GE offers show **Paused**. Wait for **Retry GE sync** to appear, then select it. This retries the same batch first. After an interruption or a full queue, the plugin marks a gap and sends the current slots again. **Needs review** means you should check the trades on OSRSPlan.
 
@@ -22,7 +37,7 @@ client_id=osrsplan-runelite&scope=ge%3Awrite%20progress%3Awrite&consent_version=
 
 The browser and QR use `/connect/runelite` with the short code after `#`. Manual entry uses `/connect`. **Copy code** puts only the short code on your clipboard. The plugin polls `/api/oauth/token` with a separate device secret. No game data is uploaded until you approve. The same endpoint renews the access key, which lasts 15 minutes, and can narrow permissions. For each renewal the plugin makes the next renewal key, saves it, and sends it along with the present one, so a crash or a lost answer does not cost you the link. **Cancel** sends the device secret, if available, to `/api/oauth/revoke`; **Disconnect** sends the renewal key there instead. The Exchange link opens `/ge` without a key.
 
-Uploads are HTTPS POST requests with a bearer token in the Authorization header. Each permission grants write access only. The website keeps the character, grant and ledger identifiers. The plugin needs neither website cookies nor game credentials. It does not read chat, equipment, the trade window, boosted levels, coordinates, world numbers or other players.
+Every request names the plugin in its User-Agent header, for example `OSRSPlan-Sync/1.0.1 (+https://osrsplan.com/contact)`. RuneLite puts its own name and version before it. Uploads are HTTPS POST requests with a bearer token in the Authorization header. Each permission grants write access only. The website keeps the character, grant and ledger identifiers. The plugin needs neither website cookies nor game credentials. It does not read chat, equipment, the trade window, boosted levels, coordinates, world numbers or other players.
 
 Every upload carries `turn`, a number that OSRSPlan gives with each answer. It shows which of your computers sends for the character at the moment. A new session starts with `0`, is told the right number, and then sends its opening state.
 
@@ -59,7 +74,7 @@ You can link the same character on as many computers as you like. Connect once o
 
 ## Worlds, pausing and ending a link
 
-**Pause** stops submissions until you choose **Resume** or restart RuneLite. A logout, a world hop or a change of character or market stops an active link and discards pending work; the link goes on by itself when you are back on the linked character and market. It cancels a link that is still being made. The account hash is compared on your computer only and is never transmitted. It does not prove ownership of a website character.
+**Pause** stops submissions until you choose **Resume** or restart RuneLite. It does not change when the next progress upload is due. A logout, a world hop or a change of character or market stops an active link and discards pending work; the link goes on by itself when you are back on the linked character and market. It cancels a link that is still being made. The account hash is compared on your computer only and is never transmitted. It does not prove ownership of a website character.
 
 RuneLite's `WorldType.HARDCORE_MAIN` identifies the separate Hardcore Worlds market. A Hardcore Ironman on an ordinary world still uses Main. Standard worlds can have membership, PvP, bounty, skill total and high-risk flags. GE sync pauses on PvP worlds even when calculator progress is available. Other flags, including Deadman, seasonal, beta, tournament, quest speedrunning, no-save and fresh start, block sync even when combined with a supported flag.
 
