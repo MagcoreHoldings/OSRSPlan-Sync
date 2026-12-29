@@ -85,8 +85,8 @@ public class HubPackageInspectionTest extends Fixture
 	@Test public void licenseAndIcon() throws Exception
 	{
 		String license = Files.readString(Path.of("LICENSE")).replace("\r\n", "\n");
-		assertTrue(license.startsWith("BSD 2-Clause License\n\nCopyright (c) 2026, OSRSPlan contributors\n"));
-		assertEquals("03212674ff30d9f3e7cdeff533c1682a2d627b1622dcd49fe79a1934690fcca3",
+		assertTrue(license.startsWith("BSD 2-Clause License\n\nCopyright (c) 2026, OSRSPlan\n"));
+		assertEquals("198603483f0293d1288051c782399d4b99e78b0efee2eff31ba00454d9fceb6a",
 			okio.ByteString.encodeUtf8(license).sha256().hex());
 		byte[] png = Files.readAllBytes(Path.of("src/main/resources", ICON));
 		assertEquals(0x89504e470d0a1a0aL, ByteBuffer.wrap(png).getLong());
