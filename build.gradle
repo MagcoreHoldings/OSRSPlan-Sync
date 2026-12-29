@@ -32,7 +32,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.named('test') {
-	inputs.files('README.md', 'LICENSE', 'runelite-plugin.properties', 'build.gradle', 'settings.gradle')
+	inputs.files('README.md', 'PROTOCOL.md', 'TESTING.md', 'LICENSE', 'runelite-plugin.properties', 'build.gradle', 'settings.gradle')
 	inputs.dir('src')
 	inputs.file(tasks.named('jar').flatMap { it.archiveFile })
 }

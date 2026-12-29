@@ -167,7 +167,7 @@ public class HubPackageInspectionTest extends Fixture
 
 	@Test public void publicFilesContainOnlyDistributionContent() throws Exception
 	{
-		for (String name : List.of("README.md", "LICENSE", "runelite-plugin.properties", "build.gradle", "settings.gradle"))
+		for (String name : List.of("README.md", "PROTOCOL.md", "TESTING.md", "LICENSE", "runelite-plugin.properties", "build.gradle", "settings.gradle"))
 			inspect(name, Files.readAllBytes(Path.of(name)));
 		try (Stream<Path> files = Files.walk(Path.of("src")))
 		{
@@ -215,11 +215,11 @@ public class HubPackageInspectionTest extends Fixture
 		assertTrue(expected.toString(), expected.isEmpty());
 	}
 
-	private static String example(String readme, Scope scope)
+	private static String example(String protocol, Scope scope)
 	{
 		String heading = "### `" + scope.path + "`\n";
-		assertTrue(readme.contains(heading));
-		String section = readme.substring(readme.indexOf(heading) + heading.length()).split("\n##", 2)[0];
+		assertTrue(protocol.contains(heading));
+		String section = protocol.substring(protocol.indexOf(heading) + heading.length()).split("\n##", 2)[0];
 		Matcher block = Pattern.compile("(?ms)^```json\n(.+?)\n```$").matcher(section);
 		assertTrue(scope.path, block.find());
 		String json = block.group(1);
@@ -238,14 +238,18 @@ public class HubPackageInspectionTest extends Fixture
 	@Test public void documentedRequestsMatchBothUploadFormats() throws Exception
 	{
 		String readme = Files.readString(Path.of("README.md")).replace("\r\n", "\n");
+		String protocol = Files.readString(Path.of("PROTOCOL.md")).replace("\r\n", "\n");
+		String testing = Files.readString(Path.of("TESTING.md")).replace("\r\n", "\n");
 		assertEquals("https://osrsplan.com", ApiOrigin.PRODUCTION.base);
-		assertTrue(readme.contains("`" + ApiOrigin.PRODUCTION.base + "`"));
+		assertTrue(protocol.contains("`" + ApiOrigin.PRODUCTION.base + "`"));
 		assertTrue(readme.contains(WARNING));
-		for (String path : List.of("/api/oauth/device/code", "/connect", "/connect/runelite", "/api/oauth/token", "/api/oauth/revoke", "/api/ge/sync", "/api/progress/sync", "/ge"))
-			assertTrue(path, readme.contains("`" + path + "`"));
-		assertTrue(readme.contains("## Local testing checklist"));
 		assertTrue(readme.contains("**Link to OSRSPlan**"));
-		assertTrue(readme.contains("./gradlew clean check build") && readme.contains("./gradlew run"));
+		// The README is shown to players on runelite.net: no build steps, no request formats.
+		for (String word : List.of("gradle", "checklist", "developer client", "```", "/api/"))
+			assertFalse(word, readme.toLowerCase(Locale.ROOT).contains(word));
+		for (String path : List.of("/api/oauth/device/code", "/connect", "/connect/runelite", "/api/oauth/token", "/api/oauth/revoke", "/api/ge/sync", "/api/progress/sync", "/ge"))
+			assertTrue(path, protocol.contains("`" + path + "`"));
+		assertTrue(testing.contains("./gradlew clean check build") && testing.contains("./gradlew run"));
 		JsonObject row = GeWire.observation(WHEN, "change", GeWire.snapshot(0, offer(2)));
 		row.addProperty("sequence", "9");
 		JsonArray rows = new JsonArray();
@@ -253,13 +257,13 @@ public class HubPackageInspectionTest extends Fixture
 		JsonObject upload = new JsonObject();
 		upload.addProperty("turn", "7");
 		upload.add("observations", rows);
-		assertEquals(upload.toString(), example(readme, Scope.GE));
+		assertEquals(upload.toString(), example(protocol, Scope.GE));
 		assertEquals(24, ProgressMapping.SKILLS.size());
 		ProgressSnapshot snapshot = ProgressSnapshot.read(skill -> skill == Skill.HITPOINTS ? 20000 : 10000,
 			quest -> quest.getId() == 17 ? QuestState.FINISHED : quest.getId() == 4 ? QuestState.IN_PROGRESS : null,
 			id -> id == VarbitID.IRONMAN ? 1 : only(id, VarbitID.ATJUN_EASY_BANANA, 5), id -> id == VarPlayerID.CA_TASK_COMPLETED_20 ? 1 : only(id, VarPlayerID.ATJUN_TASKS_4, 1 << 3),
 			WHEN, ProgressMapping.ACTIVE).orElseThrow();
-		assertEquals(snapshot.json("0", 1), example(readme, Scope.PROGRESS));
+		assertEquals(snapshot.json("0", 1), example(protocol, Scope.PROGRESS));
 	}
 
 	@Test public void resetClearsWorldAndLoadingFlags() throws Exception
