@@ -20,22 +20,40 @@ public enum Scope
 	static Set<Scope> selected(OsrsplanSyncConfig config)
 	{
 		EnumSet<Scope> scopes = EnumSet.noneOf(Scope.class);
-		if (config.enableGeSync()) scopes.add(GE);
-		if (config.enableProgressSync()) scopes.add(PROGRESS);
+		if (config.enableGeSync())
+		{
+			scopes.add(GE);
+		}
+		if (config.enableProgressSync())
+		{
+			scopes.add(PROGRESS);
+		}
 		return Set.copyOf(scopes);
 	}
 
 	static String encode(Set<Scope> scopes)
 	{
-		if (scopes.isEmpty()) throw new IllegalArgumentException();
+		if (scopes.isEmpty())
+		{
+			throw new IllegalArgumentException();
+		}
 		return scopes.size() == 2 ? GE.permission + " " + PROGRESS.permission : scopes.iterator().next().permission;
 	}
 
 	static Set<Scope> parse(String text)
 	{
-		if (GE.permission.equals(text)) return Set.of(GE);
-		if (PROGRESS.permission.equals(text)) return Set.of(PROGRESS);
-		if ((GE.permission + " " + PROGRESS.permission).equals(text)) return Set.of(GE, PROGRESS);
+		if (GE.permission.equals(text))
+		{
+			return Set.of(GE);
+		}
+		if (PROGRESS.permission.equals(text))
+		{
+			return Set.of(PROGRESS);
+		}
+		if ((GE.permission + " " + PROGRESS.permission).equals(text))
+		{
+			return Set.of(GE, PROGRESS);
+		}
 		throw new IllegalArgumentException();
 	}
 }

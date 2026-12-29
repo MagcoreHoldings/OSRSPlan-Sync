@@ -17,7 +17,9 @@ public class TaskCrosswalkTest
 	private static final TaskEvidence SECOND = TaskEvidence.bit("10", VarPlayerID.CA_TASK_COMPLETED_20, 31);
 	private static final String FIRST_TRUE = "{\"id\":\"2\",\"complete\":true}";
 	private static final String SECOND_FALSE = "{\"id\":\"10\",\"complete\":false}";
-	private static final IntUnaryOperator MISSING = id -> { throw new IllegalStateException(); };
+	private static final IntUnaryOperator MISSING = id -> {
+		throw new IllegalStateException();
+	};
 
 	static ProgressMapping sampleMapping()
 	{
@@ -30,7 +32,8 @@ public class TaskCrosswalkTest
 		assertEquals("{\"coverage\":\"" + coverage + "\",\"entries\":[" + String.join(",", entries) + "]}", actual.toString());
 	}
 
-	@Test public void coverageUsesReadableEntriesAndReviewedDomainSize()
+	@Test
+	public void coverageUsesReadableEntriesAndReviewedDomainSize()
 	{
 		TaskCrosswalk full = new TaskCrosswalk(true, SECOND, FIRST);
 		check(full.read(id -> 1, id -> 0), "complete", FIRST_TRUE, SECOND_FALSE);
@@ -41,25 +44,34 @@ public class TaskCrosswalkTest
 		check(full.read(MISSING, id -> 0), "partial", SECOND_FALSE);
 		check(full.read(id -> 1, id -> -1), "complete", FIRST_TRUE, "{\"id\":\"10\",\"complete\":true}");
 		for (int invalid : List.of(-1, Integer.MIN_VALUE, 2, Integer.MAX_VALUE))
+		{
 			check(full.read(id -> invalid, id -> 0), "partial", SECOND_FALSE);
+		}
 	}
 
-	@Test public void readFailuresAreLocalToOneTask()
+	@Test
+	public void readFailuresAreLocalToOneTask()
 	{
 		int other = VarbitID.ATJUN_EASY_GOLD;
 		TaskCrosswalk tasks = new TaskCrosswalk(true, FIRST, TaskEvidence.value("0", other, 1));
 		check(tasks.read(id -> {
-			if (id == other) throw new IllegalStateException();
+			if (id == other)
+			{
+				throw new IllegalStateException();
+			}
 			assertEquals(FLAG, id);
 			return 1;
 		}, MISSING), "partial", FIRST_TRUE);
 	}
 
-	@Test public void allThirtyTwoCompletionBitsAreData()
+	@Test
+	public void allThirtyTwoCompletionBitsAreData()
 	{
 		TaskEvidence[] rules = new TaskEvidence[Integer.SIZE];
 		for (int bit = 0; bit < rules.length; bit++)
+		{
 			rules[bit] = TaskEvidence.bit(Integer.toString(bit), VarPlayerID.CA_TASK_COMPLETED_0, bit);
+		}
 		TaskCrosswalk tasks = new TaskCrosswalk(true, rules);
 		checkWord(tasks, 0xffff_ffff, bit -> true);
 		checkWord(tasks, 0x8000_0000, bit -> bit == 31);
@@ -85,24 +97,32 @@ public class TaskCrosswalkTest
 		}
 	}
 
-	@Test public void unavailableWordOmitsOnlyItsOwnTasks()
+	@Test
+	public void unavailableWordOmitsOnlyItsOwnTasks()
 	{
 		TaskCrosswalk tasks = new TaskCrosswalk(true, TaskEvidence.bit("0", VarPlayerID.CA_TASK_COMPLETED_0, 0),
 			TaskEvidence.bit("1", VarPlayerID.CA_TASK_COMPLETED_0, 31), SECOND);
 		check(tasks.read(MISSING, id -> {
-			if (id == VarPlayerID.CA_TASK_COMPLETED_0) throw new IllegalStateException("unavailable");
+			if (id == VarPlayerID.CA_TASK_COMPLETED_0)
+			{
+				throw new IllegalStateException("unavailable");
+			}
 			assertEquals(VarPlayerID.CA_TASK_COMPLETED_20, id);
 			return 0;
 		}), "partial", SECOND_FALSE);
 		check(tasks.read(MISSING, MISSING), "unknown");
 	}
 
-	@Test public void bitThirtyOneIsNotASignOrAdjacentBitTest()
+	@Test
+	public void bitThirtyOneIsNotASignOrAdjacentBitTest()
 	{
 		TaskEvidence[] rules = {TaskEvidence.bit("4294967295", MASK, 31), TaskEvidence.bit("0", MASK, 0)};
 		TaskCrosswalk tasks = new TaskCrosswalk(true, rules);
 		rules[0] = FIRST;
-		check(tasks.read(MISSING, id -> { assertEquals(MASK, id); return Integer.MIN_VALUE; }), "complete",
+		check(tasks.read(MISSING, id -> {
+			assertEquals(MASK, id);
+			return Integer.MIN_VALUE;
+		}), "complete",
 			"{\"id\":\"0\",\"complete\":false}", "{\"id\":\"4294967295\",\"complete\":true}");
 		check(tasks.read(MISSING, id -> 1), "complete",
 			"{\"id\":\"0\",\"complete\":true}", "{\"id\":\"4294967295\",\"complete\":false}");
@@ -110,11 +130,18 @@ public class TaskCrosswalkTest
 
 	private static void refused(Runnable action)
 	{
-		try { action.run(); fail("Expected invalid evidence to be rejected"); }
-		catch (IllegalArgumentException expected) { }
+		try
+		{
+			action.run();
+			fail("Expected invalid evidence to be rejected");
+		}
+		catch (IllegalArgumentException expected)
+		{
+		}
 	}
 
-	@Test public void missingRulesAndDomainsAreRejected()
+	@Test
+	public void missingRulesAndDomainsAreRejected()
 	{
 		refused(() -> new TaskCrosswalk(true, (TaskEvidence[]) null));
 		refused(() -> new TaskCrosswalk(true, FIRST, null));
@@ -123,10 +150,13 @@ public class TaskCrosswalkTest
 		refused(() -> new ProgressMapping("2", TaskLists.DIARIES, null, null));
 	}
 
-	@Test public void onlyCanonicalGameIdsAndValidBitIndexes()
+	@Test
+	public void onlyCanonicalGameIdsAndValidBitIndexes()
 	{
 		for (String id : List.of("", "00", "01", "1.0", "-1", "+1", " 1", "2\n", "１", "4294967296", "10000000000"))
+		{
 			refused(() -> TaskEvidence.value(id, FLAG, 1));
+		}
 		refused(() -> TaskEvidence.bit(null, MASK, 0));
 		refused(() -> TaskEvidence.bit("0", MASK, -1));
 		refused(() -> TaskEvidence.bit("0", MASK, 32));
@@ -135,7 +165,8 @@ public class TaskCrosswalkTest
 		refused(() -> new ProgressMapping("1", new TaskCrosswalk(true), new TaskCrosswalk(false), null));
 	}
 
-	@Test public void tierRewardPointsCountsAndFiltersAreNotEvidence()
+	@Test
+	public void tierRewardPointsCountsAndFiltersAreNotEvidence()
 	{
 		for (int id : List.of(VarbitID.ARDOUGNE_DIARY_EASY_COMPLETE, VarbitID.STARTED_KOUREND_DIARY,
 			VarbitID.KARAMJA_ELITE_REWARD, VarbitID.WILDERNESS_DIARY_ANY_COMPLETE, VarbitID.CA_POINTS,
@@ -144,13 +175,26 @@ public class TaskCrosswalkTest
 			VarbitID.CA_LAST_REWARD_TIER_SELECTED, VarbitID.CA_TASK_POPUP, VarbitID.ATJUN_EASY_REWARD,
 			VarbitID.ATJUN_EASY_DONE, VarbitID.ATJUN_MED_REWARD, VarbitID.ATJUN_MED_DONE, VarbitID.ATJUN_HARD_REWARD,
 			VarbitID.ATJUN_HARD_DONE, -1))
-			for (int finished : List.of(1, 5)) refused(() -> TaskEvidence.value("1", id, finished));
+		{
+			for (int finished : List.of(1, 5))
+			{
+				refused(() -> TaskEvidence.value("1", id, finished));
+			}
+		}
 		for (int id : List.of(VarPlayerID.ACHIEVEMENT_DIARY_REWARDS, VarPlayerID.ACHIEVEMENT_DIARY_REWARDS2,
 			VarPlayerID.ACHIEVEMENT_DIARY_TASKCOUNTS6, VarPlayerID.CA_GENERAL, VarPlayerID.CA_BOSS_TASKS14,
 			VarPlayerID.CA_THRESHOLDS2, VarPlayerID.KOUREND_ACHIEVEMENT_DIARY_MULTISTAGE, -1))
+		{
 			refused(() -> TaskEvidence.bit("1", id, 0));
-		for (int notTask : List.of(0, 6, 7, 8, 31)) refused(() -> TaskEvidence.bit("1", VarPlayerID.ATJUN_TASKS_4, notTask));
-		for (int finished : List.of(0, 2, 5)) refused(() -> TaskEvidence.value("1", FLAG, finished));
+		}
+		for (int notTask : List.of(0, 6, 7, 8, 31))
+		{
+			refused(() -> TaskEvidence.bit("1", VarPlayerID.ATJUN_TASKS_4, notTask));
+		}
+		for (int finished : List.of(0, 2, 5))
+		{
+			refused(() -> TaskEvidence.value("1", FLAG, finished));
+		}
 		refused(() -> TaskEvidence.value("1", VarbitID.ATJUN_EASY_BANANA, 1));
 	}
 }

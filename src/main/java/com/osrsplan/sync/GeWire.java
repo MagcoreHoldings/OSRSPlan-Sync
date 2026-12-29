@@ -13,7 +13,9 @@ final class GeWire
 {
 	static final long MAX_TIME = 253402300799L;
 
-	private GeWire() {}
+	private GeWire()
+	{
+	}
 
 	/** The offer as it goes on the wire, or null if it cannot be sent as it stands. */
 	static JsonObject snapshot(int slot, GrandExchangeOffer offer)
@@ -34,7 +36,10 @@ final class GeWire
 
 	private static boolean isFinishing(JsonObject value)
 	{
-		if (value == null) return false;
+		if (value == null)
+		{
+			return false;
+		}
 		String state = value.get("state").getAsString();
 		return (state.equals("BUYING") || state.equals("SELLING")) && value.get("filled").equals(value.get("total"));
 	}
@@ -54,7 +59,13 @@ final class GeWire
 
 	private static boolean sameTerms(JsonObject a, JsonObject b)
 	{
-		for (String key : new String[]{"itemId", "unitPrice", "total"}) if (!a.get(key).equals(b.get(key))) return false;
+		for (String key : new String[]{"itemId", "unitPrice", "total"})
+		{
+			if (!a.get(key).equals(b.get(key)))
+			{
+				return false;
+			}
+		}
 		return true;
 	}
 
@@ -66,17 +77,29 @@ final class GeWire
 
 	private static JsonObject read(int slot, GrandExchangeOffer offer)
 	{
-		if (slot < 0 || slot >= 8 || offer == null) return null;
+		if (slot < 0 || slot >= 8 || offer == null)
+		{
+			return null;
+		}
 		GrandExchangeOfferState state = offer.getState();
-		if (state == null) return null;
+		if (state == null)
+		{
+			return null;
+		}
 		JsonObject value = new JsonObject();
 		value.addProperty("slot", slot);
 		value.addProperty("state", state.name());
-		if (state == GrandExchangeOfferState.EMPTY) return value;
+		if (state == GrandExchangeOfferState.EMPTY)
+		{
+			return value;
+		}
 		int item = offer.getItemId(), total = offer.getTotalQuantity(), filled = offer.getQuantitySold();
 		long price = offer.getPrice(), spent = offer.getSpent();
 		if (item <= 0 || price <= 0 || price > 2149631130647L || total <= 0 || filled < 0
-			|| filled > total || spent < 0 || (filled == 0 && spent != 0)) return null;
+			|| filled > total || spent < 0 || (filled == 0 && spent != 0))
+		{
+			return null;
+		}
 		switch (state)
 		{
 			case BUYING:
@@ -84,12 +107,16 @@ final class GeWire
 				break;
 			case BOUGHT:
 			case SOLD:
-				if (filled != total) return null;
+				if (filled != total)
+				{
+					return null;
+				}
 				break;
 			case CANCELLED_BUY:
 			case CANCELLED_SELL:
 				break;
-			default: return null;
+			default:
+				return null;
 		}
 		value.addProperty("itemId", Integer.toString(item));
 		value.addProperty("unitPrice", Long.toString(price));
@@ -105,7 +132,10 @@ final class GeWire
 		value.addProperty("schema", 1);
 		value.addProperty("observedAt", at);
 		value.addProperty("marker", marker);
-		if (offer != null) value.add("offer", offer);
+		if (offer != null)
+		{
+			value.add("offer", offer);
+		}
 		return value;
 	}
 
@@ -139,7 +169,10 @@ final class GeWire
 
 	static Reply parse(int status, String body)
 	{
-		if (body == null || (status != 200 && status != 409)) return null;
+		if (body == null || (status != 200 && status != 409))
+		{
+			return null;
+		}
 		try (JsonReader reader = new JsonReader(new StringReader(body)))
 		{
 			BigInteger id = null;
@@ -155,36 +188,70 @@ final class GeWire
 				if (name.equals(status == 200 ? "acceptedThrough" : "expectedSequence") && id == null && type == JsonToken.STRING)
 				{
 					String decimal = reader.nextString();
-					if (!decimal.matches(DECIMAL)) return null;
+					if (!decimal.matches(DECIMAL))
+					{
+						return null;
+					}
 					id = new BigInteger(decimal);
 				}
 				else if (name.equals("turn") && turn == null && type == JsonToken.STRING)
 				{
 					turn = reader.nextString();
-					if (!turn.matches(DECIMAL)) return null;
+					if (!turn.matches(DECIMAL))
+					{
+						return null;
+					}
 				}
 				else if (status == 200 && name.equals("receivedAt") && at == -1 && type == JsonToken.NUMBER)
 				{
 					at = Long.parseLong(reader.nextString());
-					if (at < 0 || at > MAX_TIME) return null;
+					if (at < 0 || at > MAX_TIME)
+					{
+						return null;
+					}
 				}
 				else if (status == 200 && name.equals("reconcile") && reconcile == null && type == JsonToken.BOOLEAN)
+				{
 					reconcile = reader.nextBoolean();
+				}
 				else if (status == 409 && name.equals("ok") && !failed && type == JsonToken.BOOLEAN && !reader.nextBoolean())
+				{
 					failed = true;
+				}
 				else if (status == 409 && name.equals("error") && error == null && type == JsonToken.STRING)
+				{
 					error = reader.nextString();
-				else return null;
+				}
+				else
+				{
+					return null;
+				}
 			}
 			reader.endObject();
-			if (reader.peek() != JsonToken.END_DOCUMENT) return null;
-			if (status == 200) return id != null && at >= 0 && reconcile != null && turn != null ? new Reply(id, at, reconcile, turn, false) : null;
-			if (!failed) return null;
-			if ("turn".equals(error)) return id != null && turn != null ? new Reply(id, -1, false, turn, true) : null;
+			if (reader.peek() != JsonToken.END_DOCUMENT)
+			{
+				return null;
+			}
+			if (status == 200)
+			{
+				return id != null && at >= 0 && reconcile != null && turn != null ? new Reply(id, at, reconcile, turn, false) : null;
+			}
+			if (!failed)
+			{
+				return null;
+			}
+			if ("turn".equals(error))
+			{
+				return id != null && turn != null ? new Reply(id, -1, false, turn, true) : null;
+			}
 			if (turn == null && (("gap".equals(error) && id != null) || ("sequence_conflict".equals(error) && id == null)))
+			{
 				return new Reply(id, -1, false, null, false);
+			}
 		}
-		catch (IOException | IllegalStateException | NumberFormatException ignored) { }
+		catch (IOException | IllegalStateException | NumberFormatException ignored)
+		{
+		}
 		return null;
 	}
 }

@@ -50,10 +50,16 @@ public class ProgressCollectorTest extends Fixture
 		/** What an opening state of offers does: the computer takes over for both permissions. */
 		void offers(String computer)
 		{
-			if (!computer.equals(sender)) link(computer);
+			if (!computer.equals(sender))
+			{
+				link(computer);
+			}
 		}
 
-		private static String refused(String error, String more) { return "{\"ok\":false,\"error\":\"" + error + "\"" + more + "}"; }
+		private static String refused(String error, String more)
+		{
+			return "{\"ok\":false,\"error\":\"" + error + "\"" + more + "}";
+		}
 
 		void upload(String computer, Pending request)
 		{
@@ -77,7 +83,10 @@ public class ProgressCollectorTest extends Fixture
 				request.respond(409, refused("gap", ",\"expectedSequence\":\"" + (previous + 1) + "\""));
 				return;
 			}
-			if (number > previous) accepted.add(computer);
+			if (number > previous)
+			{
+				accepted.add(computer);
+			}
 			holder = computer;
 			sequence = number;
 			content = body.toString();
@@ -112,16 +121,34 @@ public class ProgressCollectorTest extends Fixture
 	{
 		Clock clock = new Clock()
 		{
-			@Override public ZoneId getZone() { return ZoneOffset.UTC; }
-			@Override public Clock withZone(ZoneId zone) { return this; }
-			@Override public Instant instant() { return Instant.ofEpochSecond(NOW + time / 1000); }
+			@Override
+			public ZoneId getZone()
+			{
+				return ZoneOffset.UTC;
+			}
+			@Override
+			public Clock withZone(ZoneId zone)
+			{
+				return this;
+			}
+			@Override
+			public Instant instant()
+			{
+				return Instant.ofEpochSecond(NOW + time / 1000);
+			}
 		};
 		ProgressCollector made = new ProgressCollector(sync, this, Runnable::run, clock,
 			s -> {
 				skillReads++;
-				if (missing && s == Skill.SAILING) throw new IllegalStateException();
+				if (missing && s == Skill.SAILING)
+				{
+					throw new IllegalStateException();
+				}
 				return s == Skill.ATTACK ? xp : 0;
-			}, q -> { questReads++; return state; }, id -> 0, id -> 0);
+			}, q -> {
+				questReads++;
+				return state;
+			}, id -> 0, id -> 0);
 		sync.attachProgress(made);
 		return made;
 	}
@@ -143,9 +170,15 @@ public class ProgressCollectorTest extends Fixture
 		assertEquals(PairingCoordinator.Status.CONNECTED, sync.view().status);
 	}
 
-	private static boolean isUpload(Pending call) { return call.request.url().encodedPath().equals("/api/progress/sync"); }
+	private static boolean isUpload(Pending call)
+	{
+		return call.request.url().encodedPath().equals("/api/progress/sync");
+	}
 
-	private List<Pending> uploads() { return calls.stream().filter(ProgressCollectorTest::isUpload).collect(Collectors.toList()); }
+	private List<Pending> uploads()
+	{
+		return calls.stream().filter(ProgressCollectorTest::isUpload).collect(Collectors.toList());
+	}
 
 	/** Renews keys, and answers uploads when a site stands behind this computer. */
 	private void answer()
@@ -153,7 +186,10 @@ public class ProgressCollectorTest extends Fixture
 		for (int i = 0; i < calls.size(); i++)
 		{
 			Pending call = calls.get(i);
-			if (call.cancelled || answered.contains(call)) continue;
+			if (call.cancelled || answered.contains(call))
+			{
+				continue;
+			}
 			if (isUpload(call) && site != null)
 			{
 				answered.add(call);
@@ -205,9 +241,15 @@ public class ProgressCollectorTest extends Fixture
 		sync.contextChanged();
 	}
 
-	private Pending upload() { return uploads().get(uploads().size() - 1); }
+	private Pending upload()
+	{
+		return uploads().get(uploads().size() - 1);
+	}
 
-	private static JsonObject json(Pending upload) { return GSON.fromJson(upload.body, JsonObject.class); }
+	private static JsonObject json(Pending upload)
+	{
+		return GSON.fromJson(upload.body, JsonObject.class);
+	}
 
 	private void posted(int uploads, int sequence, int value)
 	{
@@ -216,7 +258,10 @@ public class ProgressCollectorTest extends Fixture
 		assertEquals(value, json(upload()).getAsJsonArray("skills").get(0).getAsJsonObject().get("xp").getAsInt());
 	}
 
-	private String turn() { return json(upload()).get("turn").getAsString(); }
+	private String turn()
+	{
+		return json(upload()).get("turn").getAsString();
+	}
 
 	private void ack()
 	{
@@ -232,7 +277,8 @@ public class ProgressCollectorTest extends Fixture
 		ack();
 	}
 
-	@Test public void consentAndApprovalPrecedeEveryRead()
+	@Test
+	public void consentAndApprovalPrecedeEveryRead()
 	{
 		settle();
 		select(false, true);
@@ -249,7 +295,8 @@ public class ProgressCollectorTest extends Fixture
 		assertEquals(0, skillReads + questReads);
 	}
 
-	@Test public void theFirstStateGoesOutOnceTheLoginHasSettled()
+	@Test
+	public void theFirstStateGoesOutOnceTheLoginHasSettled()
 	{
 		link(PROGRESS);
 		sync.contextChanged();
@@ -271,7 +318,8 @@ public class ProgressCollectorTest extends Fixture
 		assertEquals(NOW + 5 + 3600, sync.view().nextProgress);
 	}
 
-	@Test public void changesWaitForTheHourAndTheGameIsNotReadBefore()
+	@Test
+	public void changesWaitForTheHourAndTheGameIsNotReadBefore()
 	{
 		opened(PROGRESS);
 		xp = 83;
@@ -291,7 +339,8 @@ public class ProgressCollectorTest extends Fixture
 		posted(3, 3, 85);
 	}
 
-	@Test public void withoutAChangeNothingIsSentAndTheNextLookIsAnHourLater()
+	@Test
+	public void withoutAChangeNothingIsSentAndTheNextLookIsAnHourLater()
 	{
 		opened(PROGRESS);
 		play(61 * MINUTE);
@@ -306,16 +355,47 @@ public class ProgressCollectorTest extends Fixture
 		posted(2, 2, 83);
 	}
 
-	@Test public void hopsLoginsPausesAndProfilesDoNotStartTheHourAgain()
+	@Test
+	public void hopsLoginsPausesAndProfilesDoNotStartTheHourAgain()
 	{
 		List<Consumer<ProgressCollectorTest>> breaks = List.of(
-			f -> { f.go(HOPPING); f.go(FIRST); },
-			f -> { f.go(LOGIN_SCREEN); f.play(MINUTE); f.go(FIRST); },
-			f -> { f.go(GameState.LOADING, HASH); f.play(MINUTE); f.go(FIRST); },
-			f -> { f.go(GameState.LOGGED_IN, HASH, WorldType.SEASONAL); f.play(MINUTE); f.go(FIRST); },
-			f -> { f.sync.pause(); f.play(MINUTE); f.sync.resume(); f.settle(); },
-			f -> { f.store(OsrsplanSyncConfig.PROGRESS, false); f.play(MINUTE); f.store(OsrsplanSyncConfig.PROGRESS, true); f.settle(); },
-			f -> { f.store(OsrsplanSyncConfig.PROGRESS, false); f.store(OsrsplanSyncConfig.GE, false); f.store(OsrsplanSyncConfig.PROGRESS, true); f.settle(); });
+			f -> {
+				f.go(HOPPING);
+				f.go(FIRST);
+			},
+			f -> {
+				f.go(LOGIN_SCREEN);
+				f.play(MINUTE);
+				f.go(FIRST);
+			},
+			f -> {
+				f.go(GameState.LOADING, HASH);
+				f.play(MINUTE);
+				f.go(FIRST);
+			},
+			f -> {
+				f.go(GameState.LOGGED_IN, HASH, WorldType.SEASONAL);
+				f.play(MINUTE);
+				f.go(FIRST);
+			},
+			f -> {
+				f.sync.pause();
+				f.play(MINUTE);
+				f.sync.resume();
+				f.settle();
+			},
+			f -> {
+				f.store(OsrsplanSyncConfig.PROGRESS, false);
+				f.play(MINUTE);
+				f.store(OsrsplanSyncConfig.PROGRESS, true);
+				f.settle();
+			},
+			f -> {
+				f.store(OsrsplanSyncConfig.PROGRESS, false);
+				f.store(OsrsplanSyncConfig.GE, false);
+				f.store(OsrsplanSyncConfig.PROGRESS, true);
+				f.settle();
+			});
 		for (int i = 0; i < breaks.size(); i++)
 		{
 			ProgressCollectorTest f = new ProgressCollectorTest();
@@ -337,7 +417,8 @@ public class ProgressCollectorTest extends Fixture
 		}
 	}
 
-	@Test public void afterTheHourALoginSendsAtOnce()
+	@Test
+	public void afterTheHourALoginSendsAtOnce()
 	{
 		opened(PROGRESS);
 		go(LOGIN_SCREEN);
@@ -348,7 +429,8 @@ public class ProgressCollectorTest extends Fixture
 		posted(2, 2, 90);
 	}
 
-	@Test public void eachCharacterAndMarketHasItsOwnHour()
+	@Test
+	public void eachCharacterAndMarketHasItsOwnHour()
 	{
 		for (CharacterBindingGuard another : List.of(SECOND, HARDCORE))
 		{
@@ -380,7 +462,8 @@ public class ProgressCollectorTest extends Fixture
 		}
 	}
 
-	@Test public void aRestartMaySendOnce()
+	@Test
+	public void aRestartMaySendOnce()
 	{
 		opened(BOTH);
 		ProgressCollectorTest f = new ProgressCollectorTest(folder);
@@ -391,7 +474,8 @@ public class ProgressCollectorTest extends Fixture
 		f.posted(1, 1, 82);
 	}
 
-	@Test public void aFailedUploadInsideTheHourIsRepeatedWordForWord()
+	@Test
+	public void aFailedUploadInsideTheHourIsRepeatedWordForWord()
 	{
 		opened(PROGRESS);
 		play(20 * MINUTE);
@@ -428,7 +512,8 @@ public class ProgressCollectorTest extends Fixture
 		posted(8, 3, 85);
 	}
 
-	@Test public void aFailedUploadIsTriedAgainEvenWithoutAChange()
+	@Test
+	public void aFailedUploadIsTriedAgainEvenWithoutAChange()
 	{
 		link(PROGRESS);
 		settle();
@@ -442,7 +527,8 @@ public class ProgressCollectorTest extends Fixture
 		posted(6, 1, 82);
 	}
 
-	@Test public void aValueThatChangedBackAfterALostAnswerIsStillSent()
+	@Test
+	public void aValueThatChangedBackAfterALostAnswerIsStillSent()
 	{
 		opened(PROGRESS);
 		xp = 83;
@@ -460,7 +546,8 @@ public class ProgressCollectorTest extends Fixture
 		posted(7, 2, 82);
 	}
 
-	@Test public void theButtonSendsAChangeAtOnceAndAgainAfterAMinute()
+	@Test
+	public void theButtonSendsAChangeAtOnceAndAgainAfterAMinute()
 	{
 		opened(PROGRESS);
 		play(10 * MINUTE);
@@ -496,7 +583,8 @@ public class ProgressCollectorTest extends Fixture
 		posted(4, 4, 85);
 	}
 
-	@Test public void aHopDoesNotFreeTheButton()
+	@Test
+	public void aHopDoesNotFreeTheButton()
 	{
 		opened(PROGRESS);
 		xp = 83;
@@ -512,7 +600,8 @@ public class ProgressCollectorTest extends Fixture
 		assertEquals(2, uploads().size());
 	}
 
-	@Test public void theButtonWithNothingChangedSaysSo()
+	@Test
+	public void theButtonWithNothingChangedSaysSo()
 	{
 		opened(PROGRESS);
 		play(10 * MINUTE);
@@ -531,7 +620,8 @@ public class ProgressCollectorTest extends Fixture
 		posted(2, 2, 83);
 	}
 
-	@Test public void aPressWhileAnUploadIsOutIsServedAfterIt()
+	@Test
+	public void aPressWhileAnUploadIsOutIsServedAfterIt()
 	{
 		link(PROGRESS);
 		settle();
@@ -544,7 +634,8 @@ public class ProgressCollectorTest extends Fixture
 		posted(2, 2, 83);
 	}
 
-	@Test public void theButtonDoesNothingWhereNothingMayBeSent()
+	@Test
+	public void theButtonDoesNothingWhereNothingMayBeSent()
 	{
 		opened(BOTH);
 		xp = 83;
@@ -573,7 +664,8 @@ public class ProgressCollectorTest extends Fixture
 		return f;
 	}
 
-	@Test public void anotherComputerTakesOverInsideTheHourAndBack()
+	@Test
+	public void anotherComputerTakesOverInsideTheHourAndBack()
 	{
 		Site site = new Site();
 		ProgressCollectorTest a = at(site, "a");
@@ -610,7 +702,8 @@ public class ProgressCollectorTest extends Fixture
 		assertTrue(site.content.contains("\"attack\",\"xp\":91"));
 	}
 
-	@Test public void offersOfThisComputerMayMoveTheTurnBeforeProgressIsDue()
+	@Test
+	public void offersOfThisComputerMayMoveTheTurnBeforeProgressIsDue()
 	{
 		Site site = new Site();
 		ProgressCollectorTest a = at(site, "a");
@@ -624,7 +717,8 @@ public class ProgressCollectorTest extends Fixture
 		assertEquals(List.of("a", "a"), site.accepted);
 	}
 
-	@Test public void aNewLinkInsideTheHourSendsItsOpeningState()
+	@Test
+	public void aNewLinkInsideTheHourSendsItsOpeningState()
 	{
 		Site site = new Site();
 		ProgressCollectorTest a = at(site, "a");
@@ -645,7 +739,8 @@ public class ProgressCollectorTest extends Fixture
 		assertEquals(3, site.accepted.size());
 	}
 
-	@Test public void anUploadCutOffByAHopThatHadArrivedCountsForTheHour()
+	@Test
+	public void anUploadCutOffByAHopThatHadArrivedCountsForTheHour()
 	{
 		Site site = new Site();
 		ProgressCollectorTest a = at(site, "a");
@@ -673,7 +768,8 @@ public class ProgressCollectorTest extends Fixture
 		assertTrue(site.content.contains("\"attack\",\"xp\":84"));
 	}
 
-	@Test public void anUploadCutOffByAHopThatNeverArrivedGoesOutAgain()
+	@Test
+	public void anUploadCutOffByAHopThatNeverArrivedGoesOutAgain()
 	{
 		link(PROGRESS);
 		settle();
@@ -684,7 +780,8 @@ public class ProgressCollectorTest extends Fixture
 		posted(2, 1, 82);
 	}
 
-	@Test public void aCountThatIsWrongIsAskedFor()
+	@Test
+	public void aCountThatIsWrongIsAskedFor()
 	{
 		// Another client on this computer sent over the same link, so the turn is right and the sequence is not.
 		Site site = new Site();
@@ -701,7 +798,8 @@ public class ProgressCollectorTest extends Fixture
 		assertEquals(5, site.sequence);
 	}
 
-	@Test public void whileAnotherComputerSendsThisOneIsSilentUntilItsNextLogin()
+	@Test
+	public void whileAnotherComputerSendsThisOneIsSilentUntilItsNextLogin()
 	{
 		opened(PROGRESS);
 		xp = 83;
@@ -726,22 +824,30 @@ public class ProgressCollectorTest extends Fixture
 		assertFalse(sync.view().elsewhere);
 	}
 
-	@Test public void endlessTurnsStop()
+	@Test
+	public void endlessTurnsStop()
 	{
 		link(PROGRESS);
 		settle();
 		for (int i = 0; i < 20; i++)
 		{
-			if (last().body.contains("skills")) last().respond(409, GeCollectorTest.turn("" + (i + 1), "1"));
+			if (last().body.contains("skills"))
+			{
+				last().respond(409, GeCollectorTest.turn("" + (i + 1), "1"));
+			}
 			sync.gameTick();
 		}
 		assertEquals(1 + GeCollector.TURNS, uploads().size());
 		assertTrue(sync.view().elsewhere);
 	}
 
-	private String coverage(String section) { return json(upload()).getAsJsonObject(section).get("coverage").getAsString(); }
+	private String coverage(String section)
+	{
+		return json(upload()).getAsJsonObject(section).get("coverage").getAsString();
+	}
 
-	@Test public void valuesNotYetLoadedAreWaitedForAndNeverSentAsNothingDone()
+	@Test
+	public void valuesNotYetLoadedAreWaitedForAndNeverSentAsNothingDone()
 	{
 		link(PROGRESS);
 		state = QuestState.NOT_STARTED;
@@ -768,7 +874,8 @@ public class ProgressCollectorTest extends Fixture
 		assertEquals("unknown", f.coverage("facts"));
 	}
 
-	@Test public void allZeroNeverUploads()
+	@Test
+	public void allZeroNeverUploads()
 	{
 		link(PROGRESS);
 		xp = 0;
@@ -783,7 +890,8 @@ public class ProgressCollectorTest extends Fixture
 		posted(1, 1, 1);
 	}
 
-	@Test public void invalidOrMissingSkillInvalidatesWholeSample()
+	@Test
+	public void invalidOrMissingSkillInvalidatesWholeSample()
 	{
 		link(PROGRESS);
 		xp = -1;
@@ -801,7 +909,8 @@ public class ProgressCollectorTest extends Fixture
 		posted(1, 1, 200_000_000);
 	}
 
-	@Test public void loadingPreservesSettlementAndDefersRetry()
+	@Test
+	public void loadingPreservesSettlementAndDefersRetry()
 	{
 		link(PROGRESS);
 		settle();
@@ -819,7 +928,8 @@ public class ProgressCollectorTest extends Fixture
 		assertEquals(upload.body, upload().body);
 	}
 
-	@Test public void invalidationDropsRetryAndLateCallback()
+	@Test
+	public void invalidationDropsRetryAndLateCallback()
 	{
 		List<Consumer<ProgressCollectorTest>> stops = List.of(
 			f -> f.go(GameState.LOGIN_SCREEN, HASH), f -> f.go(GameState.HOPPING, HASH),
@@ -836,14 +946,29 @@ public class ProgressCollectorTest extends Fixture
 				f.settle();
 				Pending upload = f.upload();
 				assertEquals(1, f.sync.view().pendingProgress);
-				if (retry) upload.respond(503, "");
+				if (retry)
+				{
+					upload.respond(503, "");
+				}
 				Task task = f.tasks.element();
-				if (retry) assertEquals(f.time + 5000, task.at);
+				if (retry)
+				{
+					assertEquals(f.time + 5000, task.at);
+				}
 				stop.accept(f);
-				if (retry) assertFalse(f.tasks.contains(task));
-				else assertTrue(upload.cancelled);
+				if (retry)
+				{
+					assertFalse(f.tasks.contains(task));
+				}
+				else
+				{
+					assertTrue(upload.cancelled);
+				}
 				assertEquals(0, f.sync.view().pendingProgress);
-				if (retry) task.run.run();
+				if (retry)
+				{
+					task.run.run();
+				}
 				upload.respond(503, "");
 				f.play(2 * MINUTE);
 				assertEquals(1, f.uploads().size());
@@ -852,7 +977,8 @@ public class ProgressCollectorTest extends Fixture
 		}
 	}
 
-	@Test public void retryAfterIsRespected()
+	@Test
+	public void retryAfterIsRespected()
 	{
 		link(PROGRESS);
 		settle();
@@ -865,7 +991,8 @@ public class ProgressCollectorTest extends Fixture
 		assertEquals(first, upload().body);
 	}
 
-	@Test public void anAnswerForAnotherUploadConfirmsNothing()
+	@Test
+	public void anAnswerForAnotherUploadConfirmsNothing()
 	{
 		link(PROGRESS);
 		settle();
@@ -877,7 +1004,8 @@ public class ProgressCollectorTest extends Fixture
 		assertEquals(first, upload().body);
 	}
 
-	@Test public void aRefusedStateIsNotSentAgainByItself()
+	@Test
+	public void aRefusedStateIsNotSentAgainByItself()
 	{
 		for (int status : List.of(400, 422, 401, 403))
 		{
@@ -906,7 +1034,8 @@ public class ProgressCollectorTest extends Fixture
 		}
 	}
 
-	@Test public void aClockSetBackStopsNothing()
+	@Test
+	public void aClockSetBackStopsNothing()
 	{
 		opened(PROGRESS);
 		long first = json(upload()).get("observedAt").getAsLong();

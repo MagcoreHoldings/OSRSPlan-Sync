@@ -14,11 +14,19 @@ final class FactCrosswalk
 	{
 		TreeMap<Integer, FactEvidence> ordered = new TreeMap<>();
 		for (FactEvidence rule : evidence)
-			if (ordered.put(rule.id, rule) != null) throw new IllegalArgumentException("Duplicate fact");
+		{
+			if (ordered.put(rule.id, rule) != null)
+			{
+				throw new IllegalArgumentException("Duplicate fact");
+			}
+		}
 		rules = List.copyOf(ordered.values());
 	}
 
-	int size() { return rules.size(); }
+	int size()
+	{
+		return rules.size();
+	}
 
 	JsonObject read(int combatLevel, IntUnaryOperator varbits, IntUnaryOperator varps)
 	{
@@ -26,7 +34,10 @@ final class FactCrosswalk
 		for (FactEvidence rule : rules)
 		{
 			Integer value = rule.read(combatLevel, varbits, varps);
-			if (value == null) continue;
+			if (value == null)
+			{
+				continue;
+			}
 			JsonObject entry = new JsonObject();
 			entry.addProperty("id", Integer.toString(rule.id));
 			entry.addProperty("value", value);

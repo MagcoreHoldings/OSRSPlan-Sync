@@ -15,7 +15,8 @@ public class SceneReloadTest extends Fixture
 		return new CharacterBindingGuard(GameState.LOADING, hash, Set.of(types));
 	}
 
-	@Test public void connectedReloadRetainsSessionAndPendingWorkWithoutSampling()
+	@Test
+	public void connectedReloadRetainsSessionAndPendingWorkWithoutSampling()
 	{
 		paired("ge:write progress:write");
 		CharacterBindingGuard stable = local;
@@ -38,7 +39,8 @@ public class SceneReloadTest extends Fixture
 		pending.respond(200, "{}");
 	}
 
-	@Test public void waitingReloadKeepsOriginalCodeDeadlineAndPollLoop()
+	@Test
+	public void waitingReloadKeepsOriginalCodeDeadlineAndPollLoop()
 	{
 		start();
 		CharacterBindingGuard stable = local;
@@ -61,7 +63,8 @@ public class SceneReloadTest extends Fixture
 		assertEquals(CONNECTED, sync.view().status);
 	}
 
-	@Test public void reloadCannotStartPairing()
+	@Test
+	public void reloadCannotStartPairing()
 	{
 		local = loading(HASH);
 		select(true, false);
@@ -91,7 +94,8 @@ public class SceneReloadTest extends Fixture
 		assertTrue(waiting.tasks.isEmpty());
 	}
 
-	@Test public void reloadCannotMaskLostIdentityOrMarketChange()
+	@Test
+	public void reloadCannotMaskLostIdentityOrMarketChange()
 	{
 		invalidatesBoth(loading(-1L), Reason.UNKNOWN);
 		invalidatesBoth(loading(HASH + 1), Reason.CHARACTER);
@@ -99,17 +103,22 @@ public class SceneReloadTest extends Fixture
 		invalidatesBoth(loading(HASH, WorldType.SEASONAL), Reason.ECONOMY);
 	}
 
-	@Test public void allOtherUnstableStatesStillInvalidate()
+	@Test
+	public void allOtherUnstableStatesStillInvalidate()
 	{
 		for (GameState state : GameState.values())
 		{
-			if (state == GameState.LOGGED_IN || state == GameState.LOADING) continue;
+			if (state == GameState.LOGGED_IN || state == GameState.LOADING)
+			{
+				continue;
+			}
 			Reason reason = state == GameState.LOGIN_SCREEN ? Reason.LOGOUT : state == GameState.HOPPING ? Reason.HOP : Reason.UNKNOWN;
 			invalidatesBoth(new CharacterBindingGuard(state, HASH, Set.of()), reason);
 		}
 	}
 
-	@Test public void wrongMarketRevokesUnusedGrantWithoutBinding()
+	@Test
+	public void wrongMarketRevokesUnusedGrantWithoutBinding()
 	{
 		start();
 		advance(5000);
@@ -127,7 +136,8 @@ public class SceneReloadTest extends Fixture
 		assertEquals(3, calls.size());
 	}
 
-	@Test public void wrongMarketDoesNotForwardMalformedRefreshProof()
+	@Test
+	public void wrongMarketDoesNotForwardMalformedRefreshProof()
 	{
 		start();
 		advance(5000);

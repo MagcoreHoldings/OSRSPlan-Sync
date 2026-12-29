@@ -55,10 +55,14 @@ public class HubPackageInspectionTest extends Fixture
 	private static final long WHEN = 1700000000L;
 	private static final Clock CLOCK = Clock.fixed(Instant.ofEpochSecond(WHEN), ZoneOffset.UTC);
 
-	@Test public void standardPluginMetadata() throws Exception
+	@Test
+	public void standardPluginMetadata() throws Exception
 	{
 		Properties metadata = new Properties();
-		try (InputStream in = Files.newInputStream(Path.of("runelite-plugin.properties"))) { metadata.load(in); }
+		try (InputStream in = Files.newInputStream(Path.of("runelite-plugin.properties")))
+		{
+			metadata.load(in);
+		}
 		assertEquals("standard", metadata.getProperty("build"));
 		assertEquals("OSRSPlan", metadata.getProperty("author"));
 		assertEquals("1.0.1", metadata.getProperty("version"));
@@ -84,7 +88,8 @@ public class HubPackageInspectionTest extends Fixture
 		assertEquals("rootProject.name = 'osrsplan-sync'", Files.readString(Path.of("settings.gradle")).trim());
 	}
 
-	@Test public void licenseAndIcon() throws Exception
+	@Test
+	public void licenseAndIcon() throws Exception
 	{
 		String license = Files.readString(Path.of("LICENSE")).replace("\r\n", "\n");
 		assertTrue(license.startsWith("BSD 2-Clause License\n\nCopyright (c) 2026, OSRSPlan\n"));
@@ -98,20 +103,29 @@ public class HubPackageInspectionTest extends Fixture
 		assertEquals(24, icon.getHeight());
 	}
 
-	@Test public void everySettingRequiresExplicitConsent() throws Exception
+	@Test
+	public void everySettingRequiresExplicitConsent() throws Exception
 	{
-		OsrsplanSyncConfig defaults = new OsrsplanSyncConfig() {};
+		OsrsplanSyncConfig defaults = new OsrsplanSyncConfig()
+		{
+		};
 		Set<String> keys = new HashSet<>();
 		for (Method method : OsrsplanSyncConfig.class.getDeclaredMethods())
 		{
 			ConfigItem item = method.getAnnotation(ConfigItem.class);
-			if (item == null) continue;
+			if (item == null)
+			{
+				continue;
+			}
 			assertTrue(keys.add(item.keyName()));
 			assertEquals(method.getName(), item.keyName());
 			assertEquals(WARNING, item.warning());
 			assertEquals(false, method.invoke(defaults));
 			assertFalse(item.description(), item.description().contains("\u2014"));
-			if (item.keyName().equals("linkToOsrsplan")) assertEquals("Link to OSRSPlan", item.name());
+			if (item.keyName().equals("linkToOsrsplan"))
+			{
+				assertEquals("Link to OSRSPlan", item.name());
+			}
 			assertEquals(item.keyName(), item.keyName().equals("linkToOsrsplan"), item.position() == 0);
 			assertTrue(item.position() >= 0);
 		}
@@ -129,7 +143,8 @@ public class HubPackageInspectionTest extends Fixture
 		// Files are opened by RuneLite's Filepath only. These two name what it is asked to do.
 		+ "|java\\.nio\\.file\\.(?!StandardCopyOption;|StandardOpenOption;)|FileSystemException|NoSuchFile|FileNotFound|java\\.io\\.(?:File|RandomAccess)");
 
-	@Test public void productionSourcesRespectClientRestrictions() throws Exception
+	@Test
+	public void productionSourcesRespectClientRestrictions() throws Exception
 	{
 		Path root = Path.of("src/main/java");
 		assertTrue(Files.isRegularFile(root.resolve("com/osrsplan/sync/OsrsplanSyncPlugin.java")));
@@ -139,14 +154,20 @@ public class HubPackageInspectionTest extends Fixture
 			{
 				String code = Files.readString(path).replaceAll("\\s+", "");
 				Matcher bad = RESTRICTED.matcher(code);
-				if (bad.find()) fail(path + ": " + bad.group());
+				if (bad.find())
+				{
+					fail(path + ": " + bad.group());
+				}
 				assertFalse(path.toString(), code.contains(SERVICE));
 				// Swing reads a text that starts with an html tag as markup, so each label says which of the two it is.
 				String labels = code.replace("newJLabel(html(", "").replace("newJLabel(newImageIcon(", "")
 					.replace("newJLabel(\"\",alignment);label.putClientProperty(\"html.disable\",Boolean.TRUE);", "")
 					.replace("newJLabel(\"OSRSPlanSync\")", "");
 				assertFalse(path.toString(), labels.contains("newJLabel("));
-				if (!path.endsWith("OsrsplanSyncPanel.java")) assertFalse(path.toString(), code.contains("<html"));
+				if (!path.endsWith("OsrsplanSyncPanel.java"))
+				{
+					assertFalse(path.toString(), code.contains("<html"));
+				}
 			}
 		}
 	}
@@ -172,17 +193,26 @@ public class HubPackageInspectionTest extends Fixture
 		{
 			for (int i = 0; i <= bytes.length - width; i++)
 			{
-				if (bytes[i] < 'a' || bytes[i] > 'z') continue;
+				if (bytes[i] < 'a' || bytes[i] > 'z')
+				{
+					continue;
+				}
 				sha.update(bytes, i, width);
-				if (RESERVED.contains(ByteBuffer.wrap(sha.digest()).getLong())) fail(name + ": reserved text at byte " + i);
+				if (RESERVED.contains(ByteBuffer.wrap(sha.digest()).getLong()))
+				{
+					fail(name + ": reserved text at byte " + i);
+				}
 			}
 		}
 	}
 
-	@Test public void publicFilesContainOnlyDistributionContent() throws Exception
+	@Test
+	public void publicFilesContainOnlyDistributionContent() throws Exception
 	{
 		for (String name : List.of("README.md", "PROTOCOL.md", "TESTING.md", "LICENSE", "runelite-plugin.properties", "build.gradle", "settings.gradle"))
+		{
 			inspect(name, Files.readAllBytes(Path.of(name)));
+		}
 		try (Stream<Path> files = Files.walk(Path.of("src")))
 		{
 			for (Path path : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator)
@@ -194,7 +224,8 @@ public class HubPackageInspectionTest extends Fixture
 		}
 	}
 
-	@Test public void jarContainsOnlyJavaElevenProductionClassesAndIcon() throws Exception
+	@Test
+	public void jarContainsOnlyJavaElevenProductionClassesAndIcon() throws Exception
 	{
 		Path main = Path.of("build/classes/java/main");
 		Set<String> expected = new HashSet<>();
@@ -211,10 +242,16 @@ public class HubPackageInspectionTest extends Fixture
 			{
 				String name = entry.getName();
 				byte[] data;
-				try (InputStream in = jar.getInputStream(entry)) { data = in.readAllBytes(); }
+				try (InputStream in = jar.getInputStream(entry))
+				{
+					data = in.readAllBytes();
+				}
 				inspect(name, data);
 				assertFalse(name, name.contains(".tmp"));
-				if (entry.isDirectory() || name.equals("META-INF/MANIFEST.MF")) continue;
+				if (entry.isDirectory() || name.equals("META-INF/MANIFEST.MF"))
+				{
+					continue;
+				}
 				if (name.equals(ICON))
 				{
 					assertArrayEquals(Files.readAllBytes(Path.of("src/main/resources", ICON)), data);
@@ -245,11 +282,15 @@ public class HubPackageInspectionTest extends Fixture
 	/** A game in which only one value can be read. */
 	private static int only(int id, int readable, int value)
 	{
-		if (id != readable) throw new IllegalStateException();
+		if (id != readable)
+		{
+			throw new IllegalStateException();
+		}
 		return value;
 	}
 
-	@Test public void documentedRequestsMatchBothUploadFormats() throws Exception
+	@Test
+	public void documentedRequestsMatchBothUploadFormats() throws Exception
 	{
 		String readme = Files.readString(Path.of("README.md")).replace("\r\n", "\n");
 		String protocol = Files.readString(Path.of("PROTOCOL.md")).replace("\r\n", "\n");
@@ -260,9 +301,13 @@ public class HubPackageInspectionTest extends Fixture
 		assertTrue(readme.contains("**Link to OSRSPlan**"));
 		// The README is shown to players on runelite.net: no build steps, no request formats.
 		for (String word : List.of("gradle", "checklist", "developer client", "```", "/api/"))
+		{
 			assertFalse(word, readme.toLowerCase(Locale.ROOT).contains(word));
+		}
 		for (String path : List.of("/api/oauth/device/code", "/connect", "/connect/runelite", "/api/oauth/token", "/api/oauth/revoke", "/api/ge/sync", "/api/progress/sync", "/ge"))
+		{
 			assertTrue(path, protocol.contains("`" + path + "`"));
+		}
 		assertTrue(testing.contains("./gradlew clean check build") && testing.contains("./gradlew run"));
 		JsonObject row = GeWire.observation(WHEN, "change", GeWire.snapshot(0, offer(2)));
 		row.addProperty("sequence", "9");
@@ -280,7 +325,8 @@ public class HubPackageInspectionTest extends Fixture
 		assertEquals(snapshot.json("0", 1), example(protocol, Scope.PROGRESS));
 	}
 
-	@Test public void resetClearsWorldAndLoadingFlags() throws Exception
+	@Test
+	public void resetClearsWorldAndLoadingFlags() throws Exception
 	{
 		paired("ge:write");
 		local = new CharacterBindingGuard(GameState.LOADING, HASH, Set.of(WorldType.PVP));
@@ -298,12 +344,36 @@ public class HubPackageInspectionTest extends Fixture
 	{
 		return new GrandExchangeOffer()
 		{
-			@Override public GrandExchangeOfferState getState() { return GrandExchangeOfferState.BUYING; }
-			@Override public int getItemId() { return 4151; }
-			@Override public long getPrice() { return 2050000; }
-			@Override public int getTotalQuantity() { return 5; }
-			@Override public int getQuantitySold() { return filled; }
-			@Override public long getSpent() { return filled * 2000000L; }
+			@Override
+			public GrandExchangeOfferState getState()
+			{
+				return GrandExchangeOfferState.BUYING;
+			}
+			@Override
+			public int getItemId()
+			{
+				return 4151;
+			}
+			@Override
+			public long getPrice()
+			{
+				return 2050000;
+			}
+			@Override
+			public int getTotalQuantity()
+			{
+				return 5;
+			}
+			@Override
+			public int getQuantitySold()
+			{
+				return filled;
+			}
+			@Override
+			public long getSpent()
+			{
+				return filled * 2000000L;
+			}
 		};
 	}
 
@@ -313,7 +383,10 @@ public class HubPackageInspectionTest extends Fixture
 		Arrays.fill(offers, offer(0));
 		sync.attachGe(new GeCollector(sync, this, Runnable::run, CLOCK, () -> offers));
 		paired("ge:write");
-		for (int tick = 0; tick < 3; tick++) sync.gameTick();
+		for (int tick = 0; tick < 3; tick++)
+		{
+			sync.gameTick();
+		}
 		assertEquals(8, sync.view().pendingGe);
 		return offers;
 	}
@@ -322,15 +395,26 @@ public class HubPackageInspectionTest extends Fixture
 	{
 		for (Component c : panel.getComponents())
 		{
-			if (c instanceof JButton && text.equals(((JButton)c).getText())) return true;
+			if (c instanceof JButton && text.equals(((JButton)c).getText()))
+			{
+				return true;
+			}
 			if (c instanceof JPanel)
+			{
 				for (Component label : ((JPanel)c).getComponents())
-					if (label instanceof JLabel && text.equals(((JLabel)label).getText())) return true;
+				{
+					if (label instanceof JLabel && text.equals(((JLabel)label).getText()))
+					{
+						return true;
+					}
+				}
+			}
 		}
 		return false;
 	}
 
-	@Test public void panelPausesImmediatelyButDefersRetryButton() throws Exception
+	@Test
+	public void panelPausesImmediatelyButDefersRetryButton() throws Exception
 	{
 		openOffers();
 		last().respond(503, "");
@@ -353,11 +437,15 @@ public class HubPackageInspectionTest extends Fixture
 				assertTrue(shows(panel, "Paused"));
 				assertTrue(shows(panel, "Retry GE sync"));
 			}
-			finally { panel.close(); }
+			finally
+			{
+				panel.close();
+			}
 		});
 	}
 
-	@Test public void reloadOverflowReopensAllEightSlotsFromOneSample()
+	@Test
+	public void reloadOverflowReopensAllEightSlotsFromOneSample()
 	{
 		GrandExchangeOffer[] offers = openOffers();
 		for (int i = 0; i < 247; i++)

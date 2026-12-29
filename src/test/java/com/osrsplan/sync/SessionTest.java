@@ -21,7 +21,8 @@ public class SessionTest extends Fixture
 		sync.post(sync.capture(scope).orElseThrow(), scope, "{}", (code, text) -> replies.add(code));
 	}
 
-	@Test public void serializedRotationAndServerNarrowing()
+	@Test
+	public void serializedRotationAndServerNarrowing()
 	{
 		paired(BOTH);
 		post(Scope.GE);
@@ -52,7 +53,8 @@ public class SessionTest extends Fixture
 		assertEquals(CONNECTED, sync.view().status);
 	}
 
-	@Test public void lateUnauthorizedDoesNotRotateNewTokenAgain()
+	@Test
+	public void lateUnauthorizedDoesNotRotateNewTokenAgain()
 	{
 		paired(BOTH);
 		post(Scope.GE);
@@ -69,7 +71,8 @@ public class SessionTest extends Fixture
 		assertEquals(CONNECTED, sync.view().status);
 	}
 
-	@Test public void localNarrowingIsImmediateAndNeverReversibleByToggle()
+	@Test
+	public void localNarrowingIsImmediateAndNeverReversibleByToggle()
 	{
 		paired(BOTH);
 		post(Scope.GE);
@@ -93,7 +96,8 @@ public class SessionTest extends Fixture
 		assertEquals(CLIENT + "&token=" + second, last().body);
 	}
 
-	@Test public void onlyTheSitesOwnWordEndsALink()
+	@Test
+	public void onlyTheSitesOwnWordEndsALink()
 	{
 		for (int status : new int[]{400, 401, 403, 0, 503, 200})
 		{
@@ -124,7 +128,8 @@ public class SessionTest extends Fixture
 		}
 	}
 
-	@Test public void disconnectRevokesAndReportsOffline()
+	@Test
+	public void disconnectRevokesAndReportsOffline()
 	{
 		paired("progress:write");
 		sync.openExchange();
@@ -145,7 +150,8 @@ public class SessionTest extends Fixture
 		assertTrue(tasks.isEmpty());
 	}
 
-	@Test public void refusesWrongMarketScopeConsentAndMalformedSecrets()
+	@Test
+	public void refusesWrongMarketScopeConsentAndMalformedSecrets()
 	{
 		String valid = token("A", "R", "ge:write");
 		for (String response : List.of(valid.replace("main", "hardcore"), valid.replace("xp24", "xp23"),
@@ -163,7 +169,8 @@ public class SessionTest extends Fixture
 		}
 	}
 
-	@Test public void pauseCancelsUploadsAndRefreshAndInvalidatesOldBatches()
+	@Test
+	public void pauseCancelsUploadsAndRefreshAndInvalidatesOldBatches()
 	{
 		paired(BOTH);
 		SyncSessionState old = sync.capture(Scope.GE).orElseThrow();
@@ -186,7 +193,8 @@ public class SessionTest extends Fixture
 		assertEquals(1, disconnected);
 	}
 
-	@Test public void invalidContextBlocksEachSendEvenBeforeTickAndGoesOnByItself()
+	@Test
+	public void invalidContextBlocksEachSendEvenBeforeTickAndGoesOnByItself()
 	{
 		paired(BOTH);
 		CharacterBindingGuard original = local;
@@ -211,7 +219,8 @@ public class SessionTest extends Fixture
 		assertEquals(List.of(key), files());
 	}
 
-	@Test public void everyWorldFlagCombination()
+	@Test
+	public void everyWorldFlagCombination()
 	{
 		WorldType[] all = WorldType.values();
 		Set<WorldType> special = EnumSet.of(WorldType.PVP_ARENA, WorldType.QUEST_SPEEDRUNNING,
@@ -220,13 +229,20 @@ public class SessionTest extends Fixture
 		for (int mask = 0; mask < (1 << all.length); mask++)
 		{
 			EnumSet<WorldType> types = EnumSet.noneOf(WorldType.class);
-			for (int bit = 0; bit < all.length; bit++) if ((mask & (1 << bit)) != 0) types.add(all[bit]);
+			for (int bit = 0; bit < all.length; bit++)
+			{
+				if ((mask & (1 << bit)) != 0)
+				{
+					types.add(all[bit]);
+				}
+			}
 			String expected = types.stream().anyMatch(special::contains) ? null : types.contains(WorldType.HARDCORE_MAIN) ? "hardcore" : "main";
 			assertEquals(expected, new CharacterBindingGuard(GameState.LOGGED_IN, HASH, types).market);
 		}
 	}
 
-	@Test public void hardcoreRequiresMatchingGrant()
+	@Test
+	public void hardcoreRequiresMatchingGrant()
 	{
 		local = new CharacterBindingGuard(GameState.LOGGED_IN, HASH, Set.of(WorldType.MEMBERS, WorldType.HARDCORE_MAIN));
 		start();

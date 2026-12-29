@@ -11,7 +11,8 @@ public class QrCodeTest
 	private static final String LINK = "https://osrsplan.com/connect/runelite#ABCD-EFGH";
 	private static final int[] FORMAT = {0x77c4, 0x72f3, 0x7daa, 0x789d, 0x662f, 0x6318, 0x6c41, 0x6976};
 
-	@Test public void exactByteAndReedSolomonWords()
+	@Test
+	public void exactByteAndReedSolomonWords()
 	{
 		assertArrayEquals(new int[]{66,246,135,71,71,7,51,162,242,246,247,55,39,55,6,198,22,226,230,54,246,210,
 			246,54,246,230,230,86,55,66,247,39,86,230,86,198,151,70,82,52,20,36,52,66,212,84,100,116,128,236,17,236,
@@ -23,20 +24,32 @@ public class QrCodeTest
 		return (image.getRGB((x + 4) * scale, (y + 4) * scale) & 255) == 0 ? 1 : 0;
 	}
 
-	@Test public void finderTimingQuietZoneAndFormat()
+	@Test
+	public void finderTimingQuietZoneAndFormat()
 	{
 		BufferedImage image = new QrCode(LINK).image();
 		assertEquals(185, image.getWidth());
 		assertEquals(185, image.getHeight());
-		for (int y = -4; y < 33; y++) for (int x = -4; x < 33; x++)
+		for (int y = -4; y < 33; y++)
 		{
-			if (x < 0 || y < 0 || x >= 29 || y >= 29) assertEquals(0, module(image, x, y, 5));
+			for (int x = -4; x < 33; x++)
+			{
+				if (x < 0 || y < 0 || x >= 29 || y >= 29)
+				{
+					assertEquals(0, module(image, x, y, 5));
+				}
+			}
 		}
 		for (int[] corner : new int[][]{{0,0}, {22,0}, {0,22}})
 		{
 			String[] rows = {"1111111", "1000001", "1011101", "1011101", "1011101", "1000001", "1111111"};
-			for (int y = 0; y < 7; y++) for (int x = 0; x < 7; x++)
-				assertEquals(rows[y].charAt(x) - '0', module(image, x + corner[0], y + corner[1], 5));
+			for (int y = 0; y < 7; y++)
+			{
+				for (int x = 0; x < 7; x++)
+				{
+					assertEquals(rows[y].charAt(x) - '0', module(image, x + corner[0], y + corner[1], 5));
+				}
+			}
 		}
 		for (int i = 8; i <= 20; i++)
 		{
@@ -49,13 +62,26 @@ public class QrCodeTest
 	private static int formatMask(BufferedImage image, int size, int scale)
 	{
 		int bits = 0;
-		for (int i = size - 1; i >= size - 7; i--) bits = bits * 2 + module(image, 8, i, scale);
-		for (int i = size - 8; i < size; i++) bits = bits * 2 + module(image, i, 8, scale);
-		for (int i = 0; i < FORMAT.length; i++) if (bits == FORMAT[i]) return i;
+		for (int i = size - 1; i >= size - 7; i--)
+		{
+			bits = bits * 2 + module(image, 8, i, scale);
+		}
+		for (int i = size - 8; i < size; i++)
+		{
+			bits = bits * 2 + module(image, i, 8, scale);
+		}
+		for (int i = 0; i < FORMAT.length; i++)
+		{
+			if (bits == FORMAT[i])
+			{
+				return i;
+			}
+		}
 		throw new AssertionError("Unexpected format");
 	}
 
-	@Test public void completeMatricesMatchIndependentByteModeVectors() throws Exception
+	@Test
+	public void completeMatricesMatchIndependentByteModeVectors() throws Exception
 	{
 		String[] vectors = {
 			"ac910454 9e94f4e7 9723c670 80041b6b 22767a6c 446cda87 88a797f2 275322f6",
@@ -76,12 +102,25 @@ public class QrCodeTest
 			assertEquals(scale * (size + 8), image.getHeight());
 			int mask = formatMask(image, size, scale);
 			MessageDigest sha = MessageDigest.getInstance("SHA-256");
-			for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) sha.update((byte)module(image, x, y, scale));
+			for (int y = 0; y < size; y++)
+			{
+				for (int x = 0; x < size; x++)
+				{
+					sha.update((byte)module(image, x, y, scale));
+				}
+			}
 			StringBuilder hex = new StringBuilder();
-			for (byte b : Arrays.copyOf(sha.digest(), 4)) hex.append(String.format("%02x", b));
+			for (byte b : Arrays.copyOf(sha.digest(), 4))
+			{
+				hex.append(String.format("%02x", b));
+			}
 			assertEquals("Version " + (i + 1), vectors[i].split(" ")[mask], hex.toString());
 		}
 	}
 
-	@Test(expected = IllegalArgumentException.class) public void rejectsOversize() { new QrCode("x".repeat(272)); }
+	@Test(expected = IllegalArgumentException.class)
+	public void rejectsOversize()
+	{
+		new QrCode("x".repeat(272));
+	}
 }

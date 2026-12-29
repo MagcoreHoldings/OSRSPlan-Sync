@@ -35,23 +35,62 @@ public class GeCollectorTest extends Fixture
 		Arrays.fill(offers, offer(EMPTY, 0, 0));
 		Clock clock = new Clock()
 		{
-			@Override public ZoneOffset getZone() { return ZoneOffset.UTC; }
-			@Override public Clock withZone(java.time.ZoneId zone) { return Clock.fixed(instant(), zone); }
-			@Override public Instant instant() { return Instant.ofEpochSecond(seconds); }
+			@Override
+			public ZoneOffset getZone()
+			{
+				return ZoneOffset.UTC;
+			}
+			@Override
+			public Clock withZone(java.time.ZoneId zone)
+			{
+				return Clock.fixed(instant(), zone);
+			}
+			@Override
+			public Instant instant()
+			{
+				return Instant.ofEpochSecond(seconds);
+			}
 		};
-		sync.attachGe(new GeCollector(sync, this, Runnable::run, clock, () -> { samples++; return offers; }));
+		sync.attachGe(new GeCollector(sync, this, Runnable::run, clock, () -> {
+			samples++;
+			return offers;
+		}));
 	}
 
 	private static GrandExchangeOffer offer(GrandExchangeOfferState state, int filled, long coins)
 	{
 		return new GrandExchangeOffer()
 		{
-			@Override public GrandExchangeOfferState getState() { return state; }
-			@Override public int getItemId() { return 4151; }
-			@Override public long getPrice() { return 3000000000L; }
-			@Override public int getTotalQuantity() { return 10; }
-			@Override public int getQuantitySold() { return filled; }
-			@Override public long getSpent() { return coins; }
+			@Override
+			public GrandExchangeOfferState getState()
+			{
+				return state;
+			}
+			@Override
+			public int getItemId()
+			{
+				return 4151;
+			}
+			@Override
+			public long getPrice()
+			{
+				return 3000000000L;
+			}
+			@Override
+			public int getTotalQuantity()
+			{
+				return 10;
+			}
+			@Override
+			public int getQuantitySold()
+			{
+				return filled;
+			}
+			@Override
+			public long getSpent()
+			{
+				return coins;
+			}
 		};
 	}
 
@@ -71,7 +110,10 @@ public class GeCollectorTest extends Fixture
 
 	private void settle()
 	{
-		for (int i = 0; i < 3; i++) sync.gameTick();
+		for (int i = 0; i < 3; i++)
+		{
+			sync.gameTick();
+		}
 	}
 
 	private JsonArray batch(String first, int size)
@@ -102,12 +144,17 @@ public class GeCollectorTest extends Fixture
 			}
 			assertEquals(5, row.size());
 			JsonObject value = row.getAsJsonObject("offer");
-			if (value.get("state").getAsString().equals("EMPTY")) assertEquals(2, value.size());
+			if (value.get("state").getAsString().equals("EMPTY"))
+			{
+				assertEquals(2, value.size());
+			}
 			else
 			{
 				assertEquals(7, value.size());
 				for (String key : List.of("itemId", "unitPrice", "total", "filled", "getSpent"))
+				{
 					assertTrue(value.getAsJsonPrimitive(key).isString());
+				}
 				assertEquals("4151", value.get("itemId").getAsString());
 				assertEquals("3000000000", value.get("unitPrice").getAsString());
 				assertEquals("10", value.get("total").getAsString());
@@ -126,7 +173,10 @@ public class GeCollectorTest extends Fixture
 	private JsonArray opening(String sequence, boolean gap)
 	{
 		JsonArray rows = batch(sequence, gap ? 9 : 8);
-		if (gap) assertEquals("gap", rows.get(0).getAsJsonObject().get("marker").getAsString());
+		if (gap)
+		{
+			assertEquals("gap", rows.get(0).getAsJsonObject().get("marker").getAsString());
+		}
 		for (int i = 0; i < 8; i++)
 		{
 			int index = gap ? i + 1 : i;
@@ -149,7 +199,8 @@ public class GeCollectorTest extends Fixture
 		ack("8", false);
 	}
 
-	@Test public void openingFillsAndClear()
+	@Test
+	public void openingFillsAndClear()
 	{
 		paired(GE);
 		change(0, BUYING, 0, 0);
@@ -184,7 +235,10 @@ public class GeCollectorTest extends Fixture
 		{
 			assertEquals("change", changes.get(i).getAsJsonObject().get("marker").getAsString());
 			assertEquals(states[i], slot(changes, i).get("state").getAsString());
-			if (i == 5) continue;
+			if (i == 5)
+			{
+				continue;
+			}
 			assertEquals(amounts[i], slot(changes, i).get("getSpent").getAsLong());
 			assertEquals(fills[i], slot(changes, i).get("filled").getAsInt());
 		}
@@ -196,7 +250,8 @@ public class GeCollectorTest extends Fixture
 		assertEquals(1, samples);
 	}
 
-	@Test public void batchesAreContiguousAndOnlyAdvanceOnExactReceipt()
+	@Test
+	public void batchesAreContiguousAndOnlyAdvanceOnExactReceipt()
 	{
 		startOffers();
 		for (int i = 0; i < 130; i++)
@@ -219,7 +274,8 @@ public class GeCollectorTest extends Fixture
 		assertEquals(0, sync.view().pendingGe);
 	}
 
-	@Test public void logoutHopUnknownAndPauseRequireFreshOpening()
+	@Test
+	public void logoutHopUnknownAndPauseRequireFreshOpening()
 	{
 		for (Reason reason : List.of(Reason.LOGOUT, Reason.HOP, Reason.UNKNOWN, Reason.PAUSE))
 		{
@@ -230,9 +286,15 @@ public class GeCollectorTest extends Fixture
 			f.ack("9", false);
 			f.change(3, BUYING, 2, 350);
 			CharacterBindingGuard stable = f.local;
-			if (reason == Reason.PAUSE) f.sync.pause();
-			else f.local = new CharacterBindingGuard(reason == Reason.LOGOUT ? GameState.LOGIN_SCREEN :
-				reason == Reason.HOP ? GameState.HOPPING : GameState.LOGGED_IN, reason == Reason.UNKNOWN ? -1L : HASH, Set.of());
+			if (reason == Reason.PAUSE)
+			{
+				f.sync.pause();
+			}
+			else
+			{
+				f.local = new CharacterBindingGuard(reason == Reason.LOGOUT ? GameState.LOGIN_SCREEN :
+					reason == Reason.HOP ? GameState.HOPPING : GameState.LOGGED_IN, reason == Reason.UNKNOWN ? -1L : HASH, Set.of());
+			}
 			f.event(3, offer(EMPTY, 0, 0));
 			assertEquals(List.of(reason), f.invalid);
 			assertEquals(0, f.sync.view().pendingGe);
@@ -252,7 +314,8 @@ public class GeCollectorTest extends Fixture
 		}
 	}
 
-	@Test public void switchPurgesFlightAndQueue()
+	@Test
+	public void switchPurgesFlightAndQueue()
 	{
 		for (CharacterBindingGuard other : List.of(new CharacterBindingGuard(GameState.LOGGED_IN, HASH + 1, Set.of()),
 			new CharacterBindingGuard(GameState.LOGGED_IN, HASH, Set.of(WorldType.HARDCORE_MAIN)),
@@ -281,7 +344,8 @@ public class GeCollectorTest extends Fixture
 		}
 	}
 
-	@Test public void cancelledFlightCanHaveCommittedBeforeResume()
+	@Test
+	public void cancelledFlightCanHaveCommittedBeforeResume()
 	{
 		startOffers();
 		change(0, BUYING, 1, 30);
@@ -300,7 +364,8 @@ public class GeCollectorTest extends Fixture
 		assertEquals(0, sync.view().pendingGe);
 	}
 
-	@Test public void outageOverflowAndRecovery()
+	@Test
+	public void outageOverflowAndRecovery()
 	{
 		startOffers();
 		change(0, BUYING, 1, 50);
@@ -330,7 +395,8 @@ public class GeCollectorTest extends Fixture
 		assertEquals(0, sync.view().pendingGe);
 	}
 
-	@Test public void boundedAttemptsHoldUncertainRequestUntilManualRetry()
+	@Test
+	public void boundedAttemptsHoldUncertainRequestUntilManualRetry()
 	{
 		paired(GE);
 		settle();
@@ -358,7 +424,8 @@ public class GeCollectorTest extends Fixture
 		return "{\"ok\":false,\"error\":\"gap\",\"expectedSequence\":\"" + sequence + "\"}";
 	}
 
-	@Test public void serverCursorRequiresExplicitBoundedRecovery()
+	@Test
+	public void serverCursorRequiresExplicitBoundedRecovery()
 	{
 		paired(GE);
 		settle();
@@ -379,7 +446,8 @@ public class GeCollectorTest extends Fixture
 		assertEquals(7, calls.size());
 	}
 
-	@Test public void cursorCannotBeGuessedOrRewound()
+	@Test
+	public void cursorCannotBeGuessedOrRewound()
 	{
 		for (String body : List.of(CONFLICT, gap("1"), gap("009"), gap("0"), gap("9"), gap("9999999999999999999"),
 			gap("14").replace("\"14\"", "14"), gap("14").replace("false", "true")))
@@ -395,7 +463,8 @@ public class GeCollectorTest extends Fixture
 		}
 	}
 
-	@Test public void mapReloadPreservesFlightAndChecksSlotsBeforeSendingChanges()
+	@Test
+	public void mapReloadPreservesFlightAndChecksSlotsBeforeSendingChanges()
 	{
 		startOffers();
 		CharacterBindingGuard stable = local;
@@ -426,7 +495,8 @@ public class GeCollectorTest extends Fixture
 		assertTrue(invalid.isEmpty());
 	}
 
-	@Test public void loadingDefersUploadReleasedByRefresh()
+	@Test
+	public void loadingDefersUploadReleasedByRefresh()
 	{
 		paired(BOTH);
 		select(true, false);
@@ -441,10 +511,14 @@ public class GeCollectorTest extends Fixture
 		opening("1", false);
 	}
 
-	@Test public void impossibleTransitionsCannotEnterTheWire()
+	@Test
+	public void impossibleTransitionsCannotEnterTheWire()
 	{
 		for (GrandExchangeOffer invalid : List.of(offer(BUYING, 10, 10), offer(BOUGHT, 9, 9), offer(SELLING, 0, 1),
-			offer(SOLD, 11, 40), offer(CANCELLED_BUY, -1, 0), offer(SELLING, 2, -1))) assertNull(GeWire.snapshot(0, invalid));
+			offer(SOLD, 11, 40), offer(CANCELLED_BUY, -1, 0), offer(SELLING, 2, -1)))
+		{
+			assertNull(GeWire.snapshot(0, invalid));
+		}
 		assertNull(GeWire.snapshot(8, offers[0]));
 		assertNull(GeWire.snapshot(-1, offers[0]));
 		offers[5] = null;
@@ -473,7 +547,8 @@ public class GeCollectorTest extends Fixture
 		assertEquals(8, sync.view().pendingGe);
 	}
 
-	@Test public void scopeNarrowingCancelsOnlyRemovedStream()
+	@Test
+	public void scopeNarrowingCancelsOnlyRemovedStream()
 	{
 		withProgress();
 		Pending progress = calls.get(2), ge = calls.get(3);
@@ -498,7 +573,8 @@ public class GeCollectorTest extends Fixture
 		assertTrue(reverse.sync.view().reconcileNeeded);
 	}
 
-	@Test public void noSamplingWithoutOptInAndApproval()
+	@Test
+	public void noSamplingWithoutOptInAndApproval()
 	{
 		change(1, SELLING, 0, 0);
 		settle();
@@ -511,7 +587,8 @@ public class GeCollectorTest extends Fixture
 		assertEquals(0, sync.view().pendingGe);
 	}
 
-	@Test public void refusalAndRevocationDoNotRetryOldAccess()
+	@Test
+	public void refusalAndRevocationDoNotRetryOldAccess()
 	{
 		for (int status : List.of(401, 403))
 		{
@@ -528,7 +605,8 @@ public class GeCollectorTest extends Fixture
 		}
 	}
 
-	@Test public void realGapCanCorrectAnUnconfirmedRangeButNotAnAcknowledgedOne()
+	@Test
+	public void realGapCanCorrectAnUnconfirmedRangeButNotAnAcknowledgedOne()
 	{
 		startOffers();
 		change(1, BUYING, 0, 0);
@@ -550,7 +628,8 @@ public class GeCollectorTest extends Fixture
 		assertEquals(0, sync.view().pendingGe);
 	}
 
-	@Test public void malformedReceiptsCannotAdvanceOrChangeReviewStatus()
+	@Test
+	public void malformedReceiptsCannotAdvanceOrChangeReviewStatus()
 	{
 		String valid = "{\"acceptedThrough\":\"8\",\"receivedAt\":1,\"reconcile\":true,\"turn\":\"3\"}";
 		assertNotNull(GeWire.parse(200, valid));
@@ -558,7 +637,9 @@ public class GeCollectorTest extends Fixture
 			valid.replace(":1,", ":1.0,"), valid.replace(":1,", ":-1,"), valid.replace(":1,", ":253402300800,"),
 			valid.replace("true", "true,\"reconcile\":true"), valid.replace("true", "true,\"x\":false"),
 			valid.replace(",\"turn\":\"3\"", ""), valid.replace("\"3\"", "3"), valid.replace("\"3\"", "\"0\"")))
+		{
 			assertNull(GeWire.parse(200, invalid));
+		}
 		paired(GE);
 		settle();
 		String sent = last().body;
@@ -569,7 +650,8 @@ public class GeCollectorTest extends Fixture
 		assertEquals(sent, last().body);
 	}
 
-	@Test public void longRetryAfterIsNotShortenedToThePairingDeadline()
+	@Test
+	public void longRetryAfterIsNotShortenedToThePairingDeadline()
 	{
 		paired(GE);
 		settle();
@@ -580,7 +662,8 @@ public class GeCollectorTest extends Fixture
 		assertEquals(4, calls.size());
 	}
 
-	@Test public void shutdownCancelsTimerAndFencesQueuedCallback()
+	@Test
+	public void shutdownCancelsTimerAndFencesQueuedCallback()
 	{
 		paired(GE);
 		settle();
@@ -602,9 +685,13 @@ public class GeCollectorTest extends Fixture
 		return "{\"ok\":false,\"error\":\"turn\",\"turn\":\"" + turn + "\",\"expectedSequence\":\"" + sequence + "\"}";
 	}
 
-	private String turn() { return GSON.fromJson(last().body, JsonObject.class).get("turn").getAsString(); }
+	private String turn()
+	{
+		return GSON.fromJson(last().body, JsonObject.class).get("turn").getAsString();
+	}
 
-	@Test public void aNewStartAsksWhoseTurnItIsAndOpensAllSlots()
+	@Test
+	public void aNewStartAsksWhoseTurnItIsAndOpensAllSlots()
 	{
 		paired(GE);
 		change(2, BUYING, 1, 10);
@@ -636,7 +723,8 @@ public class GeCollectorTest extends Fixture
 		assertFalse(f.sync.view().elsewhere);
 	}
 
-	@Test public void whileAnotherComputerSendsThisOneIsSilentUntilItsNextLogin()
+	@Test
+	public void whileAnotherComputerSendsThisOneIsSilentUntilItsNextLogin()
 	{
 		startOffers();
 		change(0, BUYING, 1, 30);
@@ -668,23 +756,31 @@ public class GeCollectorTest extends Fixture
 		assertFalse(sync.view().elsewhere);
 	}
 
-	@Test public void endlessTurnsStop()
+	@Test
+	public void endlessTurnsStop()
 	{
 		paired(GE);
 		settle();
 		for (int i = 0; i < 20; i++)
 		{
-			if (last().body.contains("observations")) last().respond(409, turn("" + (i + 1), "1"));
+			if (last().body.contains("observations"))
+			{
+				last().respond(409, turn("" + (i + 1), "1"));
+			}
 			sync.gameTick();
 		}
 		assertEquals(2 + 1 + GeCollector.TURNS, calls.size());
 		assertTrue(sync.view().elsewhere);
 		for (String bad : List.of(turn("0", "1"), turn("5", "0"), turn("5", "1").replace("\"5\"", "5"), turn("5", "1").replace(",\"turn\":\"5\"", ""),
-			turn("5", "1").replace("false", "true"), gap("4").replace("}", ",\"turn\":\"5\"}"))) assertNull(bad, GeWire.parse(409, bad));
+			turn("5", "1").replace("false", "true"), gap("4").replace("}", ",\"turn\":\"5\"}")))
+		{
+			assertNull(bad, GeWire.parse(409, bad));
+		}
 		assertNotNull(GeWire.parse(409, turn("5", "1")));
 	}
 
-	@Test public void aStoppedStreamStartsAgainAtTheNextLogin()
+	@Test
+	public void aStoppedStreamStartsAgainAtTheNextLogin()
 	{
 		startOffers();
 		change(0, BUYING, 1, 30);
@@ -721,7 +817,8 @@ public class GeCollectorTest extends Fixture
 		ack("9", false);
 	}
 
-	@Test public void lastFillThenFinishedStateIsOneOrdinaryChange()
+	@Test
+	public void lastFillThenFinishedStateIsOneOrdinaryChange()
 	{
 		for (GrandExchangeOfferState side : List.of(BUYING, SELLING))
 		{
@@ -738,14 +835,18 @@ public class GeCollectorTest extends Fixture
 				f.assertChange(f.batch("10", 1), 0, 0, side == BUYING ? BOUGHT : SOLD, 10);
 				f.ack("10", false);
 				f.change(0, EMPTY, 0, 0);
-				for (int i = 0; i < 20; i++) f.sync.gameTick();
+				for (int i = 0; i < 20; i++)
+				{
+					f.sync.gameTick();
+				}
 				f.batch("11", 1);
 				assertEquals(1, f.samples);
 			}
 		}
 	}
 
-	@Test public void tradeFilledBeforeItsFirstEventFollowsTheEmptySlot()
+	@Test
+	public void tradeFilledBeforeItsFirstEventFollowsTheEmptySlot()
 	{
 		startOffers();
 		change(3, SELLING, 10, 900);
@@ -754,7 +855,8 @@ public class GeCollectorTest extends Fixture
 		assertChange(batch("9", 1), 0, 3, SOLD, 10);
 	}
 
-	@Test public void twoSlotsFinishInTheSameTick()
+	@Test
+	public void twoSlotsFinishInTheSameTick()
 	{
 		startOffers();
 		change(0, BUYING, 0, 0);
@@ -771,7 +873,8 @@ public class GeCollectorTest extends Fixture
 		assertChange(rows, 3, 0, BOUGHT, 10);
 	}
 
-	@Test public void finishingDuringAnUploadWaitsForThatUploadAndItsRetry()
+	@Test
+	public void finishingDuringAnUploadWaitsForThatUploadAndItsRetry()
 	{
 		startOffers();
 		change(0, BUYING, 0, 0);
@@ -798,7 +901,8 @@ public class GeCollectorTest extends Fixture
 		local = stable;
 	}
 
-	@Test public void finishingAcrossAMapReload()
+	@Test
+	public void finishingAcrossAMapReload()
 	{
 		GeCollectorTest missed = new GeCollectorTest();
 		missed.running(BUYING, 0);
@@ -826,7 +930,8 @@ public class GeCollectorTest extends Fixture
 		collected.opening("10", true);
 	}
 
-	@Test public void openingWaitsForAFinishingSlot()
+	@Test
+	public void openingWaitsForAFinishingSlot()
 	{
 		offers[2] = offer(SELLING, 10, 1000);
 		paired(GE);
@@ -838,7 +943,8 @@ public class GeCollectorTest extends Fixture
 		assertEquals("SOLD", slot(opening("1", false), 2).get("state").getAsString());
 	}
 
-	@Test public void leavingWhileFinishingReopensWithAGap()
+	@Test
+	public void leavingWhileFinishingReopensWithAGap()
 	{
 		for (Reason reason : List.of(Reason.LOGOUT, Reason.HOP, Reason.PAUSE))
 		{
@@ -846,8 +952,14 @@ public class GeCollectorTest extends Fixture
 			f.running(BUYING, 0);
 			f.change(0, BUYING, 10, 1000);
 			CharacterBindingGuard stable = f.local;
-			if (reason == Reason.PAUSE) f.sync.pause();
-			else f.local = new CharacterBindingGuard(reason == Reason.HOP ? GameState.HOPPING : GameState.LOGIN_SCREEN, HASH, Set.of());
+			if (reason == Reason.PAUSE)
+			{
+				f.sync.pause();
+			}
+			else
+			{
+				f.local = new CharacterBindingGuard(reason == Reason.HOP ? GameState.HOPPING : GameState.LOGIN_SCREEN, HASH, Set.of());
+			}
 			f.event(0, offer(EMPTY, 0, 0));
 			assertEquals(List.of(reason), f.invalid);
 			f.local = stable;
@@ -865,11 +977,15 @@ public class GeCollectorTest extends Fixture
 		}
 	}
 
-	@Test public void fullQueueWhileFinishingKeepsTheFillAsAChange()
+	@Test
+	public void fullQueueWhileFinishingKeepsTheFillAsAChange()
 	{
 		running(BUYING, 0);
 		change(0, BUYING, 10, 1000);
-		for (int i = 0; i < 257; i++) change(1, i % 2 == 0 ? SELLING : EMPTY, 0, 0);
+		for (int i = 0; i < 257; i++)
+		{
+			change(1, i % 2 == 0 ? SELLING : EMPTY, 0, 0);
+		}
 		assertEquals(9, sync.view().pendingGe);
 		change(0, BOUGHT, 10, 1000);
 		sync.gameTick();
@@ -879,7 +995,8 @@ public class GeCollectorTest extends Fixture
 		assertChange(rows, 9, 0, BOUGHT, 10);
 	}
 
-	@Test public void uploadGivenUpWhileFinishingReopensWithAGap()
+	@Test
+	public void uploadGivenUpWhileFinishingReopensWithAGap()
 	{
 		startOffers();
 		change(0, BUYING, 0, 0);
@@ -897,13 +1014,17 @@ public class GeCollectorTest extends Fixture
 		assertEquals("BOUGHT", slot(opening("10", true), 1).get("state").getAsString());
 	}
 
-	@Test public void finishedStateThatNeverComesIsReadAgainAndEndsInAGap()
+	@Test
+	public void finishedStateThatNeverComesIsReadAgainAndEndsInAGap()
 	{
 		GeCollectorTest lostEvent = new GeCollectorTest();
 		lostEvent.running(BUYING, 0);
 		lostEvent.change(0, BUYING, 10, 1000);
 		lostEvent.offers[0] = offer(BOUGHT, 10, 1000);
-		for (int i = 0; i < 4; i++) lostEvent.sync.gameTick();
+		for (int i = 0; i < 4; i++)
+		{
+			lostEvent.sync.gameTick();
+		}
 		assertEquals(4, lostEvent.calls.size());
 		lostEvent.sync.gameTick();
 		lostEvent.assertChange(lostEvent.batch("10", 1), 0, 0, BOUGHT, 10);
@@ -922,7 +1043,8 @@ public class GeCollectorTest extends Fixture
 		assertEquals("BOUGHT", slot(stuck.opening("10", true), 1).get("state").getAsString());
 	}
 
-	@Test public void anotherOfferAfterTheLastFillBreaksContinuity()
+	@Test
+	public void anotherOfferAfterTheLastFillBreaksContinuity()
 	{
 		for (GrandExchangeOffer next : List.of(offer(EMPTY, 0, 0), offer(BUYING, 3, 300), offer(SOLD, 10, 1000), offer(CANCELLED_BUY, 4, 400)))
 		{
@@ -942,7 +1064,8 @@ public class GeCollectorTest extends Fixture
 		wrongSide.opening("10", true);
 	}
 
-	@Test public void impossibleOffersStillBreakContinuity()
+	@Test
+	public void impossibleOffersStillBreakContinuity()
 	{
 		for (GrandExchangeOffer broken : List.of(offer(BUYING, 11, 10), offer(BUYING, 0, 5), offer(BOUGHT, 9, 9)))
 		{

@@ -30,15 +30,24 @@ public class LinkTest extends Fixture
 	private static final String ENDED = "{\"error\":\"invalid_grant\"}";
 
 	/** What one file holds once a renewal is through. */
-	private static String settled(String key) { return "{\"version\":\"1\",\"key\":\"" + key + "\"}"; }
+	private static String settled(String key)
+	{
+		return "{\"version\":\"1\",\"key\":\"" + key + "\"}";
+	}
 
-	private static String asked(String key, String next) { return "{\"version\":\"1\",\"key\":\"" + key + "\",\"next\":\"" + next + "\"}"; }
+	private static String asked(String key, String next)
+	{
+		return "{\"version\":\"1\",\"key\":\"" + key + "\",\"next\":\"" + next + "\"}";
+	}
 
 	private static void holds(Fixture f, String... contents)
 	{
 		List<String> files = f.files();
 		assertEquals(files.toString(), contents.length, files.size());
-		for (String content : contents) assertTrue(content, files.stream().anyMatch(text -> text.endsWith(".json " + content)));
+		for (String content : contents)
+		{
+			assertTrue(content, files.stream().anyMatch(text -> text.endsWith(".json " + content)));
+		}
 	}
 
 	private void meet(CharacterBindingGuard character)
@@ -47,7 +56,8 @@ public class LinkTest extends Fixture
 		sync.gameTick();
 	}
 
-	@Test public void restartKeepsTheLink()
+	@Test
+	public void restartKeepsTheLink()
 	{
 		paired(BOTH);
 		holds(this, settled(FIRST));
@@ -84,7 +94,8 @@ public class LinkTest extends Fixture
 		}
 	}
 
-	@Test public void eachCharacterAndMarketHasItsOwnLink()
+	@Test
+	public void eachCharacterAndMarketHasItsOwnLink()
 	{
 		paired(BOTH);
 		CharacterBindingGuard first = local;
@@ -123,7 +134,8 @@ public class LinkTest extends Fixture
 		assertTrue(last().body.contains(next));
 	}
 
-	@Test public void crashBetweenAskingAndSavingLosesNothing()
+	@Test
+	public void crashBetweenAskingAndSavingLosesNothing()
 	{
 		// Before the pair is on the disk nothing is asked.
 		paired(BOTH);
@@ -145,7 +157,10 @@ public class LinkTest extends Fixture
 			String question = f.last().body;
 			String next = next(f.last());
 			f.slowDisk = true;
-			if (answered) f.last().respond(200, f.renewed(FIRST, "B", BOTH));
+			if (answered)
+			{
+				f.last().respond(200, f.renewed(FIRST, "B", BOTH));
+			}
 			holds(f, asked(FIRST, next));
 			Fixture again = f.restarted();
 			again.sync.gameTick();
@@ -156,7 +171,8 @@ public class LinkTest extends Fixture
 		}
 	}
 
-	@Test public void aFullDiskStopsNoLinkAndSpendsNoKey() throws IOException
+	@Test
+	public void aFullDiskStopsNoLinkAndSpendsNoKey() throws IOException
 	{
 		paired(BOTH);
 		Path hidden = folder.resolveSibling(folder.getFileName() + "-away");
@@ -173,7 +189,8 @@ public class LinkTest extends Fixture
 		assertEquals("", sync.view().note);
 	}
 
-	@Test public void linkEndedOnTheSiteIsWiped()
+	@Test
+	public void linkEndedOnTheSiteIsWiped()
 	{
 		paired(BOTH);
 		Fixture f = restarted();
@@ -196,7 +213,8 @@ public class LinkTest extends Fixture
 		assertTrue(next.calls.isEmpty());
 	}
 
-	@Test public void disconnectTakesTheKeyOffThisComputer()
+	@Test
+	public void disconnectTakesTheKeyOffThisComputer()
 	{
 		for (int reply : new int[]{200, 0, 503})
 		{
@@ -226,7 +244,8 @@ public class LinkTest extends Fixture
 		assertEquals(DISCONNECTED, sync.view().status);
 	}
 
-	@Test public void atTheLoginScreenTheTickMeansEveryLinkOnThisComputer()
+	@Test
+	public void atTheLoginScreenTheTickMeansEveryLinkOnThisComputer()
 	{
 		paired(BOTH);
 		meet(OTHER);
@@ -254,7 +273,8 @@ public class LinkTest extends Fixture
 		assertFalse(f.on(OsrsplanSyncConfig.LINK));
 	}
 
-	@Test public void connectingALinkedCharacterGoesOnWithItsLink()
+	@Test
+	public void connectingALinkedCharacterGoesOnWithItsLink()
 	{
 		paired(BOTH);
 		Fixture f = restarted();
@@ -265,7 +285,8 @@ public class LinkTest extends Fixture
 		assertTrue(f.links.isEmpty());
 	}
 
-	@Test public void twoClientsOnOneComputerShareTheFile()
+	@Test
+	public void twoClientsOnOneComputerShareTheFile()
 	{
 		paired(BOTH);
 		CharacterBindingGuard character = local;
@@ -290,7 +311,8 @@ public class LinkTest extends Fixture
 		assertEquals("ended in the other client", DISCONNECTED, sync.view().status);
 	}
 
-	@Test public void pauseStaysUntilResume()
+	@Test
+	public void pauseStaysUntilResume()
 	{
 		paired(BOTH);
 		CharacterBindingGuard character = local;
@@ -305,7 +327,8 @@ public class LinkTest extends Fixture
 		assertEquals(CONNECTED, sync.view().status);
 	}
 
-	@Test public void onlyThePlayerTakesAPermissionFromTheLink()
+	@Test
+	public void onlyThePlayerTakesAPermissionFromTheLink()
 	{
 		paired(BOTH);
 		int before = calls.size();
@@ -335,7 +358,8 @@ public class LinkTest extends Fixture
 		assertTrue(files().isEmpty());
 	}
 
-	@Test public void settingsChangedAtTheLoginScreenWaitForTheCharacter()
+	@Test
+	public void settingsChangedAtTheLoginScreenWaitForTheCharacter()
 	{
 		paired(BOTH);
 		CharacterBindingGuard character = local;
@@ -348,7 +372,8 @@ public class LinkTest extends Fixture
 		assertTrue(last().body.endsWith("&scope=progress%3Awrite"));
 	}
 
-	@Test public void permissionTurnedOffWhileTheAnswerWasLost()
+	@Test
+	public void permissionTurnedOffWhileTheAnswerWasLost()
 	{
 		paired(BOTH);
 		advance(840_000);
@@ -364,7 +389,8 @@ public class LinkTest extends Fixture
 		assertTrue(last().body.endsWith("&scope=progress%3Awrite"));
 	}
 
-	@Test public void permissionTakenAwayOnTheSite()
+	@Test
+	public void permissionTakenAwayOnTheSite()
 	{
 		paired(BOTH);
 		click(OsrsplanSyncConfig.PROGRESS, false);
@@ -377,11 +403,15 @@ public class LinkTest extends Fixture
 		assertTrue(files().isEmpty());
 	}
 
-	@Test public void damagedFilesAreNoLink() throws IOException
+	@Test
+	public void damagedFilesAreNoLink() throws IOException
 	{
 		paired(BOTH);
 		Path file;
-		try (Stream<Path> found = Files.list(folder)) { file = found.findFirst().orElseThrow(); }
+		try (Stream<Path> found = Files.list(folder))
+		{
+			file = found.findFirst().orElseThrow();
+		}
 		String good = Files.readString(file);
 		for (String bad : List.of("", "{", good + "x", good.replace("\"1\"", "\"2\""), good.replace("RR", "R"), good.replace("\"key\"", "\"kex\""),
 			good.replace("}", ",\"next\":\"short\"}"), good.replace("}", ",\"more\":\"1\"}"), "x".repeat(5000)))
@@ -399,7 +429,8 @@ public class LinkTest extends Fixture
 		assertEquals(1, f.calls.size());
 	}
 
-	@Test public void whatIsSavedAndWhere() throws IOException
+	@Test
+	public void whatIsSavedAndWhere() throws IOException
 	{
 		paired(BOTH);
 		advance(840_000);
@@ -413,13 +444,16 @@ public class LinkTest extends Fixture
 		{
 			Path path = found.findFirst().orElseThrow();
 			if (path.getFileSystem().supportedFileAttributeViews().contains("posix"))
+			{
 				assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(path)));
+			}
 		}
 		assertEquals(Set.of("true"), Set.copyOf(saved.values()));
 		assertFalse(new LinkStore.Link(FIRST, "S".repeat(43)).toString().contains("RR"));
 	}
 
-	@Test public void aFileThatVanishesWhileItIsReadIsNoLink() throws Exception
+	@Test
+	public void aFileThatVanishesWhileItIsReadIsNoLink() throws Exception
 	{
 		LinkStore store = new LinkStore(() -> Filepath.Unchecked.getRooted(folder), GSON);
 		LinkStore.Link link = new LinkStore.Link(FIRST, null);
@@ -434,21 +468,31 @@ public class LinkTest extends Fixture
 					together.await();
 					store.delete("one");
 				}
-				catch (Exception error) { throw new AssertionError(error); }
+				catch (Exception error)
+				{
+					throw new AssertionError(error);
+				}
 			});
 			together.await();
 			for (int read = 0; read < 3; read++)
 			{
 				LinkStore.Link found = store.load("one");
-				if (found == null) gone++;
-				else assertEquals(link, found);
+				if (found == null)
+				{
+					gone++;
+				}
+				else
+				{
+					assertEquals(link, found);
+				}
 			}
 			other.get();
 		}
 		assertTrue(gone > 0);
 	}
 
-	@Test public void aFileThatCannotBeReadIsAnErrorAndNotAMissingLink() throws IOException
+	@Test
+	public void aFileThatCannotBeReadIsAnErrorAndNotAMissingLink() throws IOException
 	{
 		LinkStore store = new LinkStore(() -> Filepath.Unchecked.getRooted(folder), GSON);
 		store.save("one", new LinkStore.Link(FIRST, null));
@@ -461,24 +505,33 @@ public class LinkTest extends Fixture
 			store.load("one");
 			fail();
 		}
-		catch (IOException expected) { }
+		catch (IOException expected)
+		{
+		}
 	}
 
 	private static int count(String code, String pattern)
 	{
 		Matcher found = Pattern.compile(pattern).matcher(code);
 		int count = 0;
-		while (found.find()) count++;
+		while (found.find())
+		{
+			count++;
+		}
 		return count;
 	}
 
 	/** RuneLite copies settings to other computers and players post their logs, so no key may reach either. */
-	@Test public void noKeyInSettingsOrLog() throws IOException
+	@Test
+	public void noKeyInSettingsOrLog() throws IOException
 	{
 		StringBuilder all = new StringBuilder();
 		try (Stream<Path> files = Files.walk(Path.of("src/main/java")))
 		{
-			for (Path file : (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java"))::iterator) all.append(Files.readString(file));
+			for (Path file : (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java"))::iterator)
+			{
+				all.append(Files.readString(file));
+			}
 		}
 		String code = all.toString();
 		assertEquals("only the ticks are stored as settings", 1, count(code, "(?i)set\\w*Configuration\\("));
@@ -488,10 +541,14 @@ public class LinkTest extends Fixture
 		assertEquals(0, count(code, "System\\.(?:out|err)|printStackTrace|Filepath\\.Unchecked|java\\.nio\\.file\\.(?:Files|Path)\\b|java\\.io\\.File\\b"));
 	}
 
-	@Test public void nothingIsAskedAboutTheCharacterWithoutALink()
+	@Test
+	public void nothingIsAskedAboutTheCharacterWithoutALink()
 	{
 		select(true, true);
-		for (int i = 0; i < 10; i++) sync.gameTick();
+		for (int i = 0; i < 10; i++)
+		{
+			sync.gameTick();
+		}
 		assertEquals(0, reads);
 	}
 }

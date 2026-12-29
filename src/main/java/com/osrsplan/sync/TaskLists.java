@@ -95,7 +95,9 @@ final class TaskLists
 		range(608, 639, VarPlayerID.CA_TASK_COMPLETED_19),
 		range(640, 654, VarPlayerID.CA_TASK_COMPLETED_20)));
 
-	private TaskLists() { }
+	private TaskLists()
+	{
+	}
 
 	@SafeVarargs
 	private static TaskEvidence[] all(Stream<TaskEvidence>... parts)

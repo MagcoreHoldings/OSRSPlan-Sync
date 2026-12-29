@@ -26,7 +26,10 @@ public class PanelTest extends Fixture
 	{
 		for (Component c : panel.getComponents())
 		{
-			if (c instanceof JButton && label.equals(((JButton)c).getText())) return (JButton)c;
+			if (c instanceof JButton && label.equals(((JButton)c).getText()))
+			{
+				return (JButton)c;
+			}
 		}
 		return null;
 	}
@@ -36,7 +39,10 @@ public class PanelTest extends Fixture
 		boolean qr = false, code = false;
 		for (Component c : panel.getComponents())
 		{
-			if (!(c instanceof JLabel)) continue;
+			if (!(c instanceof JLabel))
+			{
+				continue;
+			}
 			JLabel label = (JLabel)c;
 			qr |= label.getIcon() != null;
 			code |= "ABCD-EFGH".equals(label.getText());
@@ -45,7 +51,8 @@ public class PanelTest extends Fixture
 		return code;
 	}
 
-	@Test public void headlessPanelFollowsSession() throws Exception
+	@Test
+	public void headlessPanelFollowsSession() throws Exception
 	{
 		CompletableFuture.runAsync(() -> {
 			OsrsplanSyncPanel panel = new OsrsplanSyncPanel(sync, link);
@@ -76,17 +83,27 @@ public class PanelTest extends Fixture
 				assertEquals("", sync.view().note);
 				assertNotNull(button(panel, "Connect"));
 			}
-			finally { panel.close(); }
+			finally
+			{
+				panel.close();
+			}
 		}, SwingUtilities::invokeLater).get(15, TimeUnit.SECONDS);
 	}
 
 	private static boolean says(OsrsplanSyncPanel panel, String text)
 	{
-		for (Component c : panel.getComponents()) if (c instanceof JLabel && ((JLabel)c).getText().contains(text)) return true;
+		for (Component c : panel.getComponents())
+		{
+			if (c instanceof JLabel && ((JLabel)c).getText().contains(text))
+			{
+				return true;
+			}
+		}
 		return false;
 	}
 
-	@Test public void connectWithNothingChosenShowsTheWarningAndTicksTheSetting()
+	@Test
+	public void connectWithNothingChosenShowsTheWarningAndTicksTheSetting()
 	{
 		swing(() -> {
 			OsrsplanSyncPanel panel = new OsrsplanSyncPanel(sync, link);
@@ -106,7 +123,10 @@ public class PanelTest extends Fixture
 				assertNotNull(button(panel, "Connect"));
 				assertFalse(says(panel, OsrsplanSyncConfig.WARNING));
 			}
-			finally { panel.close(); }
+			finally
+			{
+				panel.close();
+			}
 		});
 	}
 
@@ -116,9 +136,21 @@ public class PanelTest extends Fixture
 	{
 		Clock clock = new Clock()
 		{
-			@Override public ZoneId getZone() { return ZoneOffset.UTC; }
-			@Override public Clock withZone(ZoneId zone) { return this; }
-			@Override public Instant instant() { return Instant.ofEpochSecond(1800000000L + time / 1000); }
+			@Override
+			public ZoneId getZone()
+			{
+				return ZoneOffset.UTC;
+			}
+			@Override
+			public Clock withZone(ZoneId zone)
+			{
+				return this;
+			}
+			@Override
+			public Instant instant()
+			{
+				return Instant.ofEpochSecond(1800000000L + time / 1000);
+			}
 		};
 		sync.attachProgress(new ProgressCollector(sync, this, Runnable::run, clock, s -> xp, q -> QuestState.FINISHED, id -> 0, id -> 0));
 		paired("progress:write");
@@ -129,7 +161,8 @@ public class PanelTest extends Fixture
 		return DateTimeFormatter.ofPattern(pattern).withZone(ZoneId.systemDefault()).format(Instant.ofEpochSecond(at));
 	}
 
-	@Test public void progressSaysWhenItIsSentAndTheButtonSendsItNow()
+	@Test
+	public void progressSaysWhenItIsSentAndTheButtonSendsItNow()
 	{
 		swing(() -> {
 			withProgress();
@@ -138,7 +171,10 @@ public class PanelTest extends Fixture
 			{
 				assertTrue(says(panel, "Your progress is sent in a moment."));
 				assertFalse(button(panel, "Sync now").isEnabled());
-				for (int i = 0; i < 3; i++) sync.gameTick();
+				for (int i = 0; i < 3; i++)
+				{
+					sync.gameTick();
+				}
 				last().respond(200, "{\"receivedAt\":1800000005,\"sequence\":\"1\",\"turn\":\"3\"}");
 				panel.render();
 				// Linked at second 5, so the hour ends within the minute after the next full one.
@@ -169,7 +205,10 @@ public class PanelTest extends Fixture
 				assertNull(button(panel, "Sync now"));
 				assertFalse(says(panel, "automatic sync"));
 			}
-			finally { panel.close(); }
+			finally
+			{
+				panel.close();
+			}
 		});
 	}
 
@@ -177,12 +216,19 @@ public class PanelTest extends Fixture
 	{
 		for (Component c : parent.getComponents())
 		{
-			if (c instanceof JLabel) found.add((JLabel)c);
-			else if (c instanceof Container) labels((Container)c, found);
+			if (c instanceof JLabel)
+			{
+				found.add((JLabel)c);
+			}
+			else if (c instanceof Container)
+			{
+				labels((Container)c, found);
+			}
 		}
 	}
 
-	@Test public void nothingFromTheSiteIsShownAsMarkup()
+	@Test
+	public void nothingFromTheSiteIsShownAsMarkup()
 	{
 		assertEquals("<html><p>&lt;img src=x&gt; &amp; &quot;more&quot;</p></html>", OsrsplanSyncPanel.html("<p>", "<img src=x> & \"more\"", "</p>"));
 		String evil = "<html><b>evil";
@@ -195,18 +241,39 @@ public class PanelTest extends Fixture
 				{
 					f.select(true, true);
 					f.sync.connect();
-					if (step == 0) f.last().respond(200, CHALLENGE.replace("ABCD-EFGH", evil));
-					else f.last().respond(200, CHALLENGE);
-					if (step > 0) f.advance(5000);
-					if (step == 1) f.last().respond(400, "{\"error\":\"" + evil + "\"}");
-					if (step == 2) f.last().respond(200, token("A", "R", "progress:write").replace("main", evil));
+					if (step == 0)
+					{
+						f.last().respond(200, CHALLENGE.replace("ABCD-EFGH", evil));
+					}
+					else
+					{
+						f.last().respond(200, CHALLENGE);
+					}
+					if (step > 0)
+					{
+						f.advance(5000);
+					}
+					if (step == 1)
+					{
+						f.last().respond(400, "{\"error\":\"" + evil + "\"}");
+					}
+					if (step == 2)
+					{
+						f.last().respond(200, token("A", "R", "progress:write").replace("main", evil));
+					}
 					if (step > 2)
 					{
 						f.last().respond(200, token("A", "R", "progress:write"));
 						f.advance(840_000);
 					}
-					if (step == 3) f.last().respond(400, "{\"error\":\"" + evil + "\"}");
-					if (step == 4) f.last().respond(400, "{\"error\":\"invalid_grant\",\"why\":\"" + evil + "\"}");
+					if (step == 3)
+					{
+						f.last().respond(400, "{\"error\":\"" + evil + "\"}");
+					}
+					if (step == 4)
+					{
+						f.last().respond(400, "{\"error\":\"invalid_grant\",\"why\":\"" + evil + "\"}");
+					}
 					panel.render();
 					List<JLabel> labels = new ArrayList<>();
 					labels(panel, labels);
@@ -216,15 +283,21 @@ public class PanelTest extends Fixture
 						String text = label.getText();
 						assertFalse(text, text != null && text.contains("evil"));
 						if (label.getClientProperty("html.disable") == null && label.getIcon() == null && !text.equals("OSRSPlan Sync"))
+						{
 							assertTrue(text, text.matches("<html><(body style='width:145px'|center)>[^<>]*</(body|center)></html>"));
+						}
 					}
 				}
-				finally { panel.close(); }
+				finally
+				{
+					panel.close();
+				}
 			}
 		});
 	}
 
-	@Test public void panelAsksToLogInFirst()
+	@Test
+	public void panelAsksToLogInFirst()
 	{
 		CharacterBindingGuard inGame = local;
 		local = new CharacterBindingGuard(GameState.LOGIN_SCREEN, -1L, Set.of());
@@ -246,7 +319,10 @@ public class PanelTest extends Fixture
 				panel.render();
 				assertTrue(showsCode(panel));
 			}
-			finally { panel.close(); }
+			finally
+			{
+				panel.close();
+			}
 		});
 	}
 }

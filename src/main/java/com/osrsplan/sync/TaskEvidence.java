@@ -169,7 +169,9 @@ final class TaskEvidence
 	private TaskEvidence(String id, int variable, int mask, int finished)
 	{
 		if (id == null || !id.matches("0|[1-9][0-9]{0,9}") || Long.parseLong(id) > 0xffff_ffffL)
+		{
 			throw new IllegalArgumentException("Invalid game task ID");
+		}
 		this.id = id;
 		this.variable = variable;
 		this.mask = mask;
@@ -180,7 +182,9 @@ final class TaskEvidence
 	{
 		if (FORBIDDEN_VARBITS.contains(varbit) || !(finished == 5 ? COUNT_TO_FIVE : TASK_FLAGS).contains(varbit)
 			|| (finished != 1 && finished != 5))
+		{
 			throw new IllegalArgumentException("Not an individual task value");
+		}
 		return new TaskEvidence(id, varbit, 0, finished);
 	}
 
@@ -188,20 +192,34 @@ final class TaskEvidence
 	{
 		if (FORBIDDEN_VARPS.contains(varp) || !TASK_MASKS.contains(varp) || index < 0 || index >= Integer.SIZE
 			|| (varp == VarPlayerID.ATJUN_TASKS_4 && (KARAMJA_ELITE_TASKS & 1 << index) == 0))
+		{
 			throw new IllegalArgumentException("Invalid task bit");
+		}
 		return new TaskEvidence(id, varp, 1 << index, 0);
 	}
 
-	boolean hasOwnValue() { return mask == 0; }
+	boolean hasOwnValue()
+	{
+		return mask == 0;
+	}
 
 	Boolean read(IntUnaryOperator varbitReader, IntUnaryOperator varpReader)
 	{
 		int value;
-		try { value = (hasOwnValue() ? varbitReader : varpReader).applyAsInt(variable); }
-		catch (RuntimeException unavailable) { return null; }
+		try
+		{
+			value = (hasOwnValue() ? varbitReader : varpReader).applyAsInt(variable);
+		}
+		catch (RuntimeException unavailable)
+		{
+			return null;
+		}
 		if (hasOwnValue())
 		{
-			if (value < 0 || value > finished) return null;
+			if (value < 0 || value > finished)
+			{
+				return null;
+			}
 			return value == finished;
 		}
 		// Every 32-bit word is valid, including -1 with all tasks complete.

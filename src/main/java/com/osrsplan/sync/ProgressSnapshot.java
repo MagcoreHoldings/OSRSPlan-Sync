@@ -35,7 +35,9 @@ final class ProgressSnapshot
 
 	static Optional<ProgressSnapshot> read(ToIntFunction<Skill> experience, Function<Quest, QuestState> state, long observedAt)
 	{
-		IntUnaryOperator unavailable = id -> { throw new IllegalStateException("No task reader"); };
+		IntUnaryOperator unavailable = id -> {
+			throw new IllegalStateException("No task reader");
+		};
 		return read(experience, state, unavailable, unavailable, observedAt, ProgressMapping.ACTIVE);
 	}
 
@@ -48,9 +50,18 @@ final class ProgressSnapshot
 		for (Skill skill : ProgressMapping.SKILLS)
 		{
 			int xp;
-			try { xp = experience.applyAsInt(skill); }
-			catch (RuntimeException unavailable) { return Optional.empty(); }
-			if (xp < 0 || xp > 200_000_000) return Optional.empty();
+			try
+			{
+				xp = experience.applyAsInt(skill);
+			}
+			catch (RuntimeException unavailable)
+			{
+				return Optional.empty();
+			}
+			if (xp < 0 || xp > 200_000_000)
+			{
+				return Optional.empty();
+			}
 			initialized |= xp != 0;
 			levels.put(skill, Math.min(Experience.MAX_REAL_LEVEL, Experience.getLevelForXp(xp)));
 			JsonObject entry = new JsonObject();
@@ -58,7 +69,10 @@ final class ProgressSnapshot
 			entry.addProperty("xp", xp);
 			skills.add(entry);
 		}
-		if (!initialized) return Optional.empty();
+		if (!initialized)
+		{
+			return Optional.empty();
+		}
 
 		JsonObject values = new JsonObject();
 		values.addProperty("schema", 1);
@@ -75,7 +89,10 @@ final class ProgressSnapshot
 		JsonObject unread = section(new JsonArray(), false);
 		values.add("diaries", loaded ? diaries : unread);
 		values.add("combat", loaded ? combat : unread);
-		if (mapping.facts != null) values.add("facts", loaded ? mapping.facts.read(combatLevel(levels), varbits, varps) : unread);
+		if (mapping.facts != null)
+		{
+			values.add("facts", loaded ? mapping.facts.read(combatLevel(levels), varbits, varps) : unread);
+		}
 		return Optional.of(new ProgressSnapshot(values, observedAt, loaded));
 	}
 
@@ -89,7 +106,12 @@ final class ProgressSnapshot
 	private static boolean begun(JsonObject section, String field, String untouched)
 	{
 		for (JsonElement entry : section.getAsJsonArray("entries"))
-			if (!entry.getAsJsonObject().get(field).getAsString().equals(untouched)) return true;
+		{
+			if (!entry.getAsJsonObject().get(field).getAsString().equals(untouched))
+			{
+				return true;
+			}
+		}
 		return false;
 	}
 
@@ -99,18 +121,37 @@ final class ProgressSnapshot
 		for (int id : ids)
 		{
 			Quest quest = ProgressMapping.quest(id);
-			if (quest == null) continue;
+			if (quest == null)
+			{
+				continue;
+			}
 			QuestState state;
-			try { state = read.apply(quest); }
-			catch (RuntimeException unavailable) { continue; }
-			if (state == null) continue;
+			try
+			{
+				state = read.apply(quest);
+			}
+			catch (RuntimeException unavailable)
+			{
+				continue;
+			}
+			if (state == null)
+			{
+				continue;
+			}
 			String value;
 			switch (state)
 			{
-				case FINISHED: value = "finished"; break;
-				case IN_PROGRESS: value = "in_progress"; break;
-				case NOT_STARTED: value = "not_started"; break;
-				default: continue;
+				case FINISHED:
+					value = "finished";
+					break;
+				case IN_PROGRESS:
+					value = "in_progress";
+					break;
+				case NOT_STARTED:
+					value = "not_started";
+					break;
+				default:
+					continue;
 			}
 			JsonObject entry = new JsonObject();
 			entry.addProperty("id", Integer.toString(quest.getId()));

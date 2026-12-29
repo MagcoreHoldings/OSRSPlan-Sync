@@ -11,9 +11,12 @@ import static org.junit.Assert.*;
 
 public class PairingTest extends Fixture
 {
-	@Test public void nothingBeforeConnect()
+	@Test
+	public void nothingBeforeConnect()
 	{
-		OsrsplanSyncConfig defaults = new OsrsplanSyncConfig() {};
+		OsrsplanSyncConfig defaults = new OsrsplanSyncConfig()
+		{
+		};
 		assertFalse(defaults.enableGeSync());
 		assertFalse(defaults.enableProgressSync());
 		sync.configure(defaults, true);
@@ -33,7 +36,8 @@ public class PairingTest extends Fixture
 		assertEquals(CLIENT + "&scope=ge%3Awrite&consent_version=offers-xp24-v2", last().body);
 	}
 
-	@Test public void exactFormsAndOneChallenge()
+	@Test
+	public void exactFormsAndOneChallenge()
 	{
 		start();
 		assertEquals(CLIENT + "&scope=ge%3Awrite%20progress%3Awrite&consent_version=offers-xp24-v2", last().body);
@@ -55,15 +59,22 @@ public class PairingTest extends Fixture
 		assertEquals(2, calls.size());
 	}
 
-	@Test public void loopbackOnly()
+	@Test
+	public void loopbackOnly()
 	{
 		assertEquals("https://osrsplan.com", ApiOrigin.PRODUCTION.base);
 		assertEquals("https://127.0.0.1:9000", ApiOrigin.forLocalTest(URI.create("https://127.0.0.1:9000")).base);
 		for (String uri : List.of("http://localhost:80", "https://localhost", "https://localhost:0", "https://localhost:65536",
 			"https://user@localhost:443", "https://osrsplan.com:8443", "https://127.0.0.2:81", BASE + "/", BASE + "?x", BASE + "#"))
 		{
-			try { ApiOrigin.forLocalTest(URI.create(uri)); fail(uri); }
-			catch (IllegalArgumentException expected) { }
+			try
+			{
+				ApiOrigin.forLocalTest(URI.create(uri));
+				fail(uri);
+			}
+			catch (IllegalArgumentException expected)
+			{
+			}
 		}
 	}
 
@@ -81,7 +92,8 @@ public class PairingTest extends Fixture
 		assertEquals(1, f.calls.size());
 	}
 
-	@Test public void rejectsUntrustedLinks()
+	@Test
+	public void rejectsUntrustedLinks()
 	{
 		for (String value : List.of(LINK.replace("localhost", "localhost.invalid"), LINK.replace("https:", "http:"),
 			LINK.replace("8443", "8444"), LINK.replace("localhost", "user@localhost"), LINK.replace("#", "/#"),
@@ -110,7 +122,8 @@ public class PairingTest extends Fixture
 		assertEquals(count + 1, calls.size());
 	}
 
-	@Test public void slowDownAndTimeoutBackoff()
+	@Test
+	public void slowDownAndTimeoutBackoff()
 	{
 		start();
 		next(5);
@@ -141,7 +154,8 @@ public class PairingTest extends Fixture
 		assertEquals(before, calls.size());
 	}
 
-	@Test public void deadlineStartsWithRequestAndFencesLateApproval()
+	@Test
+	public void deadlineStartsWithRequestAndFencesLateApproval()
 	{
 		select(false, true);
 		sync.connect();
@@ -157,7 +171,8 @@ public class PairingTest extends Fixture
 		assertTrue(tasks.isEmpty());
 	}
 
-	@Test public void terminalErrorsNeverRestart()
+	@Test
+	public void terminalErrorsNeverRestart()
 	{
 		for (String error : List.of("access_denied", "expired_token", "invalid_grant", "invalid_client", "invalid_scope", "other"))
 		{
@@ -172,7 +187,8 @@ public class PairingTest extends Fixture
 		}
 	}
 
-	@Test public void cancelFencesLateCallbacksAcrossReconnect()
+	@Test
+	public void cancelFencesLateCallbacksAcrossReconnect()
 	{
 		start();
 		next(5);
@@ -194,7 +210,8 @@ public class PairingTest extends Fixture
 		assertTrue(tasks.isEmpty());
 	}
 
-	@Test public void contextChangesCancelChallenges()
+	@Test
+	public void contextChangesCancelChallenges()
 	{
 		for (CharacterBindingGuard changed : List.of(new CharacterBindingGuard(GameState.HOPPING, HASH, Set.of()),
 			new CharacterBindingGuard(GameState.LOGIN_SCREEN, HASH, Set.of()), new CharacterBindingGuard(GameState.LOGGED_IN, HASH + 1, Set.of()),
@@ -216,9 +233,13 @@ public class PairingTest extends Fixture
 	private static final String LINK_KEY = OsrsplanSyncConfig.LINK;
 	private static final CharacterBindingGuard LOGGED_OUT = new CharacterBindingGuard(GameState.LOGIN_SCREEN, -1L, Set.of());
 
-	private void refresh() { swing(link::refresh); }
+	private void refresh()
+	{
+		swing(link::refresh);
+	}
 
-	@Test public void tickOpensPanelTurnsBothOnAndConnects()
+	@Test
+	public void tickOpensPanelTurnsBothOnAndConnects()
 	{
 		click(LINK_KEY, true);
 		assertEquals(1, opened);
@@ -233,7 +254,8 @@ public class PairingTest extends Fixture
 		assertEquals(2, writes);
 	}
 
-	@Test public void tickAsksOnlyForTheOptionAlreadyOn()
+	@Test
+	public void tickAsksOnlyForTheOptionAlreadyOn()
 	{
 		for (String key : List.of(OsrsplanSyncConfig.GE, OsrsplanSyncConfig.PROGRESS))
 		{
@@ -248,7 +270,8 @@ public class PairingTest extends Fixture
 		}
 	}
 
-	@Test public void optionOpensThePanelOnlyWhenTurnedOnWithoutALink()
+	@Test
+	public void optionOpensThePanelOnlyWhenTurnedOnWithoutALink()
 	{
 		click(OsrsplanSyncConfig.GE, true);
 		click(OsrsplanSyncConfig.GE, false);
@@ -264,7 +287,8 @@ public class PairingTest extends Fixture
 		assertEquals(CONNECTED, sync.view().status);
 	}
 
-	@Test public void tickBeforeLoginStartsOnceInGame()
+	@Test
+	public void tickBeforeLoginStartsOnceInGame()
 	{
 		CharacterBindingGuard inGame = local;
 		local = LOGGED_OUT;
@@ -290,7 +314,8 @@ public class PairingTest extends Fixture
 		assertEquals(1, links.size());
 	}
 
-	@Test public void waitingForLoginEndsWithTheTickCancelOrOptions()
+	@Test
+	public void waitingForLoginEndsWithTheTickCancelOrOptions()
 	{
 		for (int way = 0; way < 3; way++)
 		{
@@ -298,8 +323,14 @@ public class PairingTest extends Fixture
 			CharacterBindingGuard inGame = f.local;
 			f.local = LOGGED_OUT;
 			f.click(LINK_KEY, true);
-			if (way == 0) f.click(LINK_KEY, false);
-			else if (way == 1) swing(f.link::disconnect);
+			if (way == 0)
+			{
+				f.click(LINK_KEY, false);
+			}
+			else if (way == 1)
+			{
+				swing(f.link::disconnect);
+			}
 			else
 			{
 				f.click(OsrsplanSyncConfig.GE, false);
@@ -313,7 +344,8 @@ public class PairingTest extends Fixture
 		}
 	}
 
-	@Test public void untickingDisconnectsOnce()
+	@Test
+	public void untickingDisconnectsOnce()
 	{
 		click(LINK_KEY, true);
 		last().respond(200, CHALLENGE);
@@ -355,7 +387,8 @@ public class PairingTest extends Fixture
 		assertEquals(links, f.links.size());
 	}
 
-	@Test public void tickGoesOffWhenTheLinkEnds()
+	@Test
+	public void tickGoesOffWhenTheLinkEnds()
 	{
 		assertTickCleared(ticked("{\"error\":\"access_denied\"}", 400));
 		assertTickCleared(ticked("{\"error\":\"expired_token\"}", 400));
@@ -383,7 +416,8 @@ public class PairingTest extends Fixture
 		assertTickCleared(closed);
 	}
 
-	@Test public void pausedLinkKeepsTheTick()
+	@Test
+	public void pausedLinkKeepsTheTick()
 	{
 		Fixture f = ticked(token("A", "R", "ge:write progress:write"), 200);
 		f.sync.pause();
@@ -395,7 +429,8 @@ public class PairingTest extends Fixture
 		assertTrue(f.on(LINK_KEY));
 	}
 
-	@Test public void savedTickNeverStartsAnything()
+	@Test
+	public void savedTickNeverStartsAnything()
 	{
 		for (boolean options : new boolean[]{false, true})
 		{
@@ -424,7 +459,8 @@ public class PairingTest extends Fixture
 		assertEquals(CONNECTED, linked.sync.view().status);
 	}
 
-	@Test public void unsupportedWorldEndsTheTickWithAReason()
+	@Test
+	public void unsupportedWorldEndsTheTickWithAReason()
 	{
 		local = new CharacterBindingGuard(GameState.LOGGED_IN, HASH, Set.of(WorldType.SEASONAL));
 		click(LINK_KEY, true);

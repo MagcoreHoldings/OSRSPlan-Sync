@@ -31,7 +31,10 @@ final class LinkSetting
 	}
 
 	/** Connect was chosen, but no character is logged in yet. */
-	synchronized boolean waiting() { return waiting; }
+	synchronized boolean waiting()
+	{
+		return waiting;
+	}
 
 	private synchronized boolean busy()
 	{
@@ -39,7 +42,10 @@ final class LinkSetting
 		return waiting || (status != Status.IDLE && status != Status.DISCONNECTED);
 	}
 
-	private boolean active() { return busy() || sync.view().linked; }
+	private boolean active()
+	{
+		return busy() || sync.view().linked;
+	}
 
 	/**
 	 * Makes the tick show the truth: whether this character is linked or, at the login screen, whether any character is linked on
@@ -47,25 +53,43 @@ final class LinkSetting
 	 */
 	void refresh()
 	{
-		if (!sync.view().counted) return;
+		if (!sync.view().counted)
+		{
+			return;
+		}
 		boolean active = active();
-		if (config.linkToOsrsplan() != active) write(OsrsplanSyncConfig.LINK, active);
+		if (config.linkToOsrsplan() != active)
+		{
+			write(OsrsplanSyncConfig.LINK, active);
+		}
 	}
 
 	private void write(String key, boolean value)
 	{
 		writing = true;
-		try { store.accept(key, value); }
-		finally { writing = false; }
+		try
+		{
+			store.accept(key, value);
+		}
+		finally
+		{
+			writing = false;
+		}
 	}
 
 	void changed(ConfigChanged event)
 	{
 		sync.configure(config, SwingUtilities.isEventDispatchThread());
-		if (Scope.selected(config).isEmpty()) stopWaiting();
+		if (Scope.selected(config).isEmpty())
+		{
+			stopWaiting();
+		}
 		// The settings page changes options on the Swing thread. A profile change arrives on another thread,
 		// and a tick saved in that profile is not a request to link.
-		if (!SwingUtilities.isEventDispatchThread() || writing) return;
+		if (!SwingUtilities.isEventDispatchThread() || writing)
+		{
+			return;
+		}
 		if (event.getKey().equals(OsrsplanSyncConfig.LINK))
 		{
 			if (config.linkToOsrsplan())
@@ -73,20 +97,32 @@ final class LinkSetting
 				openPanel.run();
 				connect();
 			}
-			else disconnect();
+			else
+			{
+				disconnect();
+			}
 		}
-		else if ("true".equals(event.getNewValue()) && !active()) openPanel.run();
+		else if ("true".equals(event.getNewValue()) && !active())
+		{
+			openPanel.run();
+		}
 	}
 
 	void connect()
 	{
-		if (busy()) return;
+		if (busy())
+		{
+			return;
+		}
 		if (Scope.selected(config).isEmpty())
 		{
 			write(OsrsplanSyncConfig.GE, true);
 			write(OsrsplanSyncConfig.PROGRESS, true);
 		}
-		synchronized (this) { waiting = true; }
+		synchronized (this)
+		{
+			waiting = true;
+		}
 		clientThread.accept(this::startWhenInGame);
 		refresh();
 	}
@@ -94,12 +130,18 @@ final class LinkSetting
 	/** Call on the client thread. */
 	synchronized void startWhenInGame()
 	{
-		if (!waiting || !context.get().inGame()) return;
+		if (!waiting || !context.get().inGame())
+		{
+			return;
+		}
 		waiting = false;
 		sync.connect();
 	}
 
-	private synchronized void stopWaiting() { waiting = false; }
+	private synchronized void stopWaiting()
+	{
+		waiting = false;
+	}
 
 	/** Stops a link that is still being made. */
 	void cancel()
@@ -108,7 +150,10 @@ final class LinkSetting
 		{
 			Status status = sync.view().status;
 			waiting = false;
-			if (status == Status.STARTING || status == Status.WAITING) sync.disconnect();
+			if (status == Status.STARTING || status == Status.WAITING)
+			{
+				sync.disconnect();
+			}
 		}
 		refresh();
 	}
@@ -122,8 +167,14 @@ final class LinkSetting
 			return;
 		}
 		PairingCoordinator.View view = sync.view();
-		if (view.linked && view.loginScreen) sync.disconnectAll();
-		else if (busy()) sync.disconnect();
+		if (view.linked && view.loginScreen)
+		{
+			sync.disconnectAll();
+		}
+		else if (busy())
+		{
+			sync.disconnect();
+		}
 		refresh();
 	}
 

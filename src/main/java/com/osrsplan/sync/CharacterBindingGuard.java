@@ -24,29 +24,65 @@ final class CharacterBindingGuard
 		pvp = types != null && types.contains(WorldType.PVP);
 		market = types == null || !SUPPORTED.containsAll(types) ? null
 			: types.contains(WorldType.HARDCORE_MAIN) ? "hardcore" : "main";
-		if (state == GameState.HOPPING) invalid = Reason.HOP;
-		else if (state == GameState.LOGIN_SCREEN) invalid = Reason.LOGOUT;
-		else if (accountHash == -1L || (!loggedIn && state != GameState.LOADING)) invalid = Reason.UNKNOWN;
-		else if (market == null) invalid = Reason.ECONOMY;
-		else invalid = null;
+		if (state == GameState.HOPPING)
+		{
+			invalid = Reason.HOP;
+		}
+		else if (state == GameState.LOGIN_SCREEN)
+		{
+			invalid = Reason.LOGOUT;
+		}
+		else if (accountHash == -1L || (!loggedIn && state != GameState.LOADING))
+		{
+			invalid = Reason.UNKNOWN;
+		}
+		else if (market == null)
+		{
+			invalid = Reason.ECONOMY;
+		}
+		else
+		{
+			invalid = null;
+		}
 	}
 
 	/** A character in the game on a world that can be used. */
-	boolean ready() { return loggedIn && invalid == null; }
+	boolean ready()
+	{
+		return loggedIn && invalid == null;
+	}
 
 	/** Names the file of this character's link on this market. The account hash cannot be read back from it. */
-	String linkName() { return ByteString.encodeUtf8(accountHash + ":" + market).sha256().hex(); }
+	String linkName()
+	{
+		return ByteString.encodeUtf8(accountHash + ":" + market).sha256().hex();
+	}
 
 	/** False at the login screen, and while the game has not said which character this is. */
-	boolean known() { return invalid != Reason.LOGOUT && invalid != Reason.UNKNOWN; }
+	boolean known()
+	{
+		return invalid != Reason.LOGOUT && invalid != Reason.UNKNOWN;
+	}
 
-	boolean inGame() { return loggedIn && accountHash != -1L; }
+	boolean inGame()
+	{
+		return loggedIn && accountHash != -1L;
+	}
 
 	Reason mismatch(CharacterBindingGuard now)
 	{
-		if (now.invalid != null) return now.invalid;
-		if (invalid != null) return invalid;
-		if (accountHash != now.accountHash) return Reason.CHARACTER;
+		if (now.invalid != null)
+		{
+			return now.invalid;
+		}
+		if (invalid != null)
+		{
+			return invalid;
+		}
+		if (accountHash != now.accountHash)
+		{
+			return Reason.CHARACTER;
+		}
 		return market.equals(now.market) ? null : Reason.ECONOMY;
 	}
 }

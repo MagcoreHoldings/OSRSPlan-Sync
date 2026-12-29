@@ -13,18 +13,30 @@ final class TaskCrosswalk
 
 	TaskCrosswalk(boolean fullDomain, TaskEvidence... evidence)
 	{
-		if (evidence == null || evidence.length > 4096) throw new IllegalArgumentException("Invalid task list");
+		if (evidence == null || evidence.length > 4096)
+		{
+			throw new IllegalArgumentException("Invalid task list");
+		}
 		TreeMap<Long, TaskEvidence> ordered = new TreeMap<>();
 		for (TaskEvidence rule : evidence)
 		{
-			if (rule == null) throw new IllegalArgumentException("Missing task evidence");
-			if (ordered.put(Long.parseLong(rule.id), rule) != null) throw new IllegalArgumentException("Duplicate task");
+			if (rule == null)
+			{
+				throw new IllegalArgumentException("Missing task evidence");
+			}
+			if (ordered.put(Long.parseLong(rule.id), rule) != null)
+			{
+				throw new IllegalArgumentException("Duplicate task");
+			}
 		}
 		this.fullDomain = fullDomain;
 		rules = List.copyOf(ordered.values());
 	}
 
-	int size() { return rules.size(); }
+	int size()
+	{
+		return rules.size();
+	}
 
 	JsonObject read(IntUnaryOperator varbitReader, IntUnaryOperator varpReader)
 	{
@@ -32,7 +44,10 @@ final class TaskCrosswalk
 		for (TaskEvidence rule : rules)
 		{
 			Boolean complete = rule.read(varbitReader, varpReader);
-			if (complete == null) continue;
+			if (complete == null)
+			{
+				continue;
+			}
 			JsonObject entry = new JsonObject();
 			entry.addProperty("id", rule.id);
 			entry.addProperty("complete", complete);

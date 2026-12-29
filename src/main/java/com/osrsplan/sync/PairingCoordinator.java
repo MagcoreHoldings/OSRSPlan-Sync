@@ -34,7 +34,10 @@ final class PairingCoordinator implements SyncTransport
 		LINKED("Linked, connecting"), CONNECTED("Connected"), PAUSED("Paused"), AWAY("Waiting for you to log in"),
 		DISCONNECTED("Disconnected");
 		final String label;
-		Status(String label) { this.label = label; }
+		Status(String label)
+		{
+			this.label = label;
+		}
 	}
 
 	static final class View
@@ -151,8 +154,14 @@ final class PairingCoordinator implements SyncTransport
 	private void count()
 	{
 		boolean any;
-		try { any = !store.names().isEmpty(); }
-		catch (IOException unreadable) { any = false; }
+		try
+		{
+			any = !store.names().isEmpty();
+		}
+		catch (IOException unreadable)
+		{
+			any = false;
+		}
 		synchronized (this)
 		{
 			anySaved = any;
@@ -160,9 +169,16 @@ final class PairingCoordinator implements SyncTransport
 		}
 	}
 
-	synchronized View view() { return new View(this); }
+	synchronized View view()
+	{
+		return new View(this);
+	}
 
-	@Override public synchronized void register(SyncQueueGuard queue) { queues.add(queue); }
+	@Override
+	public synchronized void register(SyncQueueGuard queue)
+	{
+		queues.add(queue);
+	}
 
 	synchronized void attachProgress(ProgressCollector collector)
 	{
@@ -178,39 +194,67 @@ final class PairingCoordinator implements SyncTransport
 
 	synchronized void offerChanged(GrandExchangeOfferChanged event)
 	{
-		if (ge != null) ge.changed(event);
+		if (ge != null)
+		{
+			ge.changed(event);
+		}
 	}
 
 	synchronized void retryGe()
 	{
 		if (ge != null && state != null && ge.retryAvailable())
-			onClient(generation.get(), () -> { if (ge != null && !geBlocked) ge.retry(); });
+		{
+			onClient(generation.get(), () -> {
+				if (ge != null && !geBlocked)
+				{
+					ge.retry();
+				}
+			});
+		}
 	}
 
-	private boolean sendsProgress() { return progress != null && state != null && allowed.contains(Scope.PROGRESS); }
+	private boolean sendsProgress()
+	{
+		return progress != null && state != null && allowed.contains(Scope.PROGRESS);
+	}
 
 	/** The player asked for an upload of the present progress. */
 	synchronized void syncProgress()
 	{
-		if (sendsProgress()) progress.ask();
+		if (sendsProgress())
+		{
+			progress.ask();
+		}
 	}
 
 	synchronized void gameTick()
 	{
 		contextChanged();
-		if (progress != null) progress.tick();
-		if (ge != null) ge.tick();
+		if (progress != null)
+		{
+			progress.tick();
+		}
+		if (ge != null)
+		{
+			ge.tick();
+		}
 	}
 
 	/** A choice of the player also takes the permission from the link. Another RuneLite profile only stops or starts it here. */
 	synchronized void configure(OsrsplanSyncConfig config, boolean player)
 	{
 		Set<Scope> next = Scope.selected(config), before = enabled;
-		if (closed || next.equals(enabled)) return;
+		if (closed || next.equals(enabled))
+		{
+			return;
+		}
 		enabled = next;
 		if (saved == null)
 		{
-			if (binding != null || status == Status.STARTING) disconnect();
+			if (binding != null || status == Status.STARTING)
+			{
+				disconnect();
+			}
 			return;
 		}
 		if (player)
@@ -223,28 +267,55 @@ final class PairingCoordinator implements SyncTransport
 			}
 		}
 		allow();
-		if (status == Status.AWAY) return;
-		if (state == null) proceed();
-		else if (session != null && !granted.equals(session.effectiveScope)) requestRefresh();
+		if (status == Status.AWAY)
+		{
+			return;
+		}
+		if (state == null)
+		{
+			proceed();
+		}
+		else if (session != null && !granted.equals(session.effectiveScope))
+		{
+			requestRefresh();
+		}
 	}
 
 	/** Brings what is sent in line with the link and the settings. */
 	private void allow()
 	{
-		if (session == null) return;
+		if (session == null)
+		{
+			return;
+		}
 		Set<Scope> keep = granted.stream().filter(enabled::contains).collect(Collectors.toUnmodifiableSet());
-		if (keep.equals(allowed)) return;
+		if (keep.equals(allowed))
+		{
+			return;
+		}
 		allowed = keep;
 		cancelUploads(keep);
 		queues.forEach(q -> q.onScopeNarrowed(keep));
-		if (state == null) return;
-		if (keep.isEmpty()) suspend(Reason.PAUSE);
-		else state = new SyncSessionState(session.market, allowed, state.epoch, file);
+		if (state == null)
+		{
+			return;
+		}
+		if (keep.isEmpty())
+		{
+			suspend(Reason.PAUSE);
+		}
+		else
+		{
+			state = new SyncSessionState(session.market, allowed, state.epoch, file);
+		}
 	}
 
 	synchronized void connect()
 	{
-		if (closed || enabled.isEmpty() || binding != null || status == Status.STARTING) return;
+		if (closed || enabled.isEmpty() || binding != null || status == Status.STARTING)
+		{
+			return;
+		}
 		long id = generation.incrementAndGet();
 		status = Status.STARTING;
 		note = "";
@@ -256,11 +327,17 @@ final class PairingCoordinator implements SyncTransport
 	{
 		if (!current(id) || !requested.equals(enabled))
 		{
-			if (current(id)) reset("Permissions changed. Connect again.");
+			if (current(id))
+			{
+				reset("Permissions changed. Connect again.");
+			}
 			return;
 		}
 		binding = context.get();
-		if (!validContext(binding)) return;
+		if (!validContext(binding))
+		{
+			return;
+		}
 		if (!binding.loggedIn)
 		{
 			reset("Wait for the map to load, then connect again.");
@@ -268,10 +345,24 @@ final class PairingCoordinator implements SyncTransport
 		}
 		// This computer may have a link for this character already. A second one would leave the first behind on OSRSPlan.
 		look(binding, link -> {
-			if (!current(id)) return;
-			if (link != null) adopt(link);
-			else pair(id, requested);
-		}, () -> { if (current(id)) reset("The link on this computer cannot be read. Connect again later."); });
+			if (!current(id))
+			{
+				return;
+			}
+			if (link != null)
+			{
+				adopt(link);
+			}
+			else
+			{
+				pair(id, requested);
+			}
+		}, () -> {
+			if (current(id))
+			{
+				reset("The link on this computer cannot be read. Connect again later.");
+			}
+		});
 	}
 
 	private void pair(long id, Set<Scope> requested)
@@ -290,13 +381,25 @@ final class PairingCoordinator implements SyncTransport
 		disk.execute(() -> {
 			LinkStore.Link link = null;
 			boolean read = true;
-			try { link = store.load(name); }
-			catch (IOException error) { read = false; }
+			try
+			{
+				link = store.load(name);
+			}
+			catch (IOException error)
+			{
+				read = false;
+			}
 			synchronized (this)
 			{
-				if (closed || ticket != looks) return;
+				if (closed || ticket != looks)
+				{
+					return;
+				}
 				looking = false;
-				if (!read) unreadable.run();
+				if (!read)
+				{
+					unreadable.run();
+				}
 				else
 				{
 					written = link;
@@ -327,10 +430,19 @@ final class PairingCoordinator implements SyncTransport
 	/** Client thread, with a character in the game that nothing is known about yet. */
 	private void meet(CharacterBindingGuard now)
 	{
-		if (!now.ready() || looking || timer.now() < lookAgainAt || (unlinked != null && unlinked.mismatch(now) == null)) return;
+		if (!now.ready() || looking || timer.now() < lookAgainAt || (unlinked != null && unlinked.mismatch(now) == null))
+		{
+			return;
+		}
 		look(now, link -> {
-			if (binding != null || status == Status.STARTING) return;
-			if (link == null) unlinked = now;
+			if (binding != null || status == Status.STARTING)
+			{
+				return;
+			}
+			if (link == null)
+			{
+				unlinked = now;
+			}
 			else
 			{
 				binding = now;
@@ -342,23 +454,50 @@ final class PairingCoordinator implements SyncTransport
 	/** The same character is back. Another client on this computer may have renewed or ended the link meanwhile. */
 	private void welcome(CharacterBindingGuard now)
 	{
-		if (looking || timer.now() < lookAgainAt) return;
+		if (looking || timer.now() < lookAgainAt)
+		{
+			return;
+		}
 		boolean onDisk = written != null;
 		look(now, link -> {
-			if (status != Status.AWAY) return;
-			if (link == null && onDisk) reset("This character is no longer linked on this computer.");
-			else if (link == null || link.equals(saved)) proceed();
-			else adopt(link);
+			if (status != Status.AWAY)
+			{
+				return;
+			}
+			if (link == null && onDisk)
+			{
+				reset("This character is no longer linked on this computer.");
+			}
+			else if (link == null || link.equals(saved))
+			{
+				proceed();
+			}
+			else
+			{
+				adopt(link);
+			}
 		}, () -> lookAgainAt = timer.now() + 10_000);
 	}
 
 	/** Goes on with the link as far as the player and the settings want it. */
 	private void proceed()
 	{
-		if (saved == null) return;
-		if (session != null) allow();
-		if (paused || enabled.isEmpty() || (session != null && allowed.isEmpty())) status = Status.PAUSED;
-		else if (session != null) activate();
+		if (saved == null)
+		{
+			return;
+		}
+		if (session != null)
+		{
+			allow();
+		}
+		if (paused || enabled.isEmpty() || (session != null && allowed.isEmpty()))
+		{
+			status = Status.PAUSED;
+		}
+		else if (session != null)
+		{
+			activate();
+		}
 		else
 		{
 			status = Status.LINKED;
@@ -366,15 +505,24 @@ final class PairingCoordinator implements SyncTransport
 		}
 	}
 
-	private boolean current(long id) { return !closed && generation.get() == id; }
+	private boolean current(long id)
+	{
+		return !closed && generation.get() == id;
+	}
 
 	private void onClient(long id, Runnable work)
 	{
-		if (generation.get() != id) return;
+		if (generation.get() != id)
+		{
+			return;
+		}
 		clientThread.accept(() -> {
 			synchronized (this)
 			{
-				if (current(id) && validContext()) work.run();
+				if (current(id) && validContext())
+				{
+					work.run();
+				}
 			}
 		});
 	}
@@ -382,7 +530,11 @@ final class PairingCoordinator implements SyncTransport
 	private void issued(long id, Reply reply)
 	{
 		pairing = null;
-		if (timer.now() >= deadline) { expire(id); return; }
+		if (timer.now() >= deadline)
+		{
+			expire(id);
+			return;
+		}
 		if (reply.status != 200)
 		{
 			reset(reply.status == 429 ? "Too many requests. Try again later." : "Cannot get a code. Connect again later.");
@@ -391,9 +543,15 @@ final class PairingCoordinator implements SyncTransport
 		try
 		{
 			Map<String, String> f = api.fields(reply);
-			if (f.size() != 6 || !"600".equals(f.get("expires_in"))) throw new IllegalArgumentException();
+			if (f.size() != 6 || !"600".equals(f.get("expires_in")))
+			{
+				throw new IllegalArgumentException();
+			}
 			interval = Integer.parseInt(f.get("interval"));
-			if (interval < 5 || interval > 605) throw new IllegalArgumentException();
+			if (interval < 5 || interval > 605)
+			{
+				throw new IllegalArgumentException();
+			}
 			String code = f.getOrDefault("user_code", "");
 			complete = api.origin.verify(code, f.getOrDefault("verification_uri", ""), f.getOrDefault("verification_uri_complete", ""));
 			device = DeviceAuthClient.secret(f, "device_code");
@@ -411,12 +569,18 @@ final class PairingCoordinator implements SyncTransport
 
 	synchronized void openBrowser()
 	{
-		if (status == Status.WAITING && timer.now() < deadline) browser.open(complete);
+		if (status == Status.WAITING && timer.now() < deadline)
+		{
+			browser.open(complete);
+		}
 	}
 
 	synchronized void openExchange()
 	{
-		if (saved != null) browser.open(api.origin.base + "/ge");
+		if (saved != null)
+		{
+			browser.open(api.origin.base + "/ge");
+		}
 	}
 
 	private void schedulePoll(long id, int seconds)
@@ -427,7 +591,11 @@ final class PairingCoordinator implements SyncTransport
 		{
 			cancelPoll = timer.after(delay, () -> onClient(id, () -> {
 				cancelPoll = null;
-				if (timer.now() >= deadline) { expire(id); return; }
+				if (timer.now() >= deadline)
+				{
+					expire(id);
+					return;
+				}
 				pairing = api.poll(device, reply -> onClient(id, () -> polled(id, reply)));
 			}));
 		}
@@ -449,15 +617,23 @@ final class PairingCoordinator implements SyncTransport
 		{
 			if (retryAfter.matches("[0-9]+"))
 			{
-				try { return Integer.parseInt(retryAfter); }
-				catch (NumberFormatException tooLong) { return Integer.MAX_VALUE; }
+				try
+				{
+					return Integer.parseInt(retryAfter);
+				}
+				catch (NumberFormatException tooLong)
+				{
+					return Integer.MAX_VALUE;
+				}
 			}
 			try
 			{
 				Instant until = ZonedDateTime.parse(retryAfter, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
 				return (int) Math.min(Integer.MAX_VALUE, Math.max(0, until.getEpochSecond() - now.getEpochSecond()));
 			}
-			catch (DateTimeParseException ignored) { }
+			catch (DateTimeParseException ignored)
+			{
+			}
 		}
 		return Math.min(600, fallback);
 	}
@@ -465,7 +641,11 @@ final class PairingCoordinator implements SyncTransport
 	private void polled(long id, Reply reply)
 	{
 		pairing = null;
-		if (timer.now() >= deadline) { expire(id); return; }
+		if (timer.now() >= deadline)
+		{
+			expire(id);
+			return;
+		}
 		if (reply.status == 0 || reply.status == 429 || reply.status == 503)
 		{
 			schedulePoll(id, backoff(reply.retryAfter));
@@ -487,7 +667,10 @@ final class PairingCoordinator implements SyncTransport
 				clearPairing();
 				generation.incrementAndGet();
 				file = binding.linkName();
-				if (progress != null) progress.linked(file);
+				if (progress != null)
+				{
+					progress.linked(file);
+				}
 				saved = new LinkStore.Link(tokens.refreshToken, null);
 				anySaved = true;
 				paused = false;
@@ -503,31 +686,56 @@ final class PairingCoordinator implements SyncTransport
 				{
 					case "slow_down":
 						int server = Integer.parseInt(fields.getOrDefault("interval", "5"));
-						if (server < 5 || server > 605) throw new IllegalArgumentException();
+						if (server < 5 || server > 605)
+						{
+							throw new IllegalArgumentException();
+						}
 						interval = Math.max(server, interval + 5);
 						schedulePoll(id, interval);
 						return;
-					case "authorization_pending": schedulePoll(id, interval); return;
-					case "access_denied": reset("Approval declined. Connect to try again."); return;
-					case "expired_token": reset("Code expired. Connect again."); return;
-					default: reset("Request rejected. Connect again."); return;
+					case "authorization_pending":
+						schedulePoll(id, interval);
+						return;
+					case "access_denied":
+						reset("Approval declined. Connect to try again.");
+						return;
+					case "expired_token":
+						reset("Code expired. Connect again.");
+						return;
+					default:
+						reset("Request rejected. Connect again.");
+						return;
 				}
 			}
 		}
-		catch (IllegalArgumentException ignored) { }
+		catch (IllegalArgumentException ignored)
+		{
+		}
 		reset("Check your selected world and permissions, then connect again.");
 	}
 
 	private synchronized void expire(long id)
 	{
-		if (current(id)) reset("Code expired. Connect again.");
+		if (current(id))
+		{
+			reset("Code expired. Connect again.");
+		}
 	}
 
 	private void clearPairing()
 	{
-		if (cancelDeadline != null) cancelDeadline.run();
-		if (cancelPoll != null) cancelPoll.run();
-		if (pairing != null) pairing.cancel();
+		if (cancelDeadline != null)
+		{
+			cancelDeadline.run();
+		}
+		if (cancelPoll != null)
+		{
+			cancelPoll.run();
+		}
+		if (pairing != null)
+		{
+			pairing.cancel();
+		}
 		cancelDeadline = cancelPoll = null;
 		pairing = null;
 		device = userCode = complete = null;
@@ -535,20 +743,35 @@ final class PairingCoordinator implements SyncTransport
 
 	synchronized void contextChanged()
 	{
-		if (closed) return;
+		if (closed)
+		{
+			return;
+		}
 		if (binding == null)
 		{
-			if (!anySaved || status == Status.STARTING) return;
+			if (!anySaved || status == Status.STARTING)
+			{
+				return;
+			}
 			CharacterBindingGuard now = context.get();
 			inGame = now.known();
-			if (!inGame) unlinked = null;
+			if (!inGame)
+			{
+				unlinked = null;
+			}
 			meet(now);
 			return;
 		}
-		if (!validContext() || loading || geBlocked) return;
+		if (!validContext() || loading || geBlocked)
+		{
+			return;
+		}
 		for (Upload upload : new ArrayList<>(uploads))
 		{
-			if (upload.scope == Scope.GE && upload.deferred) submit(upload);
+			if (upload.scope == Scope.GE && upload.deferred)
+			{
+				submit(upload);
+			}
 		}
 	}
 
@@ -564,14 +787,23 @@ final class PairingCoordinator implements SyncTransport
 		if (reason == null)
 		{
 			loading = !now.loggedIn;
-			if (ge != null && loading && allowed.contains(Scope.GE)) ge.loading();
+			if (ge != null && loading && allowed.contains(Scope.GE))
+			{
+				ge.loading();
+			}
 			if (now.pvp && !geBlocked && allowed.contains(Scope.GE))
 			{
 				cancelUploads(Set.of(Scope.PROGRESS));
-				if (ge != null) ge.onContextInvalidated(Reason.ECONOMY);
+				if (ge != null)
+				{
+					ge.onContextInvalidated(Reason.ECONOMY);
+				}
 			}
 			geBlocked = now.pvp;
-			if (status == Status.AWAY && now.loggedIn) welcome(now);
+			if (status == Status.AWAY && now.loggedIn)
+			{
+				welcome(now);
+			}
 			return true;
 		}
 		if (saved == null)
@@ -579,11 +811,17 @@ final class PairingCoordinator implements SyncTransport
 			String challenge = device;
 			reset("Sign in on the same character and a supported world, then connect again.");
 			queues.forEach(q -> q.onContextInvalidated(reason));
-			if (challenge != null) api.revoke(challenge, true, ok -> {});
+			if (challenge != null)
+			{
+				api.revoke(challenge, true, ok -> {});
+			}
 		}
 		else
 		{
-			if (status != Status.AWAY) suspend(reason);
+			if (status != Status.AWAY)
+			{
+				suspend(reason);
+			}
 			if (now.ready())
 			{
 				// Another character, or the other market: each has a link of its own.
@@ -605,17 +843,26 @@ final class PairingCoordinator implements SyncTransport
 
 	synchronized void pause()
 	{
-		if (status != Status.CONNECTED && status != Status.LINKED) return;
+		if (status != Status.CONNECTED && status != Status.LINKED)
+		{
+			return;
+		}
 		paused = true;
 		suspend(Reason.PAUSE);
 	}
 
 	synchronized void resume()
 	{
-		if (!paused) return;
+		if (!paused)
+		{
+			return;
+		}
 		paused = false;
 		onClient(generation.get(), () -> {
-			if (status == Status.PAUSED) proceed();
+			if (status == Status.PAUSED)
+			{
+				proceed();
+			}
 		});
 	}
 
@@ -628,14 +875,20 @@ final class PairingCoordinator implements SyncTransport
 
 	private void stopRefreshTimer()
 	{
-		if (cancelRefresh != null) cancelRefresh.run();
+		if (cancelRefresh != null)
+		{
+			cancelRefresh.run();
+		}
 		cancelRefresh = null;
 	}
 
 	private void stopRenewing()
 	{
 		stopRefreshTimer();
-		if (refreshing != null) refreshing.cancel();
+		if (refreshing != null)
+		{
+			refreshing.cancel();
+		}
 		refreshing = null;
 		renewing = false;
 	}
@@ -643,10 +896,19 @@ final class PairingCoordinator implements SyncTransport
 	private void scheduleRefresh()
 	{
 		stopRefreshTimer();
-		if (state == null || renewing) return;
+		if (state == null || renewing)
+		{
+			return;
+		}
 		long delay = session.accessExpiresAt - timer.now() - 60_000;
-		if (delay <= 0 || !granted.equals(session.effectiveScope)) requestRefresh();
-		else refreshAfter(delay);
+		if (delay <= 0 || !granted.equals(session.effectiveScope))
+		{
+			requestRefresh();
+		}
+		else
+		{
+			refreshAfter(delay);
+		}
 	}
 
 	private void refreshAfter(long delay)
@@ -655,7 +917,10 @@ final class PairingCoordinator implements SyncTransport
 		cancelRefresh = timer.after(delay, () -> onClient(id, this::requestRefresh));
 	}
 
-	private boolean wanted() { return state != null || status == Status.LINKED; }
+	private boolean wanted()
+	{
+		return state != null || status == Status.LINKED;
+	}
 
 	/**
 	 * Each key renews once. The next one is made here and saved together with the old one before OSRSPlan hears of it, so a crash
@@ -663,7 +928,10 @@ final class PairingCoordinator implements SyncTransport
 	 */
 	private void requestRefresh()
 	{
-		if (!wanted() || renewing) return;
+		if (!wanted() || renewing)
+		{
+			return;
+		}
 		stopRefreshTimer();
 		if (timer.now() < renewAt)
 		{
@@ -671,15 +939,33 @@ final class PairingCoordinator implements SyncTransport
 			return;
 		}
 		renewing = true;
-		if (saved.next == null) saved = new LinkStore.Link(saved.key, newKey());
+		if (saved.next == null)
+		{
+			saved = new LinkStore.Link(saved.key, newKey());
+		}
 		LinkStore.Link pair = saved;
 		long id = generation.get();
-		if (pair.equals(written)) renew(id, pair);
-		else write(pair, ok -> {
-			if (!current(id)) return;
-			if (ok) renew(id, pair);
-			else renewLater(NOT_WRITTEN, null);
-		});
+		if (pair.equals(written))
+		{
+			renew(id, pair);
+		}
+		else
+		{
+			write(pair, ok -> {
+				if (!current(id))
+				{
+					return;
+				}
+				if (ok)
+				{
+					renew(id, pair);
+				}
+				else
+				{
+					renewLater(NOT_WRITTEN, null);
+				}
+			});
+		}
 	}
 
 	private static String newKey()
@@ -694,11 +980,20 @@ final class PairingCoordinator implements SyncTransport
 		String name = file;
 		disk.execute(() -> {
 			boolean ok = true;
-			try { store.save(name, link); }
-			catch (IOException error) { ok = false; }
+			try
+			{
+				store.save(name, link);
+			}
+			catch (IOException error)
+			{
+				ok = false;
+			}
 			synchronized (this)
 			{
-				if (ok && name.equals(file)) written = link;
+				if (ok && name.equals(file))
+				{
+					written = link;
+				}
 				done.accept(ok);
 			}
 		});
@@ -707,7 +1002,12 @@ final class PairingCoordinator implements SyncTransport
 	private void persist()
 	{
 		long id = generation.get();
-		write(saved, ok -> { if (!ok && current(id)) note = NOT_WRITTEN; });
+		write(saved, ok -> {
+			if (!ok && current(id))
+			{
+				note = NOT_WRITTEN;
+			}
+		});
 	}
 
 	private void renew(long id, LinkStore.Link pair)
@@ -731,18 +1031,29 @@ final class PairingCoordinator implements SyncTransport
 
 	private synchronized void refreshed(long id, LinkStore.Link pair, Reply reply)
 	{
-		if (!current(id)) return;
+		if (!current(id))
+		{
+			return;
+		}
 		refreshing = null;
 		TokenSession rotated;
 		String error = "";
 		try
 		{
 			Map<String, String> fields = api.fields(reply);
-			if (reply.status == 400) error = fields.getOrDefault("error", "");
-			if (reply.status != 200) throw new IllegalArgumentException();
+			if (reply.status == 400)
+			{
+				error = fields.getOrDefault("error", "");
+			}
+			if (reply.status != 200)
+			{
+				throw new IllegalArgumentException();
+			}
 			rotated = new TokenSession(fields, timer.now(), session == null ? EVERY : session.effectiveScope, binding.market);
 			if (!rotated.refreshToken.equals(pair.next) || (session != null && rotated.accessToken.equals(session.accessToken)))
+			{
 				throw new IllegalArgumentException();
+			}
 		}
 		catch (IllegalArgumentException ex)
 		{
@@ -772,17 +1083,30 @@ final class PairingCoordinator implements SyncTransport
 			return;
 		}
 		allow();
-		if (status == Status.LINKED) proceed();
-		else scheduleRefresh();
+		if (status == Status.LINKED)
+		{
+			proceed();
+		}
+		else
+		{
+			scheduleRefresh();
+		}
 		for (Upload upload : new ArrayList<>(uploads))
 		{
-			if (upload.ticket == null) onClient(id, () -> submit(upload));
+			if (upload.ticket == null)
+			{
+				onClient(id, () -> submit(upload));
+			}
 		}
 	}
 
-	@Override public synchronized Optional<SyncSessionState> capture(Scope scope)
+	@Override
+	public synchronized Optional<SyncSessionState> capture(Scope scope)
 	{
-		if (state == null || !allowed.contains(scope)) return Optional.empty();
+		if (state == null || !allowed.contains(scope))
+		{
+			return Optional.empty();
+		}
 		CharacterBindingGuard now = context.get();
 		return validContext(now) && now.loggedIn && (scope != Scope.GE || !geBlocked) ? Optional.of(state) : Optional.empty();
 	}
@@ -803,14 +1127,19 @@ final class PairingCoordinator implements SyncTransport
 		}
 	}
 
-	@Override public void post(SyncSessionState snapshot, Scope scope, String json, BiConsumer<Integer, String> done)
+	@Override
+	public void post(SyncSessionState snapshot, Scope scope, String json, BiConsumer<Integer, String> done)
 	{
 		post(snapshot, scope, json, (status, body, retryAfter) -> done.accept(status, body));
 	}
 
-	@Override public synchronized void post(SyncSessionState snapshot, Scope scope, String json, UploadResult done)
+	@Override
+	public synchronized void post(SyncSessionState snapshot, Scope scope, String json, UploadResult done)
 	{
-		if (state == null || snapshot.epoch != state.epoch || !snapshot.scopes.contains(scope) || !allowed.contains(scope)) return;
+		if (state == null || snapshot.epoch != state.epoch || !snapshot.scopes.contains(scope) || !allowed.contains(scope))
+		{
+			return;
+		}
 		Upload upload = new Upload(scope, json, done);
 		uploads.add(upload);
 		onClient(generation.get(), () -> submit(upload));
@@ -818,24 +1147,40 @@ final class PairingCoordinator implements SyncTransport
 
 	private void submit(Upload upload)
 	{
-		if (!uploads.contains(upload) || upload.ticket != null || renewing || state == null) return;
+		if (!uploads.contains(upload) || upload.ticket != null || renewing || state == null)
+		{
+			return;
+		}
 		if (upload.scope == Scope.GE && (loading || geBlocked))
 		{
 			upload.deferred = true;
 			return;
 		}
 		upload.deferred = false;
-		if (timer.now() >= session.accessExpiresAt - 60_000) { requestRefresh(); return; }
+		if (timer.now() >= session.accessExpiresAt - 60_000)
+		{
+			requestRefresh();
+			return;
+		}
 		long id = generation.get();
 		TokenSession sent = session;
 		upload.ticket = api.upload(sent.accessToken, upload.scope, upload.json, reply -> onClient(id, () -> {
-			if (!uploads.contains(upload)) return;
+			if (!uploads.contains(upload))
+			{
+				return;
+			}
 			upload.ticket = null;
 			if ((reply.status == 401 || reply.status == 403) && !upload.retried)
 			{
 				upload.retried = true;
-				if (sent == session) requestRefresh();
-				else submit(upload);
+				if (sent == session)
+				{
+					requestRefresh();
+				}
+				else
+				{
+					submit(upload);
+				}
 				return;
 			}
 			uploads.remove(upload);
@@ -846,8 +1191,14 @@ final class PairingCoordinator implements SyncTransport
 	private void cancelUploads(Set<Scope> keep)
 	{
 		uploads.removeIf(upload -> {
-			if (keep.contains(upload.scope)) return false;
-			if (upload.ticket != null) upload.ticket.cancel();
+			if (keep.contains(upload.scope))
+			{
+				return false;
+			}
+			if (upload.ticket != null)
+			{
+				upload.ticket.cancel();
+			}
 			return true;
 		});
 	}
@@ -893,11 +1244,23 @@ final class PairingCoordinator implements SyncTransport
 			try
 			{
 				LinkStore.Link link = key == null ? null : store.load(name);
-				if (key == null || (link != null && link.key.equals(key))) store.delete(name);
+				if (key == null || (link != null && link.key.equals(key)))
+				{
+					store.delete(name);
+				}
 			}
-			catch (IOException error) { gone = false; }
+			catch (IOException error)
+			{
+				gone = false;
+			}
 			count();
-			if (!gone) synchronized (this) { note = NOT_REMOVED; }
+			if (!gone)
+			{
+				synchronized (this)
+				{
+					note = NOT_REMOVED;
+				}
+			}
 		});
 	}
 
@@ -907,34 +1270,55 @@ final class PairingCoordinator implements SyncTransport
 		boolean challenge = saved == null;
 		String proof = challenge ? device : saved.key, name = file;
 		reset(proof == null ? "" : REMOVING);
-		if (name != null) wipe(name, null);
-		if (proof != null) revoke(challenge, List.of(proof));
+		if (name != null)
+		{
+			wipe(name, null);
+		}
+		if (proof != null)
+		{
+			revoke(challenge, List.of(proof));
+		}
 	}
 
 	/** Ends every link saved on this computer. */
 	synchronized void disconnectAll()
 	{
-		if (closed) return;
+		if (closed)
+		{
+			return;
+		}
 		String own = saved == null ? null : saved.key;
 		reset(REMOVING);
 		disk.execute(() -> {
 			Set<String> keys = new HashSet<>();
-			if (own != null) keys.add(own);
+			if (own != null)
+			{
+				keys.add(own);
+			}
 			boolean gone = true;
 			try
 			{
 				for (String name : store.names())
 				{
 					LinkStore.Link link = store.load(name);
-					if (link != null) keys.add(link.key);
+					if (link != null)
+					{
+						keys.add(link.key);
+					}
 					store.delete(name);
 				}
 			}
-			catch (IOException error) { gone = false; }
+			catch (IOException error)
+			{
+				gone = false;
+			}
 			count();
 			synchronized (this)
 			{
-				if (!gone) note = NOT_REMOVED;
+				if (!gone)
+				{
+					note = NOT_REMOVED;
+				}
 				revoke(false, List.copyOf(keys));
 			}
 		});
@@ -945,21 +1329,39 @@ final class PairingCoordinator implements SyncTransport
 		long id = generation.get();
 		AtomicInteger open = new AtomicInteger(proofs.size());
 		AtomicBoolean confirmed = new AtomicBoolean(true);
-		for (String proof : proofs) api.revoke(proof, challenge, ok -> {
-			synchronized (this)
-			{
-				if (!ok) confirmed.set(false);
-				if (open.decrementAndGet() == 0 && current(id) && note.equals(REMOVING)) note = confirmed.get() ? "" : UNCONFIRMED;
-			}
-		});
-		if (proofs.isEmpty() && note.equals(REMOVING)) note = "";
+		for (String proof : proofs)
+		{
+			api.revoke(proof, challenge, ok -> {
+				synchronized (this)
+				{
+					if (!ok)
+					{
+						confirmed.set(false);
+					}
+					if (open.decrementAndGet() == 0 && current(id) && note.equals(REMOVING))
+					{
+						note = confirmed.get() ? "" : UNCONFIRMED;
+					}
+				}
+			});
+		}
+		if (proofs.isEmpty() && note.equals(REMOVING))
+		{
+			note = "";
+		}
 	}
 
 	synchronized void close()
 	{
 		// The link stays for the next start. Only a request that is still waiting for approval ends here.
-		if (saved == null) disconnect();
-		else leave();
+		if (saved == null)
+		{
+			disconnect();
+		}
+		else
+		{
+			leave();
+		}
 		closed = true;
 		inGame = false;
 		queues.clear();

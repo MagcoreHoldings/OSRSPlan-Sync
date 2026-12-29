@@ -39,13 +39,22 @@ public class FactListsTest
 			zero = cells[8];
 		}
 
-		int argument() { return Integer.parseInt(read.substring(read.indexOf(':') + 1)); }
+		int argument()
+		{
+			return Integer.parseInt(read.substring(read.indexOf(':') + 1));
+		}
 
 		/** What the game holds for this value. */
 		int raw(int value)
 		{
-			if (read.startsWith("bit:")) return value << argument();
-			if (read.startsWith("ge:") || read.startsWith("eq:")) return value == 1 ? argument() : argument() - 1;
+			if (read.startsWith("bit:"))
+			{
+				return value << argument();
+			}
+			if (read.startsWith("ge:") || read.startsWith("eq:"))
+			{
+				return value == 1 ? argument() : argument() - 1;
+			}
 			return value;
 		}
 	}
@@ -55,9 +64,15 @@ public class FactListsTest
 	{
 		try (InputStream table = FactListsTest.class.getResourceAsStream("account-facts.tsv"))
 		{
-			for (String line : new String(table.readAllBytes(), StandardCharsets.UTF_8).split("\n")) ROWS.add(new Row(line.split("\t", -1)));
+			for (String line : new String(table.readAllBytes(), StandardCharsets.UTF_8).split("\n"))
+			{
+				ROWS.add(new Row(line.split("\t", -1)));
+			}
 		}
-		catch (IOException error) { throw new AssertionError(error); }
+		catch (IOException error)
+		{
+			throw new AssertionError(error);
+		}
 	}
 
 	private final Map<Integer, Integer> varbits = new HashMap<>(), varps = new HashMap<>();
@@ -77,24 +92,37 @@ public class FactListsTest
 		return values;
 	}
 
-	private void put(Row row, int raw) { (row.kind.equals("varp") ? varps : varbits).put(row.variable, raw); }
+	private void put(Row row, int raw)
+	{
+		(row.kind.equals("varp") ? varps : varbits).put(row.variable, raw);
+	}
 
-	@Test public void everyFactOfTheTable()
+	@Test
+	public void everyFactOfTheTable()
 	{
 		assertEquals(835, ROWS.size());
 		assertEquals(835, FactLists.ALL.size());
 	}
 
-	@Test public void nothingReadIsNotNothingDone()
+	@Test
+	public void nothingReadIsNotNothingDone()
 	{
 		Map<Integer, Integer> values = read(0);
-		for (Row row : ROWS) assertEquals(row.key, row.zero.equals("always") ? Integer.valueOf(0) : null, values.get(row.id));
-		JsonObject none = FactLists.ALL.read(0, id -> { throw new IllegalStateException(); }, id -> { throw new IllegalStateException(); });
+		for (Row row : ROWS)
+		{
+			assertEquals(row.key, row.zero.equals("always") ? Integer.valueOf(0) : null, values.get(row.id));
+		}
+		JsonObject none = FactLists.ALL.read(0, id -> {
+			throw new IllegalStateException();
+		}, id -> {
+			throw new IllegalStateException();
+		});
 		assertEquals("{\"coverage\":\"unknown\",\"entries\":[]}", none.toString());
 	}
 
 	/** The value of one fact changes no other. Facts on the same variable become known with it, and then they are 0. */
-	@Test public void eachFactReadsItsOwnValueAndNoOther()
+	@Test
+	public void eachFactReadsItsOwnValueAndNoOther()
 	{
 		for (Row row : ROWS)
 		{
@@ -113,48 +141,83 @@ public class FactListsTest
 			assertEquals(row.key, Integer.valueOf(value), values.get(row.id));
 			for (Row other : ROWS)
 			{
-				if (other == row) continue;
+				if (other == row)
+				{
+					continue;
+				}
 				Integer expected = nothing.get(other.id);
 				if (other.kind.equals(row.kind) && other.variable == row.variable)
 				{
 					int raw = row.raw(value);
-					if (other.read.startsWith("bit:")) expected = raw >>> other.argument() & 1;
-					else if (other.read.startsWith("ge:")) expected = raw >= other.argument() ? 1 : 0;
-					else if (other.read.startsWith("eq:")) expected = raw == other.argument() ? 1 : 0;
-					else expected = raw >= 0 && raw <= other.max ? raw : null;
+					if (other.read.startsWith("bit:"))
+					{
+						expected = raw >>> other.argument() & 1;
+					}
+					else if (other.read.startsWith("ge:"))
+					{
+						expected = raw >= other.argument() ? 1 : 0;
+					}
+					else if (other.read.startsWith("eq:"))
+					{
+						expected = raw == other.argument() ? 1 : 0;
+					}
+					else
+					{
+						expected = raw >= 0 && raw <= other.max ? raw : null;
+					}
 				}
-				else if (expected == null && other.zero.equals("base") && row.kind.equals("varp") && other.base == row.variable) expected = 0;
+				else if (expected == null && other.zero.equals("base") && row.kind.equals("varp") && other.base == row.variable)
+				{
+					expected = 0;
+				}
 				assertEquals(row.key + " changes " + other.key, expected, values.get(other.id));
 			}
 		}
 	}
 
-	@Test public void zeroCountsOnlyWithProofThatItWasSent()
+	@Test
+	public void zeroCountsOnlyWithProofThatItWasSent()
 	{
 		for (Row row : ROWS)
 		{
-			if (row.kind.equals("client") || row.zero.equals("always")) continue;
+			if (row.kind.equals("client") || row.zero.equals("always"))
+			{
+				continue;
+			}
 			varbits.clear();
 			varps.clear();
 			assertNull(row.key, read(0).get(row.id));
 			// Another value on the same player variable shows that it arrived.
 			varps.put(row.base, row.read.startsWith("bit:") ? 1 << (row.argument() + 1) % 32 : 1);
 			Integer value = read(0).get(row.id);
-			if (row.zero.equals("sent")) assertEquals("its own value, so 1 is 1", Integer.valueOf(1), value);
-			else assertEquals(row.key, Integer.valueOf(0), value);
+			if (row.zero.equals("sent"))
+			{
+				assertEquals("its own value, so 1 is 1", Integer.valueOf(1), value);
+			}
+			else
+			{
+				assertEquals(row.key, Integer.valueOf(0), value);
+			}
 		}
 	}
 
-	@Test public void impossibleValuesAreUnknown()
+	@Test
+	public void impossibleValuesAreUnknown()
 	{
 		for (Row row : ROWS)
 		{
-			if (row.read.startsWith("bit:") || row.read.contains(":") || row.kind.equals("client")) continue;
+			if (row.read.startsWith("bit:") || row.read.contains(":") || row.kind.equals("client"))
+			{
+				continue;
+			}
 			varbits.clear();
 			varps.clear();
 			put(row, -1);
 			assertNull(row.key, read(0).get(row.id));
-			if (row.max == Integer.MAX_VALUE) continue;
+			if (row.max == Integer.MAX_VALUE)
+			{
+				continue;
+			}
 			put(row, row.max);
 			assertEquals(row.key, Integer.valueOf(row.max), read(0).get(row.id));
 			put(row, row.max + 1);
@@ -164,16 +227,30 @@ public class FactListsTest
 		assertEquals(Integer.valueOf(126), read(126).get(3));
 	}
 
-	@Test public void theLastBitOfAWordIsABit()
+	@Test
+	public void theLastBitOfAWordIsABit()
 	{
-		for (Row row : ROWS) if (row.read.startsWith("bit:")) put(row, -1);
+		for (Row row : ROWS)
+		{
+			if (row.read.startsWith("bit:"))
+			{
+				put(row, -1);
+			}
+		}
 		Map<Integer, Integer> values = read(0);
 		int bits = 0;
-		for (Row row : ROWS) if (row.read.startsWith("bit:") && ++bits > 0) assertEquals(row.key, Integer.valueOf(1), values.get(row.id));
+		for (Row row : ROWS)
+		{
+			if (row.read.startsWith("bit:") && ++bits > 0)
+			{
+				assertEquals(row.key, Integer.valueOf(1), values.get(row.id));
+			}
+		}
 		assertEquals(421, bits);
 	}
 
-	@Test public void barbarianAssaultPointsAboveFiveHundredAndEleven()
+	@Test
+	public void barbarianAssaultPointsAboveFiveHundredAndEleven()
 	{
 		varbits.put(VarbitID.BARBASSAULT_POINTS_ATTACKER_BASE, 300);
 		varbits.put(VarbitID.BARBASSAULT_POINTS_ATTACKER_EXTRA, 2);
@@ -188,7 +265,8 @@ public class FactListsTest
 			q -> quest, id -> 0, id -> id == VarPlayerID.QP ? boost : 0, 1, ProgressMapping.ACTIVE).orElseThrow().json("0", 1), JsonObject.class);
 	}
 
-	@Test public void factsWaitUntilTheCharacterHasLoaded()
+	@Test
+	public void factsWaitUntilTheCharacterHasLoaded()
 	{
 		assertEquals("{\"coverage\":\"unknown\",\"entries\":[]}", snapshot(QuestState.NOT_STARTED, 0).get("facts").toString());
 		JsonObject loaded = snapshot(QuestState.IN_PROGRESS, 7).getAsJsonObject("facts");
@@ -198,7 +276,8 @@ public class FactListsTest
 		assertTrue("99 attack and strength, 10 in the rest", loaded.toString().contains("{\"id\":\"3\",\"value\":70}"));
 	}
 
-	@Test public void hardModeAndNormalCountsAreDifferentFacts()
+	@Test
+	public void hardModeAndNormalCountsAreDifferentFacts()
 	{
 		Map<String, Row> keys = new HashMap<>();
 		ROWS.forEach(row -> assertNull(keys.put(row.key, row)));

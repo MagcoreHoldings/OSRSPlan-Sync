@@ -13,9 +13,14 @@ interface SyncTimer
 	{
 		return new SyncTimer()
 		{
-			@Override public long now() { return TimeUnit.NANOSECONDS.toMillis(System.nanoTime()); }
+			@Override
+			public long now()
+			{
+				return TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
+			}
 
-			@Override public Runnable after(long millis, Runnable action)
+			@Override
+			public Runnable after(long millis, Runnable action)
 			{
 				ScheduledFuture<?> future = executor.schedule(action, millis, TimeUnit.MILLISECONDS);
 				return () -> future.cancel(false);

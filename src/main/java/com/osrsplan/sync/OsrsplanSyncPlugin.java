@@ -36,13 +36,20 @@ import org.slf4j.LoggerFactory;
 public class OsrsplanSyncPlugin extends Plugin
 {
 	private static final Logger log = LoggerFactory.getLogger(OsrsplanSyncPlugin.class);
-	@Inject private Client client;
-	@Inject private ClientThread clientThread;
-	@Inject private OkHttpClient http;
-	@Inject private Gson gson;
-	@Inject private ClientToolbar toolbar;
-	@Inject private OsrsplanSyncConfig config;
-	@Inject private ConfigManager settings;
+	@Inject
+	private Client client;
+	@Inject
+	private ClientThread clientThread;
+	@Inject
+	private OkHttpClient http;
+	@Inject
+	private Gson gson;
+	@Inject
+	private ClientToolbar toolbar;
+	@Inject
+	private OsrsplanSyncConfig config;
+	@Inject
+	private ConfigManager settings;
 	private volatile PairingCoordinator coordinator;
 	private volatile LinkSetting link;
 	private ScheduledExecutorService executor;
@@ -77,7 +84,10 @@ public class OsrsplanSyncPlugin extends Plugin
 			this::openPanel, clientThread::invoke, context);
 		link = tick;
 		SwingUtilities.invokeLater(() -> {
-			if (coordinator != sync) return;
+			if (coordinator != sync)
+			{
+				return;
+			}
 			panel = new OsrsplanSyncPanel(sync, tick);
 			navigation = NavigationButton.builder().tooltip("OSRSPlan Sync").priority(7)
 				.icon(ImageUtil.loadImageResource(OsrsplanSyncPlugin.class, "icon.png")).panel(panel).build();
@@ -97,7 +107,10 @@ public class OsrsplanSyncPlugin extends Plugin
 	{
 		// Let RuneLite finish with the settings page before it is replaced.
 		SwingUtilities.invokeLater(() -> {
-			if (navigation != null) toolbar.openPanel(navigation);
+			if (navigation != null)
+			{
+				toolbar.openPanel(navigation);
+			}
 		});
 	}
 
@@ -105,14 +118,20 @@ public class OsrsplanSyncPlugin extends Plugin
 	public void onConfigChanged(ConfigChanged event)
 	{
 		LinkSetting tick = link;
-		if (tick != null && OsrsplanSyncConfig.GROUP.equals(event.getGroup())) tick.changed(event);
+		if (tick != null && OsrsplanSyncConfig.GROUP.equals(event.getGroup()))
+		{
+			tick.changed(event);
+		}
 	}
 
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event)
 	{
 		PairingCoordinator sync = coordinator;
-		if (sync != null) clientThread.invoke(sync::contextChanged);
+		if (sync != null)
+		{
+			clientThread.invoke(sync::contextChanged);
+		}
 	}
 
 	@Subscribe
@@ -120,15 +139,24 @@ public class OsrsplanSyncPlugin extends Plugin
 	{
 		PairingCoordinator sync = coordinator;
 		LinkSetting tick = link;
-		if (sync != null) clientThread.invoke(sync::gameTick);
-		if (tick != null) clientThread.invoke(tick::startWhenInGame);
+		if (sync != null)
+		{
+			clientThread.invoke(sync::gameTick);
+		}
+		if (tick != null)
+		{
+			clientThread.invoke(tick::startWhenInGame);
+		}
 	}
 
 	@Subscribe
 	public void onGrandExchangeOfferChanged(GrandExchangeOfferChanged event)
 	{
 		PairingCoordinator sync = coordinator;
-		if (sync != null) sync.offerChanged(event);
+		if (sync != null)
+		{
+			sync.offerChanged(event);
+		}
 	}
 
 	@Override
@@ -137,13 +165,28 @@ public class OsrsplanSyncPlugin extends Plugin
 		LinkSetting tick = link;
 		coordinator = null;
 		link = null;
-		if (tick != null) tick.close();
-		if (executor != null) executor.shutdownNow();
+		if (tick != null)
+		{
+			tick.close();
+		}
+		if (executor != null)
+		{
+			executor.shutdownNow();
+		}
 		// Not shutdownNow: a key that was just taken off this computer must really go. This does not wait for it.
-		if (disk != null) disk.shutdown();
+		if (disk != null)
+		{
+			disk.shutdown();
+		}
 		SwingUtilities.invokeLater(() -> {
-			if (navigation != null) toolbar.removeNavigation(navigation);
-			if (panel != null) panel.close();
+			if (navigation != null)
+			{
+				toolbar.removeNavigation(navigation);
+			}
+			if (panel != null)
+			{
+				panel.close();
+			}
 			navigation = null;
 			panel = null;
 		});

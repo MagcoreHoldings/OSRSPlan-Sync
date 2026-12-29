@@ -57,46 +57,94 @@ final class GeCollector implements SyncQueueGuard
 		this.slots = slots;
 	}
 
-	long receivedAt() { return receivedAt; }
-	int pendingCount() { return pending.size() + count; }
-	boolean needsReview() { return review; }
-	boolean held() { return held; }
-	boolean retryAvailable() { return held && timer.now() >= retryAt; }
-	boolean stopped() { return stopped; }
-	boolean elsewhere() { return elsewhere; }
+	long receivedAt()
+	{
+		return receivedAt;
+	}
+	int pendingCount()
+	{
+		return pending.size() + count;
+	}
+	boolean needsReview()
+	{
+		return review;
+	}
+	boolean held()
+	{
+		return held;
+	}
+	boolean retryAvailable()
+	{
+		return held && timer.now() >= retryAt;
+	}
+	boolean stopped()
+	{
+		return stopped;
+	}
+	boolean elsewhere()
+	{
+		return elsewhere;
+	}
 
-	private boolean silent() { return stopped || elsewhere; }
+	private boolean silent()
+	{
+		return stopped || elsewhere;
+	}
 
 	void loading()
 	{
-		if (live) checkReload = true;
-		else ticks = 0;
+		if (live)
+		{
+			checkReload = true;
+		}
+		else
+		{
+			ticks = 0;
+		}
 	}
 
 	void changed(GrandExchangeOfferChanged event)
 	{
 		SyncSessionState session = transport.capture(Scope.GE).orElse(null);
-		if (session == null || silent()) return;
+		if (session == null || silent())
+		{
+			return;
+		}
 		epoch = session.epoch;
 		int slot = event.getSlot();
 		JsonObject offer = GeWire.snapshot(slot, event.getOffer());
 		if (!live)
 		{
-			if (slot >= 0 && slot < mirror.length) mirror[slot] = offer;
+			if (slot >= 0 && slot < mirror.length)
+			{
+				mirror[slot] = offer;
+			}
 			return;
 		}
-		if (!accept(slot, offer, event.getOffer())) rebaseline();
-		else if (offer != null) update(slot, offer);
+		if (!accept(slot, offer, event.getOffer()))
+		{
+			rebaseline();
+		}
+		else if (offer != null)
+		{
+			update(slot, offer);
+		}
 	}
 
 	/** Tracks a slot between its last fill and the finished state. False means continuity is lost. */
 	private boolean accept(int slot, JsonObject offer, GrandExchangeOffer value)
 	{
 		JsonObject seen = offer == null ? GeWire.finishing(slot, value) : offer;
-		if (seen == null || (finishing[slot] != null && !GeWire.sameFill(finishing[slot], seen))) return false;
+		if (seen == null || (finishing[slot] != null && !GeWire.sameFill(finishing[slot], seen)))
+		{
+			return false;
+		}
 		if (offer == null)
 		{
-			if (finishing[slot] == null && !GeWire.canFinish(mirror[slot], seen)) return false;
+			if (finishing[slot] == null && !GeWire.canFinish(mirror[slot], seen))
+			{
+				return false;
+			}
 			finishing[slot] = seen;
 			return waited[slot] < FINISH_TICKS;
 		}
@@ -114,7 +162,10 @@ final class GeCollector implements SyncQueueGuard
 
 	private void update(int slot, JsonObject offer)
 	{
-		if (offer.equals(mirror[slot])) return;
+		if (offer.equals(mirror[slot]))
+		{
+			return;
+		}
 		mirror[slot] = offer;
 		if (pendingCount() == LIMIT)
 		{
@@ -122,7 +173,10 @@ final class GeCollector implements SyncQueueGuard
 			gap = true;
 			baseline();
 		}
-		else append("change", offer);
+		else
+		{
+			append("change", offer);
+		}
 	}
 
 	private void append(String marker, JsonObject offer)
@@ -133,9 +187,18 @@ final class GeCollector implements SyncQueueGuard
 
 	private void baseline()
 	{
-		if (pendingCount() + 9 > LIMIT) pending.clear();
-		if (gap) append("gap", null);
-		for (JsonObject offer : mirror) append("baseline", offer);
+		if (pendingCount() + 9 > LIMIT)
+		{
+			pending.clear();
+		}
+		if (gap)
+		{
+			append("gap", null);
+		}
+		for (JsonObject offer : mirror)
+		{
+			append("baseline", offer);
+		}
 		live = true;
 		gap = false;
 	}
@@ -150,11 +213,20 @@ final class GeCollector implements SyncQueueGuard
 	void tick()
 	{
 		SyncSessionState session = transport.capture(Scope.GE).orElse(null);
-		if (session == null || silent()) return;
+		if (session == null || silent())
+		{
+			return;
+		}
 		epoch = session.epoch;
-		if (ticks < 3 && ++ticks < 3) return;
+		if (ticks < 3 && ++ticks < 3)
+		{
+			return;
+		}
 		boolean overdue = false;
-		for (int i = 0; i < finishing.length; i++) overdue |= finishing[i] != null && ++waited[i] >= FINISH_TICKS;
+		for (int i = 0; i < finishing.length; i++)
+		{
+			overdue |= finishing[i] != null && ++waited[i] >= FINISH_TICKS;
+		}
 		if (!live || checkReload || overdue)
 		{
 			GrandExchangeOffer[] current = slots.get();
@@ -166,11 +238,20 @@ final class GeCollector implements SyncQueueGuard
 				sample[i] = value == null && !live ? mirror[i] : GeWire.snapshot(i, value);
 				if (live ? !accept(i, sample[i], value) : sample[i] == null)
 				{
-					if (live) rebaseline();
+					if (live)
+					{
+						rebaseline();
+					}
 					return;
 				}
-				if (sample[i] == null) sample[i] = mirror[i];
-				if (!sample[i].equals(mirror[i])) changes++;
+				if (sample[i] == null)
+				{
+					sample[i] = mirror[i];
+				}
+				if (!sample[i].equals(mirror[i]))
+				{
+					changes++;
+				}
 			}
 			if (!live || pendingCount() + changes > LIMIT)
 			{
@@ -185,7 +266,10 @@ final class GeCollector implements SyncQueueGuard
 			}
 			else
 			{
-				for (int i = 0; i < sample.length; i++) update(i, sample[i]);
+				for (int i = 0; i < sample.length; i++)
+				{
+					update(i, sample[i]);
+				}
 			}
 			checkReload = false;
 		}
@@ -194,18 +278,31 @@ final class GeCollector implements SyncQueueGuard
 
 	private void drain()
 	{
-		if (silent() || held || (flight == null ? pending.isEmpty() : !retryDue)) return;
+		if (silent() || held || (flight == null ? pending.isEmpty() : !retryDue))
+		{
+			return;
+		}
 		SyncSessionState session = transport.capture(Scope.GE).orElse(null);
-		if (session == null || session.epoch != epoch) return;
+		if (session == null || session.epoch != epoch)
+		{
+			return;
+		}
 		if (flight == null)
 		{
 			JsonArray observations = new JsonArray();
 			while (!pending.isEmpty() && observations.size() < BATCH)
 			{
 				// Keep a continuity break and its eight opening slots in one atomic request.
-				if (pending.peek().get("marker").getAsString().equals("gap") && observations.size() > BATCH - 9) break;
+				if (pending.peek().get("marker").getAsString().equals("gap") && observations.size() > BATCH - 9)
+				{
+					break;
+				}
 				BigInteger sequence = next.add(BigInteger.valueOf(observations.size()));
-				if (sequence.toString().length() > 19) { stop(); return; }
+				if (sequence.toString().length() > 19)
+				{
+					stop();
+					return;
+				}
 				JsonObject row = pending.remove();
 				row.addProperty("sequence", sequence.toString());
 				observations.add(row);
@@ -223,12 +320,17 @@ final class GeCollector implements SyncQueueGuard
 			synchronized (transport)
 			{
 				if (epoch == session.epoch && request == flight && attempt == attempts)
+				{
 					response(status, body, retryAfter);
+				}
 			}
 		});
 	}
 
-	private BigInteger through() { return next.add(BigInteger.valueOf(count - 1)); }
+	private BigInteger through()
+	{
+		return next.add(BigInteger.valueOf(count - 1));
+	}
 
 	private void response(int status, String body, String retryAfter)
 	{
@@ -256,13 +358,19 @@ final class GeCollector implements SyncQueueGuard
 		{
 			// A cancelled batch can have committed atomically before the cancellation reached the server.
 			BigInteger cursor = reply.sequence;
-			if (cursor == null && cancelledThrough != null) cursor = cancelledThrough.add(BigInteger.ONE);
+			if (cursor == null && cancelledThrough != null)
+			{
+				cursor = cancelledThrough.add(BigInteger.ONE);
+			}
 			// A gap can correct a speculative cancelled range, but cannot rewind a confirmed receipt.
 			if (cursor != null && !cursor.equals(next) && cursor.compareTo(confirmedNext) > 0
 				&& cursor.add(BigInteger.valueOf(8)).toString().length() <= 19)
 			{
 				next = cursor;
-				if (reply.sequence != null) confirmedNext = next;
+				if (reply.sequence != null)
+				{
+					confirmedNext = next;
+				}
 				cancelledThrough = null;
 				recoveries++;
 				clearFlight();
@@ -287,7 +395,10 @@ final class GeCollector implements SyncQueueGuard
 			cancelRetry = timer.after(millis, () -> clientThread.accept(() -> {
 				synchronized (transport)
 				{
-					if (request != flight) return;
+					if (request != flight)
+					{
+						return;
+					}
 					cancelRetry = null;
 					retryDue = true;
 					drain();
@@ -317,7 +428,10 @@ final class GeCollector implements SyncQueueGuard
 
 	void retry()
 	{
-		if (!retryAvailable()) return;
+		if (!retryAvailable())
+		{
+			return;
+		}
 		held = false;
 		attempts = 0;
 		retryDue = true;
@@ -334,21 +448,32 @@ final class GeCollector implements SyncQueueGuard
 
 	private void clearFlight()
 	{
-		if (cancelRetry != null) cancelRetry.run();
+		if (cancelRetry != null)
+		{
+			cancelRetry.run();
+		}
 		cancelRetry = null;
 		flight = null;
 		count = attempts = 0;
 		retryDue = held = false;
 	}
 
-	@Override public void onScopeNarrowed(Set<Scope> remaining)
+	@Override
+	public void onScopeNarrowed(Set<Scope> remaining)
 	{
-		if (!remaining.contains(Scope.GE)) onDisconnected();
+		if (!remaining.contains(Scope.GE))
+		{
+			onDisconnected();
+		}
 	}
 
-	@Override public void onContextInvalidated(Reason reason)
+	@Override
+	public void onContextInvalidated(Reason reason)
 	{
-		if (flight != null) cancelledThrough = cancelledThrough == null ? through() : cancelledThrough.max(through());
+		if (flight != null)
+		{
+			cancelledThrough = cancelledThrough == null ? through() : cancelledThrough.max(through());
+		}
 		gap |= live || flight != null || !next.equals(BigInteger.ONE);
 		clearFlight();
 		pending.clear();
@@ -358,7 +483,8 @@ final class GeCollector implements SyncQueueGuard
 		live = checkReload = opened = elsewhere = stopped = false;
 	}
 
-	@Override public void onDisconnected()
+	@Override
+	public void onDisconnected()
 	{
 		onContextInvalidated(Reason.PAUSE);
 		cancelledThrough = null;

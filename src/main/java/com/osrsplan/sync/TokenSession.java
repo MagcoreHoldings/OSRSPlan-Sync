@@ -18,10 +18,17 @@ final class TokenSession
 		effectiveScope = Scope.parse(fields.get("scope"));
 		if (fields.size() != 7 || !"Bearer".equals(fields.get("token_type")) || !"900".equals(fields.get("expires_in"))
 			|| !DeviceAuthClient.CONSENT.equals(fields.get("consent_version")) || !market.equals(fields.get("market"))
-			|| accessToken.equals(refreshToken) || !maximum.containsAll(effectiveScope)) throw new IllegalArgumentException();
+			|| accessToken.equals(refreshToken) || !maximum.containsAll(effectiveScope))
+		{
+			throw new IllegalArgumentException();
+		}
 		this.market = market;
 		accessExpiresAt = now + 900_000;
 	}
 
-	@Override public String toString() { return "TokenSession[redacted]"; }
+	@Override
+	public String toString()
+	{
+		return "TokenSession[redacted]";
+	}
 }

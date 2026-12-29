@@ -39,7 +39,10 @@ final class OsrsplanSyncPanel extends PluginPanel
 		this.sync = sync;
 		this.link = link;
 		render();
-		timer = new Timer(500, event -> { link.refresh(); render(); });
+		timer = new Timer(500, event -> {
+			link.refresh();
+			render();
+		});
 		timer.start();
 	}
 
@@ -72,14 +75,20 @@ final class OsrsplanSyncPanel extends PluginPanel
 	private JButton action(String name, Runnable work)
 	{
 		JButton button = new JButton(name);
-		button.addActionListener(e -> { work.run(); render(); });
+		button.addActionListener(e -> {
+			work.run();
+			render();
+		});
 		add(button);
 		return button;
 	}
 
 	private void remove(View v)
 	{
-		if (v.loginScreen) message("At the login screen, this ends the link of every character on this computer.");
+		if (v.loginScreen)
+		{
+			message("At the login screen, this ends the link of every character on this computer.");
+		}
 		action(v.loginScreen ? "Disconnect all" : "Disconnect", link::disconnect);
 	}
 
@@ -124,17 +133,32 @@ final class OsrsplanSyncPanel extends PluginPanel
 
 	private static String permission(View v, Scope scope)
 	{
-		if (!v.enabled.contains(scope)) return "Off";
-		if (v.market == null) return "On";
-		if (!v.approved.contains(scope)) return "Not linked";
-		if (scope == Scope.GE && (v.geBlocked || v.geStopped || v.geHeld)) return "Paused";
+		if (!v.enabled.contains(scope))
+		{
+			return "Off";
+		}
+		if (v.market == null)
+		{
+			return "On";
+		}
+		if (!v.approved.contains(scope))
+		{
+			return "Not linked";
+		}
+		if (scope == Scope.GE && (v.geBlocked || v.geStopped || v.geHeld))
+		{
+			return "Paused";
+		}
 		return v.status == Status.CONNECTED ? "Active" : "Paused";
 	}
 
 	void render()
 	{
 		View v = sync.view();
-		if (v.code != null) countdown.setText(String.format("Code expires in %d:%02d", v.seconds / 60, v.seconds % 60));
+		if (v.code != null)
+		{
+			countdown.setText(String.format("Code expires in %d:%02d", v.seconds / 60, v.seconds % 60));
+		}
 		boolean waiting = link.waiting();
 		if (previous != null && waitingBefore == waiting && previous.status == v.status && Objects.equals(previous.uri, v.uri)
 			&& previous.note.equals(v.note) && previous.enabled.equals(v.enabled) && previous.approved.equals(v.approved)
@@ -144,7 +168,10 @@ final class OsrsplanSyncPanel extends PluginPanel
 			&& previous.lastGeAt == v.lastGeAt && previous.pendingGe == v.pendingGe && previous.geStopped == v.geStopped
 			&& previous.reconcileNeeded == v.reconcileNeeded && previous.geHeld == v.geHeld && previous.retryGe == v.retryGe
 			&& previous.geBlocked == v.geBlocked && previous.elsewhere == v.elsewhere && previous.linked == v.linked
-			&& previous.loginScreen == v.loginScreen && previous.resumeAllowed == v.resumeAllowed && Objects.equals(previous.market, v.market)) return;
+			&& previous.loginScreen == v.loginScreen && previous.resumeAllowed == v.resumeAllowed && Objects.equals(previous.market, v.market))
+		{
+			return;
+		}
 		previous = v;
 		waitingBefore = waiting;
 		removeAll();
@@ -161,7 +188,10 @@ final class OsrsplanSyncPanel extends PluginPanel
 		add(badge);
 		row("GE offers", permission(v, Scope.GE));
 		row("Calculator progress", permission(v, Scope.PROGRESS));
-		if (!v.note.isEmpty() && !waiting) message(v.note);
+		if (!v.note.isEmpty() && !waiting)
+		{
+			message(v.note);
+		}
 		if (waiting)
 		{
 			message("Log in to the character you want to link. Your browser then opens by itself.");
@@ -179,9 +209,18 @@ final class OsrsplanSyncPanel extends PluginPanel
 				add(new JLabel(new ImageIcon(new QrCode(v.uri).image())));
 				add(countdown);
 				action("Copy code", () -> {
-					if (!v.uri.equals(sync.view().uri)) return;
-					try { Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(v.code), null); }
-					catch (IllegalStateException busy) { countdown.setText("Clipboard busy. Try again."); }
+					if (!v.uri.equals(sync.view().uri))
+					{
+						return;
+					}
+					try
+					{
+						Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(v.code), null);
+					}
+					catch (IllegalStateException busy)
+					{
+						countdown.setText("Clipboard busy. Try again.");
+					}
 				});
 				action("Open browser", sync::openBrowser);
 			}
@@ -194,24 +233,57 @@ final class OsrsplanSyncPanel extends PluginPanel
 			{
 				row("Last GE sync", time(v.lastGeAt));
 				row("GE pending", Integer.toString(v.pendingGe));
-				if (v.reconcileNeeded) row("GE offers", "Needs review");
-				if (v.geStopped) message("GE sync stopped. It starts again at your next login.");
-				else if (v.geBlocked) message("GE sync is paused on PvP worlds.");
-				else if (v.retryGe && v.status == Status.CONNECTED) action("Retry GE sync", sync::retryGe);
+				if (v.reconcileNeeded)
+				{
+					row("GE offers", "Needs review");
+				}
+				if (v.geStopped)
+				{
+					message("GE sync stopped. It starts again at your next login.");
+				}
+				else if (v.geBlocked)
+				{
+					message("GE sync is paused on PvP worlds.");
+				}
+				else if (v.retryGe && v.status == Status.CONNECTED)
+				{
+					action("Retry GE sync", sync::retryGe);
+				}
 			}
 			if (v.approved.contains(Scope.PROGRESS))
 			{
 				row("Last progress sync", time(v.lastProgress));
 				row("Progress pending", Integer.toString(v.pendingProgress));
-				if (v.status == Status.CONNECTED && !v.elsewhere) nextProgress(v);
+				if (v.status == Status.CONNECTED && !v.elsewhere)
+				{
+					nextProgress(v);
+				}
 			}
-			if (v.elsewhere) message("Another computer is sending for this character. This one sends again after your next login here.");
-			if (!v.approved.containsAll(v.enabled)) message("Disconnect and connect again to request another permission.");
-			if (v.status == Status.AWAY) message(v.loginScreen ? "It goes on by itself when you log in to a linked character."
-				: "This world cannot be synced. It goes on by itself on your next ordinary world.");
-			else if (v.resumeAllowed) action("Resume", sync::resume);
-			else if (v.status == Status.PAUSED) message("Turn on a sharing option to go on.");
-			else action("Pause", sync::pause);
+			if (v.elsewhere)
+			{
+				message("Another computer is sending for this character. This one sends again after your next login here.");
+			}
+			if (!v.approved.containsAll(v.enabled))
+			{
+				message("Disconnect and connect again to request another permission.");
+			}
+			if (v.status == Status.AWAY)
+			{
+				message(v.loginScreen ? "It goes on by itself when you log in to a linked character."
+					: "This world cannot be synced. It goes on by itself on your next ordinary world.");
+			}
+			else if (v.resumeAllowed)
+			{
+				action("Resume", sync::resume);
+			}
+			else if (v.status == Status.PAUSED)
+			{
+				message("Turn on a sharing option to go on.");
+			}
+			else
+			{
+				action("Pause", sync::pause);
+			}
 			remove(v);
 			action("Open OSRSPlan Exchange", sync::openExchange);
 		}
@@ -228,8 +300,14 @@ final class OsrsplanSyncPanel extends PluginPanel
 				message("Connect turns on Grand Exchange offers and calculator progress. You choose which to share on osrsplan.com. No game data is sent before you approve.");
 				message(OsrsplanSyncConfig.WARNING);
 			}
-			if (v.enabled.contains(Scope.GE)) message("Offer slot, state, item, price, quantities, coins and observation time.");
-			if (v.enabled.contains(Scope.PROGRESS)) message("Current XP for 24 skills, quests, miniquests, diary and combat tasks, account facts such as points, kill counts and unlocks, and observation time. Sent at most once an hour, or when you choose Sync now.");
+			if (v.enabled.contains(Scope.GE))
+			{
+				message("Offer slot, state, item, price, quantities, coins and observation time.");
+			}
+			if (v.enabled.contains(Scope.PROGRESS))
+			{
+				message("Current XP for 24 skills, quests, miniquests, diary and combat tasks, account facts such as points, kill counts and unlocks, and observation time. Sent at most once an hour, or when you choose Sync now.");
+			}
 			message("Sign in to the character you want to link. Approve on osrsplan.com.");
 			action("Connect", link::connect);
 		}

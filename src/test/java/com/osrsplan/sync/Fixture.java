@@ -59,11 +59,22 @@ class Fixture implements ApiTransport, SyncTimer, SyncQueueGuard
 	private static final Path COMPUTERS_AT;
 	static
 	{
-		try { COMPUTERS_AT = Files.createTempDirectory("osrsplan-sync-test"); }
-		catch (IOException error) { throw new AssertionError(error); }
+		try
+		{
+			COMPUTERS_AT = Files.createTempDirectory("osrsplan-sync-test");
+		}
+		catch (IOException error)
+		{
+			throw new AssertionError(error);
+		}
 		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-			try { Filepath.Unchecked.getRooted(COMPUTERS_AT).deleteRecursively(); }
-			catch (IOException ignored) { }
+			try
+			{
+				Filepath.Unchecked.getRooted(COMPUTERS_AT).deleteRecursively();
+			}
+			catch (IOException ignored)
+			{
+			}
 		}));
 	}
 
@@ -71,20 +82,50 @@ class Fixture implements ApiTransport, SyncTimer, SyncQueueGuard
 	int opened, writes;
 	final OsrsplanSyncConfig settings = new OsrsplanSyncConfig()
 	{
-		@Override public boolean linkToOsrsplan() { return on(LINK); }
-		@Override public boolean enableGeSync() { return on(GE); }
-		@Override public boolean enableProgressSync() { return on(PROGRESS); }
+		@Override
+		public boolean linkToOsrsplan()
+		{
+			return on(LINK);
+		}
+		@Override
+		public boolean enableGeSync()
+		{
+			return on(GE);
+		}
+		@Override
+		public boolean enableProgressSync()
+		{
+			return on(PROGRESS);
+		}
 	};
 
-	Fixture() { this(COMPUTERS_AT.resolve("computer" + COMPUTERS.incrementAndGet())); }
+	Fixture()
+	{
+		this(COMPUTERS_AT.resolve("computer" + COMPUTERS.incrementAndGet()));
+	}
 
 	Fixture(Path folder)
 	{
 		this.folder = folder;
 		api = new DeviceAuthClient(ApiOrigin.forLocalTest(URI.create(BASE)), this, GSON);
-		sync = new PairingCoordinator(api, links::add, this, Runnable::run, () -> { reads++; return local; },
-			new LinkStore(() -> Filepath.Unchecked.getRooted(folder), GSON), work -> { if (slowDisk) disk.add(work); else work.run(); });
-		link = new LinkSetting(sync, settings, (key, on) -> { writes++; store(key, on); }, () -> opened++, Runnable::run, () -> local);
+		sync = new PairingCoordinator(api, links::add, this, Runnable::run, () -> {
+			reads++;
+			return local;
+		},
+			new LinkStore(() -> Filepath.Unchecked.getRooted(folder), GSON), work -> {
+				if (slowDisk)
+				{
+					disk.add(work);
+				}
+				else
+				{
+					work.run();
+				}
+			});
+		link = new LinkSetting(sync, settings, (key, on) -> {
+			writes++;
+			store(key, on);
+		}, () -> opened++, Runnable::run, () -> local);
 		sync.register(this);
 		sync.start();
 	}
@@ -103,12 +144,21 @@ class Fixture implements ApiTransport, SyncTimer, SyncQueueGuard
 	List<String> files()
 	{
 		List<String> texts = new ArrayList<>();
-		if (!Files.isDirectory(folder)) return texts;
+		if (!Files.isDirectory(folder))
+		{
+			return texts;
+		}
 		try (Stream<Path> found = Files.list(folder))
 		{
-			for (Path file : (Iterable<Path>) found.sorted()::iterator) texts.add(file.getFileName() + " " + Files.readString(file));
+			for (Path file : (Iterable<Path>) found.sorted()::iterator)
+			{
+				texts.add(file.getFileName() + " " + Files.readString(file));
+			}
 		}
-		catch (IOException error) { throw new AssertionError(error); }
+		catch (IOException error)
+		{
+			throw new AssertionError(error);
+		}
 		return texts;
 	}
 
@@ -137,7 +187,10 @@ class Fixture implements ApiTransport, SyncTimer, SyncQueueGuard
 		return renewed(key.group(1), access, scope);
 	}
 
-	boolean on(String key) { return "true".equals(saved.get(key)); }
+	boolean on(String key)
+	{
+		return "true".equals(saved.get(key));
+	}
 
 	/** Like RuneLite's settings: the event follows on the same thread, and only when the value differs. */
 	void store(String key, boolean on)
@@ -147,17 +200,29 @@ class Fixture implements ApiTransport, SyncTimer, SyncQueueGuard
 		event.setKey(key);
 		event.setNewValue(Boolean.toString(on));
 		event.setOldValue(saved.put(key, event.getNewValue()));
-		if (!event.getNewValue().equals(event.getOldValue())) link.changed(event);
+		if (!event.getNewValue().equals(event.getOldValue()))
+		{
+			link.changed(event);
+		}
 	}
 
 	static void swing(Runnable work)
 	{
-		try { SwingUtilities.invokeAndWait(work); }
-		catch (Exception error) { throw new AssertionError(error); }
+		try
+		{
+			SwingUtilities.invokeAndWait(work);
+		}
+		catch (Exception error)
+		{
+			throw new AssertionError(error);
+		}
 	}
 
 	/** A tick box on the settings page. */
-	void click(String key, boolean on) { swing(() -> store(key, on)); }
+	void click(String key, boolean on)
+	{
+		swing(() -> store(key, on));
+	}
 
 	static String token(String access, String refresh, String scope)
 	{
@@ -178,8 +243,13 @@ class Fixture implements ApiTransport, SyncTimer, SyncQueueGuard
 		Runnable run;
 	}
 
-	@Override public long now() { return time; }
-	@Override public Runnable after(long delay, Runnable action)
+	@Override
+	public long now()
+	{
+		return time;
+	}
+	@Override
+	public Runnable after(long delay, Runnable action)
 	{
 		Task task = new Task();
 		task.at = time + delay;
@@ -212,16 +282,30 @@ class Fixture implements ApiTransport, SyncTimer, SyncQueueGuard
 			this.request = request;
 			this.callback = callback;
 			Buffer buf = new Buffer();
-			try { request.body().writeTo(buf); }
-			catch (IOException error) { throw new AssertionError(error); }
+			try
+			{
+				request.body().writeTo(buf);
+			}
+			catch (IOException error)
+			{
+				throw new AssertionError(error);
+			}
 			body = buf.readUtf8();
 		}
 
-		@Override public void cancel() { cancelled = true; }
-		void respond(int status, String body) { callback.accept(new Reply(status, body, null)); }
+		@Override
+		public void cancel()
+		{
+			cancelled = true;
+		}
+		void respond(int status, String body)
+		{
+			callback.accept(new Reply(status, body, null));
+		}
 	}
 
-	@Override public Ticket send(Request request, Consumer<Reply> callback)
+	@Override
+	public Ticket send(Request request, Consumer<Reply> callback)
 	{
 		assertTrue(request.url().toString().startsWith(BASE + "/api/"));
 		assertEquals("POST", request.method());
@@ -240,7 +324,10 @@ class Fixture implements ApiTransport, SyncTimer, SyncQueueGuard
 		return p;
 	}
 
-	Pending last() { return calls.get(calls.size() - 1); }
+	Pending last()
+	{
+		return calls.get(calls.size() - 1);
+	}
 	void start()
 	{
 		select(true, true);
@@ -256,7 +343,19 @@ class Fixture implements ApiTransport, SyncTimer, SyncQueueGuard
 		assertEquals(PairingCoordinator.Status.CONNECTED, sync.view().status);
 	}
 
-	@Override public void onContextInvalidated(Reason reason) { invalid.add(reason); }
-	@Override public void onScopeNarrowed(Set<Scope> remaining) { narrowed.add(remaining); }
-	@Override public void onDisconnected() { disconnected++; }
+	@Override
+	public void onContextInvalidated(Reason reason)
+	{
+		invalid.add(reason);
+	}
+	@Override
+	public void onScopeNarrowed(Set<Scope> remaining)
+	{
+		narrowed.add(remaining);
+	}
+	@Override
+	public void onDisconnected()
+	{
+		disconnected++;
+	}
 }

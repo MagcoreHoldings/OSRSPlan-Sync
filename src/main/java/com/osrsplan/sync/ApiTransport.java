@@ -43,7 +43,10 @@ interface ApiTransport
 		return (request, done) -> {
 			Call call = http.newCall(request);
 			http.dispatcher().executorService().execute(() -> {
-				if (call.isCanceled()) return;
+				if (call.isCanceled())
+				{
+					return;
+				}
 				call.enqueue(new Callback()
 				{
 					@Override
@@ -62,7 +65,10 @@ interface ApiTransport
 							{
 								reply = new Reply(502, "", null);
 							}
-							else reply = new Reply(response.code(), body.string(), response.header("Retry-After"));
+							else
+							{
+								reply = new Reply(response.code(), body.string(), response.header("Retry-After"));
+							}
 						}
 						catch (IOException e)
 						{

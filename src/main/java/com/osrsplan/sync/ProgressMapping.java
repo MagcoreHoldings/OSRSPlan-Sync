@@ -37,12 +37,21 @@ final class ProgressMapping
 	{
 		for (Quest quest : Quest.values())
 		{
-			if (BY_ID.containsKey(quest.getId())) BY_ID.put(quest.getId(), null);
-			else BY_ID.put(quest.getId(), quest);
+			if (BY_ID.containsKey(quest.getId()))
+			{
+				BY_ID.put(quest.getId(), null);
+			}
+			else
+			{
+				BY_ID.put(quest.getId(), quest);
+			}
 		}
 	}
 
-	static Quest quest(int id) { return BY_ID.get(id); }
+	static Quest quest(int id)
+	{
+		return BY_ID.get(id);
+	}
 
 	static final ProgressMapping ACTIVE = new ProgressMapping(REVISION, TaskLists.DIARIES, TaskLists.COMBAT, FactLists.ALL);
 
@@ -54,10 +63,15 @@ final class ProgressMapping
 
 	ProgressMapping(String revision, TaskCrosswalk diaries, TaskCrosswalk combat, FactCrosswalk facts)
 	{
-		if (diaries == null || combat == null) throw new IllegalArgumentException("Missing task crosswalk");
+		if (diaries == null || combat == null)
+		{
+			throw new IllegalArgumentException("Missing task crosswalk");
+		}
 		if (revision == null || !revision.matches("[1-9][0-9]{0,18}")
 			|| ("1".equals(revision) && (diaries.size() != 0 || combat.size() != 0 || diaries.fullDomain || combat.fullDomain)))
+		{
 			throw new IllegalArgumentException("Invalid task mapping revision");
+		}
 		this.revision = revision;
 		this.diaries = diaries;
 		this.combat = combat;

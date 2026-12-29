@@ -42,15 +42,27 @@ public class TaskListsTest
 	{
 		try (InputStream table = TaskListsTest.class.getResourceAsStream("task-lists.tsv"))
 		{
-			for (String line : new String(table.readAllBytes(), StandardCharsets.UTF_8).split("\n")) ROWS.add(new Row(line.split("\t")));
+			for (String line : new String(table.readAllBytes(), StandardCharsets.UTF_8).split("\n"))
+			{
+				ROWS.add(new Row(line.split("\t")));
+			}
 		}
-		catch (IOException error) { throw new AssertionError(error); }
+		catch (IOException error)
+		{
+			throw new AssertionError(error);
+		}
 	}
 
 	static Map<String, String> keys(String section)
 	{
 		Map<String, String> keys = new LinkedHashMap<>();
-		for (Row row : ROWS) if (row.section.equals(section)) assertNull(keys.put(row.id, row.key));
+		for (Row row : ROWS)
+		{
+			if (row.section.equals(section))
+			{
+				assertNull(keys.put(row.id, row.key));
+			}
+		}
 		return keys;
 	}
 
@@ -64,13 +76,18 @@ public class TaskListsTest
 			assertEquals("complete", section.get("coverage").getAsString());
 			assertEquals(keys(list.getKey()).size(), section.getAsJsonArray("entries").size());
 			for (JsonElement entry : section.getAsJsonArray("entries"))
+			{
 				if (entry.getAsJsonObject().get("complete").getAsBoolean())
+				{
 					done.add(list.getKey() + " " + entry.getAsJsonObject().get("id").getAsString());
+				}
+			}
 		}
 		return done;
 	}
 
-	@Test public void listsCoverEveryTask()
+	@Test
+	public void listsCoverEveryTask()
 	{
 		assertEquals(492, TaskLists.DIARIES.size());
 		assertEquals(655, TaskLists.COMBAT.size());
@@ -79,7 +96,8 @@ public class TaskListsTest
 		assertTrue(TaskLists.DIARIES.fullDomain && TaskLists.COMBAT.fullDomain);
 	}
 
-	@Test public void eachTaskReadsItsOwnPlaceAndNoOther()
+	@Test
+	public void eachTaskReadsItsOwnPlaceAndNoOther()
 	{
 		for (Row row : ROWS)
 		{
@@ -88,21 +106,34 @@ public class TaskListsTest
 		}
 	}
 
-	@Test public void noneAndAll()
+	@Test
+	public void noneAndAll()
 	{
 		assertTrue(done(Map.of(), Map.of()).isEmpty());
 		Map<Integer, Integer> varbits = new HashMap<>(), varps = new HashMap<>();
 		for (Row row : ROWS)
-			if (row.own) varbits.put(row.variable, row.value);
-			else varps.put(row.variable, -1);
+		{
+			if (row.own)
+			{
+				varbits.put(row.variable, row.value);
+			}
+			else
+			{
+				varps.put(row.variable, -1);
+			}
+		}
 		assertEquals(492 + 655, done(varbits, varps).size());
 	}
 
-	@Test public void countedKaramjaTasksNeedAllFive()
+	@Test
+	public void countedKaramjaTasksNeedAllFive()
 	{
 		for (int id : List.of(VarbitID.ATJUN_EASY_BANANA, VarbitID.ATJUN_EASY_SEAWEED, VarbitID.ATJUN_HARD_PALM))
 		{
-			for (int count = 1; count < 5; count++) assertTrue(done(Map.of(id, count), Map.of()).isEmpty());
+			for (int count = 1; count < 5; count++)
+			{
+				assertTrue(done(Map.of(id, count), Map.of()).isEmpty());
+			}
 			assertEquals(Set.of("diaries " + (10_000_000 + id)), done(Map.of(id, 5), Map.of()));
 			int beyond = id;
 			JsonObject section = TaskLists.DIARIES.read(any -> any == beyond ? 6 : 0, any -> 0);
@@ -111,17 +142,23 @@ public class TaskListsTest
 		}
 	}
 
-	@Test public void oneUnreadableVariableLeavesOutItsTasksAndTheListIsNotFull()
+	@Test
+	public void oneUnreadableVariableLeavesOutItsTasksAndTheListIsNotFull()
 	{
 		int missing = VarPlayerID.KOUREND_ACHIEVEMENT_DIARY2;
 		long tasks = ROWS.stream().filter(row -> !row.own && row.variable == missing).count();
 		JsonObject section = TaskLists.DIARIES.read(id -> 0, id -> {
-			if (id == missing) throw new IllegalStateException();
+			if (id == missing)
+			{
+				throw new IllegalStateException();
+			}
 			return 0;
 		});
 		assertEquals("partial", section.get("coverage").getAsString());
 		assertEquals(492 - tasks, section.getAsJsonArray("entries").size());
 		for (JsonElement entry : section.getAsJsonArray("entries"))
+		{
 			assertNotEquals(missing, entry.getAsJsonObject().get("id").getAsInt() / 100);
+		}
 	}
 }

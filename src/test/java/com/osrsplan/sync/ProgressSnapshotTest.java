@@ -46,7 +46,8 @@ public class ProgressSnapshotTest
 		return keys;
 	}
 
-	@Test public void revisionThreeMatchesRegistry()
+	@Test
+	public void revisionThreeMatchesRegistry()
 	{
 		assertEquals("3", ProgressMapping.REVISION);
 		assertEquals(24, ProgressMapping.SKILLS.size());
@@ -58,7 +59,10 @@ public class ProgressSnapshotTest
 		assertEquals(Quest.ANIMAL_MAGNETISM, ProgressMapping.quest(0));
 		assertEquals("Cook's Assistant", ProgressMapping.quest(17).getName());
 		assertFalse(ProgressMapping.QUESTS.contains(117));
-		for (int id = 2307; id <= 2316; id++) assertTrue(ProgressMapping.QUESTS.contains(id));
+		for (int id = 2307; id <= 2316; id++)
+		{
+			assertTrue(ProgressMapping.QUESTS.contains(id));
+		}
 		JsonObject registry = new JsonObject();
 		registry.add("quests", crosswalk(ProgressMapping.QUESTS));
 		registry.add("miniquests", crosswalk(ProgressMapping.MINIQUESTS));
@@ -73,18 +77,32 @@ public class ProgressSnapshotTest
 			ByteString.encodeUtf8(registry.toString()).sha256().hex());
 	}
 
-	@Test public void tasksAreNeverGuessedFromRewardsCountsOrTiers()
+	@Test
+	public void tasksAreNeverGuessedFromRewardsCountsOrTiers()
 	{
 		Set<Integer> varbits = new HashSet<>(), varps = new HashSet<>();
-		TaskLists.DIARIES.read(id -> { varbits.add(id); return 0; }, id -> { varps.add(id); return 0; });
-		TaskLists.COMBAT.read(id -> { varbits.add(id); return 0; }, id -> { varps.add(id); return 0; });
+		TaskLists.DIARIES.read(id -> {
+			varbits.add(id);
+			return 0;
+		}, id -> {
+			varps.add(id);
+			return 0;
+		});
+		TaskLists.COMBAT.read(id -> {
+			varbits.add(id);
+			return 0;
+		}, id -> {
+			varps.add(id);
+			return 0;
+		});
 		Set<Integer> own = new HashSet<>(TaskEvidence.TASK_FLAGS);
 		own.addAll(TaskEvidence.COUNT_TO_FIVE);
 		assertEquals(own, varbits);
 		assertEquals(TaskEvidence.TASK_MASKS, varps);
 	}
 
-	@Test public void mappedTaskValuesUseOnlyGameIdAndCompletion()
+	@Test
+	public void mappedTaskValuesUseOnlyGameIdAndCompletion()
 	{
 		ProgressMapping mapping = TaskCrosswalkTest.sampleMapping();
 		ProgressSnapshot snapshot = ProgressSnapshot.read(s -> 1, ProgressSnapshotTest::state,
@@ -98,8 +116,14 @@ public class ProgressSnapshotTest
 
 	static QuestState state(Quest q)
 	{
-		if (q.getId() == 0) return QuestState.FINISHED;
-		if (q.getId() == 17) return QuestState.IN_PROGRESS;
+		if (q.getId() == 0)
+		{
+			return QuestState.FINISHED;
+		}
+		if (q.getId() == 17)
+		{
+			return QuestState.IN_PROGRESS;
+		}
 		return QuestState.NOT_STARTED;
 	}
 
@@ -120,7 +144,8 @@ public class ProgressSnapshotTest
 		assertTrue(remaining.isEmpty());
 	}
 
-	@Test public void onlyClosedFieldsAndVerifiedIds()
+	@Test
+	public void onlyClosedFieldsAndVerifiedIds()
 	{
 		ProgressSnapshot sample = ProgressSnapshot.read(s -> s == Skill.SAILING ? 200_000_000 : 0,
 			ProgressSnapshotTest::state, 1800000000L).orElseThrow();
@@ -149,11 +174,18 @@ public class ProgressSnapshotTest
 		checkSection(body.getAsJsonObject("combat"), List.of(), "unknown");
 	}
 
-	@Test public void unavailableReadsAreNotGuesses()
+	@Test
+	public void unavailableReadsAreNotGuesses()
 	{
 		ProgressSnapshot sample = ProgressSnapshot.read(s -> 1, q -> {
-			if (q.getId() == 17) return null;
-			if (q.getId() == 4) throw new IllegalStateException();
+			if (q.getId() == 17)
+			{
+				return null;
+			}
+			if (q.getId() == 4)
+			{
+				throw new IllegalStateException();
+			}
 			return state(q);
 		}, 1).orElseThrow();
 		JsonObject body = Fixture.GSON.fromJson(sample.json("7", 1), JsonObject.class);
@@ -162,7 +194,9 @@ public class ProgressSnapshotTest
 		ProgressSnapshot empty = ProgressSnapshot.read(s -> 1, q -> null, 1).orElseThrow();
 		JsonObject unknown = Fixture.GSON.fromJson(empty.json("7", 1), JsonObject.class);
 		for (String name : List.of("quests", "miniquests", "diaries", "combat", "facts"))
+		{
 			checkSection(unknown.getAsJsonObject(name), List.of(), "unknown");
+		}
 	}
 
 	private static List<Integer> except(List<Integer> ids, int absent)

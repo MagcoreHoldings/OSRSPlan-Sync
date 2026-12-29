@@ -55,7 +55,10 @@ final class DeviceAuthClient
 	Ticket refresh(LinkStore.Link link, Set<Scope> narrower, Consumer<Reply> done)
 	{
 		FormBody.Builder body = form().add("grant_type", "refresh_token").add("refresh_token", link.key).add("next", link.next);
-		if (narrower != null) body.add("scope", Scope.encode(narrower));
+		if (narrower != null)
+		{
+			body.add("scope", Scope.encode(narrower));
+		}
 		return post("/api/oauth/token", body.build(), null, done);
 	}
 
@@ -75,18 +78,40 @@ final class DeviceAuthClient
 		// A 503 with Retry-After: 0 must not replay a rotating token inside the HTTP client.
 		RequestBody once = new RequestBody()
 		{
-			@Override public MediaType contentType() { return body.contentType(); }
-			@Override public long contentLength() throws IOException { return body.contentLength(); }
-			@Override public void writeTo(BufferedSink sink) throws IOException { body.writeTo(sink); }
-			@Override public boolean isOneShot() { return true; }
+			@Override
+			public MediaType contentType()
+			{
+				return body.contentType();
+			}
+			@Override
+			public long contentLength() throws IOException
+			{
+				return body.contentLength();
+			}
+			@Override
+			public void writeTo(BufferedSink sink) throws IOException
+			{
+				body.writeTo(sink);
+			}
+			@Override
+			public boolean isOneShot()
+			{
+				return true;
+			}
 		};
 		Request.Builder request = new Request.Builder().url(origin.base + path).post(once)
 			.header("Cache-Control", "no-store").header("User-Agent", USER_AGENT);
-		if (bearer != null) request.header("Authorization", "Bearer " + bearer);
+		if (bearer != null)
+		{
+			request.header("Authorization", "Bearer " + bearer);
+		}
 		return transport.send(request.build(), done);
 	}
 
-	Map<String, String> fields(Reply reply) { return strings(gson, reply.body); }
+	Map<String, String> fields(Reply reply)
+	{
+		return strings(gson, reply.body);
+	}
 
 	/** One flat object, each name once. */
 	static Map<String, String> strings(Gson gson, String text)
@@ -101,10 +126,16 @@ final class DeviceAuthClient
 				String name = reader.nextName();
 				boolean number = name.equals("expires_in") || name.equals("interval");
 				if (reader.peek() != (number ? JsonToken.NUMBER : JsonToken.STRING)
-					|| fields.put(name, reader.nextString()) != null) throw new IllegalArgumentException();
+					|| fields.put(name, reader.nextString()) != null)
+				{
+					throw new IllegalArgumentException();
+				}
 			}
 			reader.endObject();
-			if (reader.peek() != JsonToken.END_DOCUMENT) throw new IllegalArgumentException();
+			if (reader.peek() != JsonToken.END_DOCUMENT)
+			{
+				throw new IllegalArgumentException();
+			}
 			return fields;
 		}
 		catch (IOException | IllegalStateException ex)
@@ -116,7 +147,10 @@ final class DeviceAuthClient
 	static String secret(Map<String, String> fields, String name)
 	{
 		String value = fields.getOrDefault(name, "");
-		if (!value.matches("[A-Za-z0-9_-]{43}")) throw new IllegalArgumentException();
+		if (!value.matches("[A-Za-z0-9_-]{43}"))
+		{
+			throw new IllegalArgumentException();
+		}
 		return value;
 	}
 }

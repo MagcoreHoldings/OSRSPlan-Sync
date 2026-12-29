@@ -486,7 +486,9 @@ final class FactLists
 		one(numberBits(2519, VarbitID.SAILING_BOAT_5_HOTSPOT_9, VarPlayerID.SAILING_BOAT_5_CUSTOMISATION_4, BASE, 255)),
 		one(numberBits(2520, VarbitID.SAILING_BOAT_5_HOTSPOT_10, VarPlayerID.SAILING_BOAT_5_CUSTOMISATION_4, BASE, 255)))));
 
-	private FactLists() { }
+	private FactLists()
+	{
+	}
 
 	private static FactEvidence[] all(List<Stream<FactEvidence>> parts)
 	{
@@ -495,7 +497,10 @@ final class FactLists
 		return facts.toArray(new FactEvidence[0]);
 	}
 
-	private static Stream<FactEvidence> one(FactEvidence fact) { return Stream.of(fact); }
+	private static Stream<FactEvidence> one(FactEvidence fact)
+	{
+		return Stream.of(fact);
+	}
 
 	/** Yes or no facts kept as one bit each: the fact's number, then its bit. */
 	private static Stream<FactEvidence> bits(int varp, Zero zero, int... numbers)

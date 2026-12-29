@@ -17,7 +17,8 @@ import static org.junit.Assert.*;
 
 public class HttpTest
 {
-	@Test public void injectedHttpUsesPinnedOriginAndDoesNotFollowRedirects() throws Exception
+	@Test
+	public void injectedHttpUsesPinnedOriginAndDoesNotFollowRedirects() throws Exception
 	{
 		AtomicInteger hits = new AtomicInteger();
 		CompletableFuture<Request> observed = new CompletableFuture<>();
@@ -40,6 +41,9 @@ public class HttpTest
 			assertEquals(Fixture.BASE + "/api/oauth/device/code", observed.get(5, TimeUnit.SECONDS).url().toString());
 			assertEquals(List.of(DeviceAuthClient.USER_AGENT), observed.get().headers("User-Agent"));
 		}
-		finally { http.dispatcher().executorService().shutdownNow(); }
+		finally
+		{
+			http.dispatcher().executorService().shutdownNow();
+		}
 	}
 }
