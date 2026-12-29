@@ -197,6 +197,7 @@ public class GeCollectorTest extends Fixture
 		settle();
 		opening("1", false);
 		ack("8", false);
+		advance(GeCollector.FILLING);
 	}
 
 	@Test
@@ -312,6 +313,84 @@ public class GeCollectorTest extends Fixture
 			f.sync.gameTick();
 			f.batch("19", 1);
 		}
+	}
+
+	/** The game reports every part of an offer. They keep their own times, but go out together. */
+	@Test
+	public void anOfferThatOnlyFillsSendsOnceInTenSeconds()
+	{
+		startOffers();
+		change(0, BUYING, 1, 10);
+		sync.gameTick();
+		batch("9", 1);
+		ack("9", false);
+		change(0, BUYING, 2, 20);
+		change(1, SELLING, 1, 10);
+		change(0, BUYING, 3, 30);
+		advance(GeCollector.FILLING - 1);
+		sync.gameTick();
+		assertEquals("they wait", 4, calls.size());
+		assertEquals(3, sync.view().pendingGe);
+		advance(1);
+		sync.gameTick();
+		JsonArray rows = batch("10", 3);
+		assertChange(rows, 0, 0, BUYING, 2);
+		assertChange(rows, 1, 1, SELLING, 1);
+		assertChange(rows, 2, 0, BUYING, 3);
+		ack("12", false);
+		assertEquals("nothing is left to send", 5, calls.size());
+		advance(3 * GeCollector.FILLING);
+		change(0, BUYING, 4, 40);
+		sync.gameTick();
+		assertEquals("the first part after a quiet time goes at once", 6, calls.size());
+	}
+
+	@Test
+	public void aFillWaitsForNothingElse()
+	{
+		// Each of these is what the player did or waited for, so it goes out at once and takes the waiting parts with it.
+		for (GrandExchangeOffer other : List.of(offer(BUYING, 0, 0), offer(SELLING, 0, 0), offer(BOUGHT, 10, 100), offer(SOLD, 10, 100),
+			offer(CANCELLED_BUY, 4, 40), offer(CANCELLED_SELL, 0, 0)))
+		{
+			GeCollectorTest f = new GeCollectorTest();
+			f.startOffers();
+			f.change(0, BUYING, 1, 10);
+			f.sync.gameTick();
+			f.ack("9", false);
+			f.change(0, BUYING, 2, 20);
+			f.sync.gameTick();
+			assertEquals(4, f.calls.size());
+			f.offers[3] = other;
+			f.event(3, other);
+			f.sync.gameTick();
+			JsonArray rows = f.batch("10", 2);
+			f.assertChange(rows, 0, 0, BUYING, 2);
+			assertEquals(other.getState().name(), slot(rows, 1).get("state").getAsString());
+		}
+		GeCollectorTest emptied = new GeCollectorTest();
+		emptied.running(BUYING, 2);
+		emptied.change(0, BUYING, 3, 30);
+		emptied.change(0, EMPTY, 0, 0);
+		emptied.sync.gameTick();
+		emptied.batch("10", 2);
+	}
+
+	@Test
+	public void waitingFillsAreReadAgainAfterAHop()
+	{
+		startOffers();
+		change(0, BUYING, 1, 10);
+		sync.gameTick();
+		ack("9", false);
+		change(0, BUYING, 2, 20);
+		sync.gameTick();
+		CharacterBindingGuard character = local;
+		local = new CharacterBindingGuard(GameState.HOPPING, HASH, Set.of());
+		sync.contextChanged();
+		local = character;
+		settle();
+		settle();
+		assertEquals("2", slot(opening("10", true), 1).get("filled").getAsString());
 	}
 
 	@Test
@@ -484,6 +563,7 @@ public class GeCollectorTest extends Fixture
 		assertEquals(sent, last().body);
 		ack("9", false);
 		assertEquals(5, calls.size());
+		advance(GeCollector.FILLING);
 		local = new CharacterBindingGuard(GameState.LOADING, HASH, Set.of());
 		sync.contextChanged();
 		offers[4] = offer(BUYING, 4, 140);
@@ -704,6 +784,7 @@ public class GeCollectorTest extends Fixture
 		assertEquals("read again, not sent again", "4", slot(opening("41", true), 3).get("filled").getAsString());
 		assertEquals("12", turn());
 		ack("49", false);
+		advance(GeCollector.FILLING);
 		change(2, BUYING, 5, 50);
 		sync.gameTick();
 		batch("50", 1);

@@ -18,6 +18,8 @@ final class GeCollector implements SyncQueueGuard
 	private static final int LIMIT = 256;
 	private static final int BATCH = 64;
 	private static final int FINISH_TICKS = 5;
+	/** From one request to the next while offers are only filling. */
+	static final long FILLING = 10_000;
 	static final int TURNS = 4;
 	private final SyncTransport transport;
 	private final SyncTimer timer;
@@ -45,7 +47,7 @@ final class GeCollector implements SyncQueueGuard
 	private boolean opened, elsewhere;
 	private Runnable cancelRetry;
 	private boolean retryDue, held;
-	private long retryAt;
+	private long retryAt, fillsAt;
 
 	GeCollector(SyncTransport transport, SyncTimer timer, Consumer<Runnable> clientThread, Clock clock,
 		Supplier<GrandExchangeOffer[]> slots)
@@ -276,9 +278,22 @@ final class GeCollector implements SyncQueueGuard
 		drain();
 	}
 
+	/** Whether all that waits is running offers that filled a little more. Everything else goes out at once, with the fills before it. */
+	private boolean onlyFills()
+	{
+		for (JsonObject row : pending)
+		{
+			if (!row.get("marker").getAsString().equals("change") || !GeWire.filling(row.getAsJsonObject("offer")))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
 	private void drain()
 	{
-		if (silent() || held || (flight == null ? pending.isEmpty() : !retryDue))
+		if (silent() || held || (flight == null ? pending.isEmpty() || (timer.now() < fillsAt && onlyFills()) : !retryDue))
 		{
 			return;
 		}
@@ -312,6 +327,7 @@ final class GeCollector implements SyncQueueGuard
 			upload.add("observations", observations);
 			count = observations.size();
 			flight = upload.toString();
+			fillsAt = timer.now() + FILLING;
 		}
 		retryDue = false;
 		String request = flight;

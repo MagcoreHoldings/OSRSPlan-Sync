@@ -11,12 +11,14 @@ interface SyncTimer
 
 	static SyncTimer using(ScheduledExecutorService executor)
 	{
+		// The system's own count may start anywhere, also below zero.
+		long start = System.nanoTime();
 		return new SyncTimer()
 		{
 			@Override
 			public long now()
 			{
-				return TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
+				return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
 			}
 
 			@Override

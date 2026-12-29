@@ -44,6 +44,13 @@ final class GeWire
 		return (state.equals("BUYING") || state.equals("SELLING")) && value.get("filled").equals(value.get("total"));
 	}
 
+	/** Whether the offer is running and has bought or sold something. */
+	static boolean filling(JsonObject offer)
+	{
+		String state = offer.get("state").getAsString();
+		return (state.equals("BUYING") || state.equals("SELLING")) && !offer.get("filled").getAsString().equals("0");
+	}
+
 	/** Whether an offer can reach its last fill from the last known state: an empty slot or the same running offer. */
 	static boolean canFinish(JsonObject before, JsonObject full)
 	{
